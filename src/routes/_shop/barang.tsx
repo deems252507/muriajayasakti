@@ -338,7 +338,7 @@ function BarangPage() {
           items={data?.items ?? []}
           q={q}
           groupByPart={hideCategoryHeaders(sorts, dupOnly)}
-          onOpen={(item) => { if (!canEdit) { setDetail(item); return; } setForm({ ...item, id: item.id, stokAsal: item.stok }); setUseDus(Boolean(item.satuanAlt && item.isiSatuanAlt > 0)); setOpen(true); }}
+          onOpen={canEdit ? undefined : (item) => setDetail(item)}
           actions={(item) => isStaf ? (
             <ExpandGroup>
               <ExpandButton label="Detail" icon={<Eye />} onClick={() => setDetail(item)} />

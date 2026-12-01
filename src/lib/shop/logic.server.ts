@@ -608,6 +608,31 @@ function kataClause(q: unknown, params: unknown[], build: (n: number) => string,
     .join(" and ");
 }
 
+/**
+ * Urutan relevansi pencarian barang (dipakai SEMUA pencarian barang supaya hasilnya konsisten).
+ * "fastron t" harus menampilkan FASTRON TECHNO di atas, bukan barang yang hanya cocok karena huruf "t" ada di tengah kata.
+ * Tingkat: 0 kode/part persis, 1 nama diawali frasa, 2 nama/part memuat frasa utuh,
+ * 3 semua kata cocok di AWAL kata, 4 sisanya (kata cocok di tengah kata).
+ * Mengisi `params` (menambah parameter di belakang) dan mengembalikan ekspresi CASE untuk ORDER BY.
+ * `p` = awalan tabel produk, mis. "p." atau "".
+ */
+function relevanceCase(q: unknown, params: unknown[], p = ""): string {
+  const tokens = String(q ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!tokens.length) return "0";
+  const add = (value: string) => { params.push(value); return `$${params.length}::text`; };
+  const exact = add(tokens.join(" "));
+  const phrase = add(tokens.join(" ").replace(/[\\%_]/g, "\\$&"));
+  const starts = tokens.map((t) => add(`\\m${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  const allStart = (col: string) => starts.map((n) => `${p}${col} ~* ${n}`).join(" and ");
+  return `(case
+    when lower(${p}part_number) = lower(${exact}) or lower(${p}kode) = lower(${exact}) or lower(${p}kode_pajak) = lower(${exact}) then 0
+    when ${p}nama ilike ${phrase} || '%' then 1
+    when ${p}nama ilike '%' || ${phrase} || '%' or ${p}part_number ilike '%' || ${phrase} || '%' then 2
+    when (${allStart("nama")}) or (${allStart("part_number")}) then 3
+    else 4
+  end)`;
+}
+
 export async function searchProducts(data: any) {
     await requireStaff();
     const db = await sql();
@@ -630,14 +655,15 @@ export async function searchProducts(data: any) {
         return `(nama ilike $${n} or part_number ilike $${n} or part_numbers_alt ilike $${n} or kode ilike $${n} or merek ilike $${n} or kode_pajak ilike $${n} or kategori ilike $${n})`;
       })
       .join(" and ");
+    const params: unknown[] = [data.q, data.limit, ...tokens.map((t) => `%${t}%`), data.offset ?? 0];
+    const offsetN = params.length;
+    const rank = relevanceCase(data.q, params);
     const rows = await db.query(
       `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang, count(*) over() as total_count from products
        where ${cond}
-       order by
-         case when lower(part_number) = lower($1) or lower(kode) = lower($1) or lower(kode_pajak) = lower($1) then 0 else 1 end,
-         nama, id
-       limit $2 offset $${tokens.length + 3}`,
-      [data.q, data.limit, ...tokens.map((t) => `%${t}%`), data.offset ?? 0],
+       order by ${rank}, nama, id
+       limit $2 offset $${offsetN}`,
+      params,
     );
     const total = rows.length ? Number((rows[0] as Record<string, unknown>).total_count) || rows.length : 0;
     const items = rows.map((row) => mapProduct(row as Record<string, unknown>));
@@ -690,10 +716,14 @@ export async function listProducts(data: any) {
       where.push(`(pajak_status = 'Pajak' or btrim(coalesce(kode_pajak, '')) <> '')`);
     }
     const clause = where.length ? `where ${where.join(" and ")}` : "";
+    // Kata kunci: di dalam tiap kategori, barang yang paling cocok didahulukan (lihat relevanceCase). Parameter relevansi
+    // hanya dipakai query daftar, bukan query hitung, jadi disimpan di salinan params.
+    const rowParams = [...params];
+    const rel = data.q ? relevanceCase(data.q, rowParams) : null;
     const terms: Record<string, string> = {
-      kategori: "lower(kategori) asc",
-      nama: "lower(kategori) asc, lower(nama) asc",
-      nama_desc: "lower(kategori) asc, lower(nama) desc",
+      kategori: rel ? `lower(kategori) asc, ${rel}` : "lower(kategori) asc",
+      nama: rel ? `lower(kategori) asc, ${rel}, lower(nama) asc` : "lower(kategori) asc, lower(nama) asc",
+      nama_desc: rel ? `lower(kategori) asc, ${rel}, lower(nama) desc` : "lower(kategori) asc, lower(nama) desc",
       part: "regexp_replace(lower(part_number), '[^a-z0-9]', '', 'g') asc, lower(merek) asc, lower(nama) asc",
       stok_desc: "stok desc",
       stok_asc: "stok asc",
@@ -716,7 +746,7 @@ export async function listProducts(data: any) {
     const rows = await db.query(
       `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang
        from products ${clause} order by ${order}, lower(part_number) asc limit ${perPage} offset ${offset}`,
-      params,
+      rowParams,
     );
     const cats = await db.query<{ kategori: string }>(
       `select kategori from (
@@ -5046,6 +5076,8 @@ export async function gudangList(data: { q?: unknown; kategori?: unknown; hanyaS
      from gudang_items g join products p on p.id = g.product_id ${clause}`,
     params,
   );
+  const rowParams = [...params];
+  const rankGudang = relevanceCase(data?.q, rowParams, "p.");
   const rows = await db.query<Record<string, unknown>>(
     `select g.product_id, p.kode, p.part_number, p.part_numbers_alt, p.nama, p.kategori, p.merek, p.kode_pajak,
             p.satuan, p.satuan_alt, p.isi_satuan_alt, g.stok as stok_gudang, p.stok as stok_toko,
@@ -5053,9 +5085,9 @@ export async function gudangList(data: { q?: unknown; kategori?: unknown; hanyaS
             (select l.jumlah from gudang_log l where l.product_id = g.product_id and l.tipe = 'OPNAME' order by l.tanggal desc, l.id desc limit 1) as opname_selisih
      from gudang_items g join products p on p.id = g.product_id
      ${clause}
-     order by (btrim(coalesce(p.kategori, '')) = '') asc, lower(btrim(coalesce(p.kategori, ''))), lower(p.nama), p.id
+     order by (btrim(coalesce(p.kategori, '')) = '') asc, lower(btrim(coalesce(p.kategori, ''))), ${rankGudang}, lower(p.nama), p.id
      limit ${GUDANG_PER_PAGE} offset ${(page - 1) * GUDANG_PER_PAGE}`,
-    params,
+    rowParams,
   );
   const cats = await db.query<{ kategori: string }>(
     `select distinct btrim(p.kategori) as kategori from gudang_items g join products p on p.id = g.product_id
@@ -5112,8 +5144,7 @@ export async function gudangSearchMaster(data: { q: string; limit?: number; kate
   }
   let orderBy = "lower(p.kategori), lower(p.nama)";
   if (q) {
-    params.push(q);
-    orderBy = `case when lower(p.part_number) = lower($${params.length}::text) or lower(p.kode) = lower($${params.length}::text) then 0 else 1 end, lower(p.nama)`;
+    orderBy = `${relevanceCase(q, params, "p.")}, lower(p.nama)`;
   }
   params.push(limit);
   const rows = await db.query<Record<string, unknown>>(

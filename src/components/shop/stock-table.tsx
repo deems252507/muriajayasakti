@@ -32,7 +32,8 @@ export function StockTable({
   items: Product[];
   q: string;
   groupByPart: boolean;
-  onOpen: (item: Product) => void;
+  /** Kalau tidak diisi, klik baris tidak melakukan apa-apa (aksi lewat kolom Aksi). */
+  onOpen?: (item: Product) => void;
   actions: (item: Product) => ReactNode;
   /** Atribut tambahan untuk baris (klik kanan / tekan lama untuk komentar). */
   rowProps?: (item: Product) => HTMLAttributes<HTMLElement>;
@@ -74,7 +75,7 @@ export function StockTable({
                     <td colSpan={8} className="border-y border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-extrabold tracking-wide text-blue-900">{category.toUpperCase()}</td>
                   </tr>
                 ) : null}
-                <tr {...rowProps?.(item)} className="cursor-pointer border-b border-slate-100 bg-white transition-colors hover:bg-blue-50/70" title="Klik baris untuk melihat detail" onClick={() => onOpen(item)}>
+                <tr {...rowProps?.(item)} className={`border-b border-slate-100 bg-white transition-colors hover:bg-blue-50/70 ${onOpen ? "cursor-pointer" : ""}`} title={onOpen ? "Klik baris untuk melihat detail" : undefined} onClick={onOpen ? () => onOpen(item) : undefined}>
                   <td className={`${td} min-w-[220px] max-w-[320px]`}>
                     <div className="font-semibold leading-snug text-slate-900">
                       <Mark text={item.nama} q={q} />
