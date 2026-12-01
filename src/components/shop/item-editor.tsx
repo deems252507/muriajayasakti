@@ -107,6 +107,43 @@ export function editorSubtotal(rows: EditorRow[], adds: EditorAdd[]) {
     + adds.filter((r) => r.jenis === "KELUAR").reduce((s, r) => s + Math.max(1, r.jumlah || 1) * digits(r.harga), 0);
 }
 
+/** Ringkasan nota di editor: jumlah barang, rincian per barang (qty x harga = subtotal), lalu total. */
+export function EditorTotal({ rows, adds, label = "Total nilai barang keluar", diskon = 0 }: { rows: EditorRow[]; adds: EditorAdd[]; label?: string; diskon?: number }) {
+  const all = [
+    ...rows.filter((r) => !r.removed).map((r) => ({ nama: r.nama, satuan: r.satuan, jumlah: Math.max(1, r.jumlah || 1), harga: digits(r.harga), jenis: r.jenis })),
+    ...adds.map((r) => ({ nama: r.nama, satuan: r.satuan, jumlah: Math.max(1, r.jumlah || 1), harga: digits(r.harga), jenis: r.jenis })),
+  ];
+  const keluar = all.filter((r) => r.jenis === "KELUAR");
+  const masuk = all.filter((r) => r.jenis === "MASUK");
+  const subtotal = keluar.reduce((sum, r) => sum + r.jumlah * r.harga, 0);
+  const total = Math.max(0, subtotal - diskon);
+  const qtyText = (list: typeof all) => {
+    const per = new Map<string, number>();
+    for (const r of list) per.set(r.satuan || "Pcs", (per.get(r.satuan || "Pcs") ?? 0) + r.jumlah);
+    return [...per.entries()].map(([satuan, n]) => `${n} ${satuan}`).join(" + ");
+  };
+  return (
+    <div className="mt-3 rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm">
+      <p className="font-bold text-slate-900">
+        {keluar.length} barang keluar{keluar.length ? ` (${qtyText(keluar)})` : ""}
+        {masuk.length ? <span className="ml-2 font-semibold text-emerald-700">· {masuk.length} barang masuk ({qtyText(masuk)})</span> : null}
+      </p>
+      {keluar.length ? (
+        <ul className="mt-1 space-y-0.5 text-xs text-slate-700">
+          {keluar.map((r, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 truncate">{i + 1}. {r.nama}</span>
+              <span className="num shrink-0">{r.jumlah} {r.satuan} × {rupiah(r.harga)} = <b>{rupiah(r.jumlah * r.harga)}</b></span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {diskon > 0 ? <p className="num mt-1 text-right text-xs text-slate-700">Diskon: − {rupiah(diskon)}</p> : null}
+      <p className="num mt-1 border-t border-slate-300 pt-1 text-right text-base font-extrabold text-slate-900">{label}: {rupiah(total)}</p>
+    </div>
+  );
+}
+
 /**
  * Ubah isi editor jadi payload server. Bila satuan baris lama diganti (Pcs <-> Dus) pada barang yang sama,
  * baris lama dihapus (stok dikembalikan) dan diganti baris baru dengan satuan baru (stok dihitung ulang).

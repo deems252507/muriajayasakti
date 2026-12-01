@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { inputClass, MarkWords, Panel } from "@/components/shop/shell";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { editManual, editSale, findRetur, getInvoice, listHistoryItems, listHistoryLines, listInvoices, listMasters, listPartners, removeInvoice } from "@/lib/shop/api";
-import { ItemEditor, editorPayload, editorSubtotal, rowFromLine, type EditorAdd, type EditorRow } from "@/components/shop/item-editor";
+import { EditorTotal, ItemEditor, editorPayload, rowFromLine, type EditorAdd, type EditorRow } from "@/components/shop/item-editor";
 import { PartnerPicker } from "@/components/shop/partner-picker";
 import { PeriodPicker } from "@/components/shop/period";
 import { digits, grouped, rupiah, todayInput, when } from "@/lib/shop/format";
@@ -353,8 +353,6 @@ function RiwayatPage() {
         );
       })() : null}
       {sale ? (() => {
-        const subtotal = editorSubtotal(sale.rows, sale.adds);
-        const total = Math.max(0, subtotal - digits(sale.diskon));
         return (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
           <form className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-panel p-4" onSubmit={(e) => {
@@ -412,7 +410,7 @@ function RiwayatPage() {
                 </label>
               ) : null}
             </div>
-            <p className="num mt-3 text-right text-sm font-bold">Total: {rupiah(total)}</p>
+            <EditorTotal rows={sale.rows} adds={sale.adds} diskon={digits(sale.diskon)} label="Total" />
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" className="h-11 px-3" onClick={() => setSale(null)}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan & Cetak</button>
@@ -422,7 +420,6 @@ function RiwayatPage() {
         );
       })() : null}
       {manual ? (() => {
-        const total = editorSubtotal(manual.rows, manual.adds);
         return (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
           <form className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-panel p-4" onSubmit={(e) => {
@@ -449,7 +446,7 @@ function RiwayatPage() {
               <input className={`${inputClass} mt-1`} value={manual.keterangan} onChange={(e) => setManual({ ...manual, keterangan: e.target.value })} />
             </label>
             <ItemEditor rows={manual.rows} adds={manual.adds} onRows={(rows) => setManual({ ...manual, rows })} onAdds={(adds) => setManual({ ...manual, adds })} withJenis withSwap lockKeluar={manual.bon} />
-            <p className="num mt-3 text-right text-sm font-bold">Total nilai barang keluar: {rupiah(total)}</p>
+            <EditorTotal rows={manual.rows} adds={manual.adds} />
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" className="h-11 px-3" onClick={() => setManual(null)}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan</button>

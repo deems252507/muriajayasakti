@@ -7,7 +7,7 @@ import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { listMasters, listTax } from "@/lib/shop/api";
 import { PeriodPicker } from "@/components/shop/period";
-import { rupiah, todayInput, when } from "@/lib/shop/format";
+import { periodRange, rupiah, todayInput, when } from "@/lib/shop/format";
 import { printTaxNotes } from "@/lib/shop/print";
 
 export const Route = createFileRoute("/_shop/pajak")({ component: PajakPage });
@@ -102,7 +102,18 @@ function PajakPage() {
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-[11px] tracking-wide text-muted uppercase"><tr><th className="px-2 py-2">Tanggal</th><th>Barang</th><th>Part Number</th><th>Kode Pajak</th><th>Qty</th><th>DPP</th><th>%</th><th>Nilai PPN</th><th>Nota</th></tr></thead>
           <tbody>
-            {groups.length === 0 ? <tr><td colSpan={9} className="py-6 text-center text-muted">Belum ada data pajak yang tercatat.</td></tr> : null}
+            {groups.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="py-6 text-center text-muted">
+                  <p>Tidak ada data pajak pada periode {start} s/d {end}.</p>
+                  <p className="mt-1 text-xs">Data pajak tercatat menurut <b>tanggal nota</b> (nota kasir dan barang Keluar di Transaksi Manual). Kalau nota dibuat di tanggal lain, perluas periodenya.</p>
+                  <div className="mt-3 flex justify-center gap-2">
+                    <button type="button" className="h-11 rounded-lg bg-slate-800 px-4 text-sm font-bold text-white" onClick={() => { const r = periodRange("month"); setStart(r.start); setEnd(r.end); }}>Tampilkan Bulan Ini</button>
+                    <button type="button" className="h-11 rounded-lg border border-slate-400 bg-white px-4 text-sm font-bold text-slate-800" onClick={() => { const r = periodRange("year"); setStart(r.start); setEnd(r.end); }}>Tahun Ini</button>
+                  </div>
+                </td>
+              </tr>
+            ) : null}
             {groups.map(([nomor, items]) => (
               <Fragment key={nomor}>
                 <tr key={`${nomor}-head`} className="bg-blue-50">
