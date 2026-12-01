@@ -597,6 +597,17 @@ export async function listProductSuppliers(data: any) {
   return { suppliers, history };
 }
 
+/** Pencarian per kata: "aki ns40z" tetap cocok walau kata tidak berurutan; tiap kata harus cocok di salah satu kolom. */
+function kataClause(q: unknown, params: unknown[], build: (n: number) => string, escape = false): string {
+  const tokens = String(q ?? "").trim().split(/\s+/).filter(Boolean);
+  return tokens
+    .map((token) => {
+      params.push(`%${escape ? token.replace(/[\\%_]/g, "\\$&") : token}%`);
+      return build(params.length);
+    })
+    .join(" and ");
+}
+
 export async function searchProducts(data: any) {
     await requireStaff();
     const db = await sql();
@@ -610,16 +621,22 @@ export async function searchProducts(data: any) {
       };
     }
     if (data.q.length < 1) return { unit: null, exact: false, items: [] as Product[] };
-    const like = `%${data.q}%`;
+    // Kata dipisah spasi: "aki ns40z" cocok dengan "Aki FB BIASA - NS40Z ..." (tiap kata boleh ada di kolom mana saja).
+    const tokens = String(data.q).split(/\s+/).filter(Boolean);
+    const cond = tokens
+      .map((_, i) => {
+        const n = i + 3;
+        return `(nama ilike $${n} or part_number ilike $${n} or part_numbers_alt ilike $${n} or kode ilike $${n} or merek ilike $${n} or kode_pajak ilike $${n} or kategori ilike $${n})`;
+      })
+      .join(" and ");
     const rows = await db.query(
       `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang from products
-       where nama ilike $1 or part_number ilike $1 or part_numbers_alt ilike $1
-          or kode ilike $1 or merek ilike $1 or kode_pajak ilike $1 or kategori ilike $1
+       where ${cond}
        order by
-         case when lower(part_number) = lower($2) or lower(kode) = lower($2) or lower(kode_pajak) = lower($2) then 0 else 1 end,
+         case when lower(part_number) = lower($1) or lower(kode) = lower($1) or lower(kode_pajak) = lower($1) then 0 else 1 end,
          nama
-       limit $3`,
-      [like, data.q, data.limit],
+       limit $2`,
+      [data.q, data.limit, ...tokens.map((t) => `%${t}%`)],
     );
     const items = rows.map((row) => mapProduct(row as Record<string, unknown>));
     const needle = String(data.q).trim().toLowerCase();
@@ -636,10 +653,12 @@ export async function listProducts(data: any) {
     const where: string[] = [];
     const params: unknown[] = [];
     if (data.q) {
-      params.push(`%${data.q}%`);
-      where.push(
-        `(nama ilike $${params.length} or part_number ilike $${params.length} or part_numbers_alt ilike $${params.length} or kode ilike $${params.length} or merek ilike $${params.length} or kode_pajak ilike $${params.length} or kategori ilike $${params.length})`,
-      );
+      for (const token of String(data.q).split(/\s+/).filter(Boolean)) {
+        params.push(`%${token}%`);
+        where.push(
+          `(nama ilike $${params.length} or part_number ilike $${params.length} or part_numbers_alt ilike $${params.length} or kode ilike $${params.length} or merek ilike $${params.length} or kode_pajak ilike $${params.length} or kategori ilike $${params.length})`,
+        );
+      }
     }
     // Hanya barang kembar: part number sama (abaikan strip/spasi/huruf besar) DAN merek sama.
     if (data.dupOnly) {
@@ -1769,8 +1788,8 @@ export async function listSupplierReceipts(data: any) {
     where.push(`r.received_at < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
   }
   if (data.q) {
-    params.push(`%${String(data.q).trim()}%`);
-    where.push(`(r.invoice_no ilike $${params.length} or p.nama ilike $${params.length} or exists (select 1 from supplier_receipt_lines lq join products pq on pq.id = lq.product_id where lq.receipt_id = r.id and (pq.nama ilike $${params.length} or pq.part_number ilike $${params.length})))`);
+    const kataSql = kataClause(String(data.q), params, (n) => `(r.invoice_no ilike $${n} or p.nama ilike $${n} or exists (select 1 from supplier_receipt_lines lq join products pq on pq.id = lq.product_id where lq.receipt_id = r.id and (pq.nama ilike $${n} or pq.part_number ilike $${n})))`);
+    if (kataSql) where.push(kataSql);
   }
   const clause = where.join(' and ');
   const perPage = data.all ? 100000 : 15;
@@ -2234,8 +2253,8 @@ export async function listSalesNotes(data: any) {
     where.push(`i.tanggal < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
   }
   if (data.q) {
-    params.push(`%${data.q}%`);
-    where.push(`(i.nomor ilike $${params.length} or i.tujuan ilike $${params.length} or i.kasir ilike $${params.length} or exists (select 1 from invoice_lines lq left join products pq on pq.id = lq.product_id where lq.invoice_id = i.id and (coalesce(nullif(lq.custom_item, ''), pq.nama, '') ilike $${params.length} or coalesce(pq.part_number, '') ilike $${params.length})))`);
+    const kataSql = kataClause(data.q, params, (n) => `(i.nomor ilike $${n} or i.tujuan ilike $${n} or i.kasir ilike $${n} or exists (select 1 from invoice_lines lq left join products pq on pq.id = lq.product_id where lq.invoice_id = i.id and (coalesce(nullif(lq.custom_item, ''), pq.nama, '') ilike $${n} or coalesce(pq.part_number, '') ilike $${n})))`);
+    if (kataSql) where.push(kataSql);
   }
   const notes = await db.query<Record<string, unknown>>(
     `select i.id, i.nomor, i.tanggal, i.source, i.kasir, i.tujuan, i.metode_bayar, i.status_bayar, i.total, i.diskon
@@ -2289,8 +2308,8 @@ export async function listSoldItems(data: any) {
     where.push(`i.tanggal < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
   }
   if (data.q) {
-    params.push(`%${data.q}%`);
-    where.push(`(coalesce(nullif(l.custom_item, ''), p.nama, '') ilike $${params.length} or coalesce(p.part_number, '') ilike $${params.length} or coalesce(p.kode_pajak, '') ilike $${params.length})`);
+    const kataSql = kataClause(data.q, params, (n) => `(coalesce(nullif(l.custom_item, ''), p.nama, '') ilike $${n} or coalesce(p.part_number, '') ilike $${n} or coalesce(p.kode_pajak, '') ilike $${n})`);
+    if (kataSql) where.push(kataSql);
   }
   const clause = where.join(" and ");
   const from = `from invoice_lines l join invoices i on i.id = l.invoice_id left join products p on p.id = l.product_id where ${clause}`;
@@ -4118,8 +4137,8 @@ export async function itemCommentHistory(data: { scope: string; q?: string; kind
   const where: string[] = [];
   if (kind) { params.push(kind); where.push(`c.kind = $${params.length}`); }
   if (q) {
-    params.push(`%${q}%`);
-    where.push(`(c.body ilike $${params.length} or c.label ilike $${params.length} or p.nama ilike $${params.length} or c.ref ilike $${params.length} or s.name ilike $${params.length})`);
+    const kataSql = kataClause(q, params, (n) => `(c.body ilike $${n} or c.label ilike $${n} or p.nama ilike $${n} or c.ref ilike $${n} or s.name ilike $${n})`);
+    if (kataSql) where.push(kataSql);
   }
   const groups = await db.query<Record<string, unknown>>(
     `select c.kind, c.ref, max(c.id) as last_id, count(*)::int as n, (count(*) filter (where c.author = $1))::int as mine_n
@@ -4999,9 +5018,8 @@ function gudangWhere(data: { q?: unknown; kategori?: unknown; hanyaStok?: unknow
   const where: string[] = [];
   const q = String(data?.q ?? "").trim();
   if (q) {
-    params.push(`%${q}%`);
-    const n = params.length;
-    where.push(`(p.nama ilike $${n} or p.part_number ilike $${n} or p.part_numbers_alt ilike $${n} or p.kode ilike $${n} or p.merek ilike $${n} or p.kode_pajak ilike $${n})`);
+    const kataSql = kataClause(q, params, (n) => `(p.nama ilike $${n} or p.part_number ilike $${n} or p.part_numbers_alt ilike $${n} or p.kode ilike $${n} or p.merek ilike $${n} or p.kode_pajak ilike $${n})`);
+    if (kataSql) where.push(kataSql);
   }
   const kategori = String(data?.kategori ?? "").trim();
   if (kategori) {
@@ -5075,7 +5093,7 @@ export async function gudangSearchMaster(data: { q: string; limit?: number; kate
   await requireGudangOps();
   const q = String(data?.q ?? "").trim();
   const db = await sql();
-  const limit = Math.min(Math.max(Number(data?.limit ?? 40) || 40, 1), 200);
+  const limit = 5000; // tanpa pembatasan hasil: semua barang yang cocok tampil
   // Tanpa kata kunci: tampilkan semua barang (urut kategori, nama). Dengan kata kunci: tiap kata harus cocok
   // di salah satu kolom, urutannya bebas ("meditran 6x4l" menemukan "MEDITRAN SX 15W-40 6X4L").
   const words = q.split(/\s+/).filter(Boolean).slice(0, 6);
@@ -5222,9 +5240,8 @@ export async function gudangLogs(data: { q?: unknown; tipe?: unknown; belumDicek
   const where: string[] = [];
   const q = String(data?.q ?? "").trim();
   if (q) {
-    params.push(`%${q}%`);
-    const n = params.length;
-    where.push(`(p.nama ilike $${n} or p.part_number ilike $${n} or p.kode ilike $${n} or l.oleh_nama ilike $${n} or l.catatan ilike $${n})`);
+    const kataSql = kataClause(q, params, (n) => `(p.nama ilike $${n} or p.part_number ilike $${n} or p.kode ilike $${n} or l.oleh_nama ilike $${n} or l.catatan ilike $${n})`);
+    if (kataSql) where.push(kataSql);
   }
   const tipe = String(data?.tipe ?? "");
   if (tipe === "MASUK" || tipe === "PINDAH" || tipe === "SETOR" || tipe === "KOREKSI" || tipe === "OPNAME") {
@@ -5792,9 +5809,8 @@ export async function alokasiList(data: { filter?: string; q?: string; page?: nu
   else if (filter === "selisih") where.push(`exists (select 1 from supplier_receipt_lines ls where ls.receipt_id = r.id and ls.selisih > 0)`);
   const q = String(data?.q ?? "").trim();
   if (q) {
-    params.push(`%${q.replace(/[\\%_]/g, "\\$&")}%`);
-    const n = params.length;
-    where.push(`(r.invoice_no ilike $${n} or p.nama ilike $${n} or exists (select 1 from supplier_receipt_lines lq join products pq on pq.id = lq.product_id where lq.receipt_id = r.id and (pq.nama ilike $${n} or pq.part_number ilike $${n})))`);
+    const kataSql = kataClause(q, params, (n) => `(r.invoice_no ilike $${n} or p.nama ilike $${n} or exists (select 1 from supplier_receipt_lines lq join products pq on pq.id = lq.product_id where lq.receipt_id = r.id and (pq.nama ilike $${n} or pq.part_number ilike $${n})))`, true);
+    if (kataSql) where.push(kataSql);
   }
   const supplierId = Number(data?.supplierId);
   if (Number.isInteger(supplierId) && supplierId > 0) {

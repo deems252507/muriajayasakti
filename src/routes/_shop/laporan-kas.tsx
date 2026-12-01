@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { usePersistedState } from "@/lib/persist";
 import { Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { PeriodPicker } from "@/components/shop/period";
@@ -12,8 +13,8 @@ import { printCashDaily, printReturSlip, printStoredNota } from "@/lib/shop/prin
 export const Route = createFileRoute("/_shop/laporan-kas")({ component: LaporanKasPage });
 
 function LaporanKasPage() {
-  const [start, setStart] = useState(todayInput());
-  const [end, setEnd] = useState(todayInput());
+  const [start, setStart] = usePersistedState("lapkas:start", todayInput());
+  const [end, setEnd] = usePersistedState("lapkas:end", todayInput());
   const [data, setData] = useState<Awaited<ReturnType<typeof shiftLedger>> | null>(null);
   useEffect(() => {
     void shiftLedger({ data: { start, end } }).then(setData);

@@ -57,7 +57,8 @@ export const getDashboard = createServerFn({ method: "GET" })
 export const searchProducts = createServerFn({ method: "GET" })
   .validator((input: { q: string; limit?: number }) => ({
     q: String(input?.q ?? "").trim(),
-    limit: Math.min(Number(input?.limit ?? 12) || 12, 30),
+    // Tidak ada pembatasan hasil: semua barang yang cocok ditampilkan (angka besar ini hanya pengaman teknis).
+    limit: 5000,
   }))
   .handler(async ({ data }) => {
     const { searchProducts: run } = await import("./logic.server");
