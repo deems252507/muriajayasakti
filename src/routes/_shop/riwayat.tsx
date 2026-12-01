@@ -103,6 +103,13 @@ function RiwayatPage() {
   }
   useEffect(() => { load(page); }, [q, tujuan, source, status, jenis, start, end, page, view]);
   useEffect(() => { void listPartners().then(setPartners).catch(() => setPartners([])); }, []);
+  type BarangRingkas = { nama: string; merek: string; pn: string; alt: string; kp: string; qty: number; satuan: string; jenis: string };
+  /** Daftar barang ringkas dari server (json; bisa datang sebagai teks tergantung driver database). */
+  function daftarBarang(inv: Record<string, unknown>): BarangRingkas[] {
+    let raw = inv.daftar_barang;
+    if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch { raw = []; } }
+    return Array.isArray(raw) ? (raw as BarangRingkas[]) : [];
+  }
   /** Buka rincian satu nota (daftar barang di dalamnya). */
   function bukaDetail(nomor: string) {
     setDetail(null);
@@ -320,7 +327,18 @@ function RiwayatPage() {
                       {Number(inv.jumlah_baris) > 0 ? (
                         <>
                           <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-extrabold text-white">{Number(inv.jumlah_baris)} barang</span>
-                          <p className="mt-1 max-w-[280px] text-xs text-slate-700">{String(inv.ringkasan || "")}{Number(inv.jumlah_baris) > 3 ? " …" : ""}</p>
+                          {daftarBarang(inv).map((b, i) => (
+                            <div key={i} className="mt-1.5 max-w-[420px]">
+                              <p className="text-sm font-bold leading-snug text-slate-900">{i + 1}. <MarkWords text={b.nama} q={q} /> <span className="font-semibold text-slate-600">· {b.qty} {b.satuan}</span>{b.jenis === "MASUK" ? <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] font-extrabold text-emerald-700">MASUK</span> : null}</p>
+                              <p className="font-mono text-[11px] leading-snug text-slate-700">
+                                {b.merek ? <><span className="font-bold text-blue-800"><MarkWords text={b.merek} q={q} /></span> - </> : null}
+                                <MarkWords text={b.pn || "-"} q={q} />
+                                {b.alt ? <> / <span className="text-slate-500"><MarkWords text={b.alt} q={q} /></span></> : null}
+                                {b.kp ? <> <span className="rounded bg-slate-200 px-1 font-bold text-slate-800">[<MarkWords text={b.kp} q={q} />]</span></> : null}
+                              </p>
+                            </div>
+                          ))}
+                          {Number(inv.jumlah_baris) > 8 ? <p className="mt-1 text-xs font-semibold text-blue-700">+ {Number(inv.jumlah_baris) - 8} barang lain (klik untuk melihat semua)</p> : null}
                         </>
                       ) : "-"}
                     </td>

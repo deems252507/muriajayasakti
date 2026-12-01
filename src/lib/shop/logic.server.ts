@@ -2109,15 +2109,21 @@ export async function listInvoices(data: any): Promise<any> {
     const clause = where.length ? `where ${where.join(" and ")}` : "";
     const [countRow] = await db.query<{ n: number }>(`select count(*)::int as n from invoices ${clause}`, params);
     const perPage = data.all ? 100000 : 12;
-    // Jumlah barang + ringkasan 3 nama pertama per nota (untuk kartu "Per Nota"); dilewati untuk ekspor penuh supaya tetap ringan.
+    // Jumlah barang + daftar 8 barang pertama (nama, merek, part number, Alt, kode pajak) per nota (untuk kartu "Per Nota"); dilewati untuk ekspor penuh supaya tetap ringan.
     const extra = data.all
       ? ""
       : `, (select count(*)::int from invoice_lines ln where ln.invoice_id = invoices.id) as jumlah_baris,
-         (select string_agg(nm, ' · ') from (
-            select coalesce(nullif(l2.custom_item, ''), p2.nama, 'Barang') as nm
+         (select coalesce(json_agg(json_build_object('nama', nm, 'merek', mk, 'pn', pn, 'alt', alt, 'kp', kp, 'qty', qty, 'satuan', sat, 'jenis', jn) order by lid), '[]'::json) from (
+            select l2.id as lid,
+                   coalesce(nullif(l2.custom_item, ''), p2.nama, 'Barang') as nm,
+                   coalesce(nullif(l2.merek, ''), p2.merek, '') as mk,
+                   coalesce(p2.part_number, '') as pn,
+                   coalesce(nullif(l2.part_numbers_alt, ''), p2.part_numbers_alt, '') as alt,
+                   coalesce(p2.kode_pajak, '') as kp,
+                   l2.jumlah as qty, l2.satuan as sat, l2.jenis as jn
             from invoice_lines l2 left join products p2 on p2.id = l2.product_id
-            where l2.invoice_id = invoices.id order by l2.id limit 3
-         ) ring) as ringkasan`;
+            where l2.invoice_id = invoices.id order by l2.id limit 8
+         ) ring) as daftar_barang`;
     const rows = await db.query(
       `select invoices.*${extra} from invoices ${clause} order by tanggal desc, id desc limit ${perPage} offset ${(data.page - 1) * perPage}`,
       params,
