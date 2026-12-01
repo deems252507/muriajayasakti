@@ -777,29 +777,66 @@ export function printDebtReport(rows: Array<Record<string, unknown>>, start: str
 
 export function printHistoryReport(rows: Array<Record<string, unknown>>, start: string, end: string) {
   if (!rows.length) throw new Error("Tidak ada transaksi untuk dicetak.");
-  let cash = 0;
+  // Dikelompokkan per nota (urutan kemunculan dipertahankan), tiap nota punya total sendiri, lalu ringkasan seluruh laporan.
+  const groups = new Map<string, Array<Record<string, unknown>>>();
+  for (const row of rows) {
+    const key = String(row.nomor || "-");
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  const sub = (text: unknown) => (text ? `<br><span style="color:#64748b;font-size:9px">${esc(text)}</span>` : "");
+  let tunai = 0;
   let transfer = 0;
+  let split = 0;
   let bon = 0;
-  const body = rows
-    .map((row, index) => {
-      const nilai = String(row.source) === "Kasir" ? Number(row.harga_satuan || 0) * Number(row.jumlah || 0) : 0;
-      if (String(row.source) === "Kasir") {
-        if (row.status_bayar === "Bon") bon += nilai;
-        else if (row.metode_bayar === "Tunai") cash += nilai;
-        else if (row.metode_bayar === "Transfer") transfer += nilai;
-      }
-      return `<tr><td class="center">${index + 1}</td><td style="white-space:nowrap">${esc(whenText(row.tanggal))}</td><td>${esc(row.nomor || "-")}</td><td>${esc(row.part_number || "-")}</td><td>${esc(row.nama || "Barang")}</td><td class="center mono">${esc(row.kode_pajak || "-")}</td><td class="center">${esc(row.source)}</td><td class="center">${esc(row.source === "Kasir" ? row.metode_bayar || "-" : "-")}</td><td class="center">${esc(row.source === "Kasir" ? row.status_bayar || "-" : "-")}</td><td class="center">${esc(row.jenis === "MASUK" ? "MASUK" : "KELUAR")}</td><td class="center" style="font-weight:bold">${esc(row.jumlah)} ${esc(row.satuan || "")}</td><td class="right">${Number(row.harga_satuan) ? money(row.harga_satuan) : "-"}</td><td class="right">${nilai > 0 ? money(nilai) : "-"}</td></tr>`;
-    })
-    .join("");
+  let manual = 0;
+  let keluarAll = 0;
+  let body = "";
+  let no = 1;
+  for (const [nomor, items] of groups) {
+    const first = items[0];
+    const source = String(first.source || "");
+    const isBon = String(first.status_bayar) === "Bon";
+    const keluar = items.filter((row) => String(row.jenis) !== "MASUK");
+    const masuk = items.filter((row) => String(row.jenis) === "MASUK");
+    const nilaiKeluar = keluar.reduce((sum, row) => sum + Number(row.harga_satuan || 0) * Number(row.jumlah || 0), 0);
+    const nilaiMasuk = masuk.reduce((sum, row) => sum + Number(row.harga_satuan || 0) * Number(row.jumlah || 0), 0);
+    const diskon = Math.min(Number(first.diskon || 0), nilaiKeluar);
+    const totalNota = Math.max(0, nilaiKeluar - diskon);
+    if (source !== "Pemasok") {
+      keluarAll += totalNota;
+      if (isBon) bon += totalNota;
+      else if (source === "Kasir") {
+        if (first.metode_bayar === "Tunai") tunai += totalNota;
+        else if (first.metode_bayar === "Transfer") transfer += totalNota;
+        else if (first.metode_bayar === "Split") split += totalNota;
+      } else if (source === "Manual") manual += totalNota;
+    }
+    const status = isBon ? "BON" : "LUNAS";
+    const pembuat = source === "Manual" ? "Admin" : source === "Pemasok" ? "" : "Kasir";
+    body += `<tr class="invoice-head"><td colspan="8">NOTA ${esc(nomor)} · ${esc(source || "-")}<span style="margin-left:12px">${esc(whenText(first.tanggal))}</span><span style="margin-left:12px">${esc(first.tujuan || "Umum")}</span>${pembuat && first.kasir ? `<span style="margin-left:12px">${pembuat}: ${esc(first.kasir)}</span>` : ""}<span style="margin-left:12px">${status}${first.metode_bayar && first.metode_bayar !== "-" ? ` · ${esc(first.metode_bayar)}` : ""}</span></td></tr>`;
+    for (const row of items) {
+      const nilai = Number(row.harga_satuan || 0) * Number(row.jumlah || 0);
+      const isMasuk = String(row.jenis) === "MASUK";
+      const pnAlt = row.pn_alt || row.part_numbers_alt;
+      body += `<tr><td class="center">${no++}</td><td>${esc(row.part_number || "-")}${sub(pnAlt ? `Alt: ${pnAlt}` : "")}</td><td>${esc(row.nama || "Barang")}${sub(row.merek)}</td><td class="center mono">${esc(row.kode_pajak || "-")}</td><td class="center">${isMasuk ? "MASUK" : "KELUAR"}</td><td class="center" style="font-weight:bold">${esc(row.jumlah)} ${esc(row.satuan || "")}</td><td class="right">${Number(row.harga_satuan) ? money(row.harga_satuan) : "-"}</td><td class="right">${isMasuk ? "-" : nilai > 0 ? money(nilai) : "-"}</td></tr>`;
+    }
+    if (diskon > 0) body += `<tr class="invoice-total"><td colspan="7" class="right">Diskon</td><td class="right">- ${money(diskon)}</td></tr>`;
+    body += `<tr class="invoice-total"><td colspan="7" class="right">TOTAL NOTA ${esc(nomor)} (${items.length} barang)${nilaiMasuk > 0 ? ` · nilai barang masuk ${money(nilaiMasuk)} (info, tidak dihitung)` : ""}</td><td class="right">${money(totalNota)}</td></tr>`;
+  }
   openPrint(
     "Riwayat Transaksi",
     `<div class="doc-title"><div><h2>LAPORAN RIWAYAT TRANSAKSI</h2><p>Periode: ${esc(start || "Awal")} s/d ${esc(end || "Sekarang")}</p></div></div>
     <div class="stats">
-      <div><span>Total Tunai</span><b style="color:#16a34a">${money(cash)}</b></div>
-      <div><span>Total Transfer</span><b style="color:#2563eb">${money(transfer)}</b></div>
-      <div><span>Total Bon</span><b style="color:#dc2626">${money(bon)}</b></div>
+      <div><span>Total Nota</span><b>${groups.size}</b></div>
+      <div><span>Total Nilai Barang Keluar</span><b>${money(keluarAll)}</b></div>
+      <div><span>Tunai</span><b style="color:#16a34a">${money(tunai)}</b></div>
+      <div><span>Transfer</span><b style="color:#2563eb">${money(transfer)}</b></div>
+      ${split > 0 ? `<div><span>Split</span><b>${money(split)}</b></div>` : ""}
+      <div><span>Bon</span><b style="color:#dc2626">${money(bon)}</b></div>
+      <div><span>Nota Manual (tidak masuk kas)</span><b>${money(manual)}</b></div>
     </div>
-    <table><thead><tr><th>No</th><th>Tanggal</th><th>Invoice</th><th>Part Number</th><th>Nama Barang</th><th>Kode Pajak</th><th>Sumber</th><th>Metode</th><th>Status</th><th>Jenis</th><th>Qty</th><th>Harga</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>`,
+    <table><thead><tr><th>No</th><th>Part Number</th><th>Nama Barang</th><th>Kode Pajak</th><th>Jenis</th><th>Qty</th><th>Harga</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
+    <p class="foot">Total nota = jumlah nilai barang Keluar dikurangi diskon. Barang Masuk tidak ikut dihitung.</p>`,
     true,
   );
 }

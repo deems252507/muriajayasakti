@@ -2167,9 +2167,11 @@ export async function listHistoryLines(data: any) {
     where.push(`i.tanggal < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
   }
   const rows = await db.query<Record<string, unknown>>(
-    `select i.tanggal, i.nomor, i.source, i.metode_bayar, i.status_bayar, l.jenis, l.jumlah, l.satuan, l.harga_satuan,
+    `select i.tanggal, i.nomor, i.source, i.metode_bayar, i.status_bayar, i.tujuan, i.kasir, i.diskon, l.jenis, l.jumlah, l.satuan, l.harga_satuan,
             coalesce(nullif(l.custom_item, ''), p.nama, 'Barang') as nama,
             coalesce(p.part_number, '') as part_number,
+            coalesce(nullif(l.part_numbers_alt, ''), p.part_numbers_alt, '') as pn_alt,
+            coalesce(nullif(l.merek, ''), p.merek, '') as merek,
             coalesce(p.kode_pajak, '') as kode_pajak
      from invoice_lines l
      join invoices i on i.id = l.invoice_id
@@ -2191,7 +2193,12 @@ export async function listHistoryLines(data: any) {
     harga_satuan: Number(row.harga_satuan ?? 0),
     nama: String(row.nama ?? ""),
     part_number: String(row.part_number ?? ""),
+    pn_alt: String(row.pn_alt ?? ""),
+    merek: String(row.merek ?? ""),
     kode_pajak: String(row.kode_pajak ?? ""),
+    tujuan: String(row.tujuan ?? ""),
+    kasir: String(row.kasir ?? ""),
+    diskon: Number(row.diskon ?? 0),
   }));
 }
 
