@@ -8,6 +8,7 @@ import { inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell"
 import { listPartners, manualNota, searchProducts } from "@/lib/shop/api";
 import { digits, grouped, rupiah, todayInput } from "@/lib/shop/format";
 import { PartnerPicker } from "@/components/shop/partner-picker";
+import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { openModernPrint } from "@/lib/shop/print";
 import type { Partner, Product } from "@/lib/shop/types";
 
@@ -33,6 +34,7 @@ function ManualPage() {
   const me = Route.useRouteContext().me;
   const [q, setQ] = usePersistedState("manual:q", "");
   const [hits, setHits] = useState<Product[]>([]);
+  const paging = useSearchPaging(q, hits, setHits);
   const [activeHit, setActiveHit] = useState(0);
   const [items, setItems] = usePersistedState<Draft[]>("manual:items", []);
   const [tanggal, setTanggal] = usePersistedState("manual:tanggal", todayInput());
@@ -50,7 +52,7 @@ function ManualPage() {
 
   useEffect(() => {
     if (q.trim().length < 1) return setHits([]);
-    const timer = setTimeout(() => void searchProducts({ data: { q } }).then((res) => setHits(res.items)).catch((error: Error) => toast.error(error.message)), 160);
+    const timer = setTimeout(() => void searchProducts({ data: { q } }).then((res) => { setHits(res.items); paging.setTotal(res.total); }).catch((error: Error) => toast.error(error.message)), 160);
     return () => clearTimeout(timer);
   }, [q]);
   useEffect(() => { setActiveHit(0); }, [hits]);
@@ -210,7 +212,7 @@ function ManualPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "ArrowDown") { e.preventDefault(); setActiveHit((i) => Math.min(hits.length - 1, i + 1)); }
+              if (e.key === "ArrowDown") { e.preventDefault(); setActiveHit((i) => Math.min(hits.length - 1, i + 1)); if (activeHit >= hits.length - 2) void paging.loadMore(); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setActiveHit((i) => Math.max(0, i - 1)); }
               else if (e.key === "Enter" && hits[activeHit]) { e.preventDefault(); addItem(hits[activeHit], e.shiftKey); }
             }}
@@ -240,7 +242,7 @@ function ManualPage() {
           <div className="mt-3 max-h-[55vh] overflow-y-auto rounded-lg border border-line bg-white">
             {!q.trim() ? <p className="px-3 py-6 text-center text-sm text-slate-600">Hasil pencarian muncul di sini.</p> : null}
             {q.trim() && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-slate-600">Barang tidak ditemukan.</p> : null}
-            {hits.length > 0 ? <p className="sticky top-0 z-10 border-b border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">{hits.length} barang ditemukan</p> : null}
+            {hits.length > 0 ? <p className="sticky top-0 z-10 border-b border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">{paging.total || hits.length} barang ditemukan</p> : null}
             {hits.map((item, index) => {
               const dusOk = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);
               return (
@@ -255,6 +257,7 @@ function ManualPage() {
                 </div>
               );
             })}
+            <MoreHits paging={paging} count={hits.length} />
           </div>
         </Panel>
 

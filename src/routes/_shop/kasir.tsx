@@ -10,6 +10,7 @@ import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop
 import { checkout, listMasters, listPartners, listShifts, savePartner, saveProduct, searchProducts } from "@/lib/shop/api";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 import { printSaleReceipt } from "@/lib/shop/print";
+import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import type { Bank, Partner, Product, Shift } from "@/lib/shop/types";
 
 export const Route = createFileRoute("/_shop/kasir")({ component: KasirPage });
@@ -45,6 +46,7 @@ function KasirPage() {
   const [banks, setBanks] = useState<Bank[]>([]);
   const [q, setQ] = usePersistedState("kasir:q", "");
   const [hits, setHits] = useState<Product[]>([]);
+  const paging = useSearchPaging(q, hits, setHits);
   const [cart, setCart] = usePersistedState<CartLine[]>("kasir:cart", []);
   const [customer, setCustomer] = usePersistedState("kasir:customer", "Umum");
   const [metode, setMetode] = usePersistedState("kasir:metode", "Tunai");
@@ -122,6 +124,7 @@ function KasirPage() {
           return;
         }
         setHits(res.items);
+        paging.setTotal(res.total);
       });
     }, /[\s]/.test(q) ? 160 : 40);
     return () => clearTimeout(timer);
@@ -360,6 +363,7 @@ function KasirPage() {
               </div>
             );
           })}
+          <MoreHits paging={paging} count={hits.length} className="col-span-full" />
         </div>
       </Panel>
       <Panel className={`${cartOpen ? "fixed inset-x-0 bottom-0 z-40 flex max-h-[90dvh] overflow-y-auto rounded-b-none! rounded-t-3xl!" : "hidden"} flex-col lg:sticky lg:inset-x-auto lg:top-24 lg:bottom-auto lg:z-auto lg:flex lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:rounded-2xl! ${metode === "Bon" ? "ring-2 ring-red-500" : ""}`}>
@@ -600,7 +604,7 @@ function KasirPage() {
             setAmbil(null);
             setSearchTick((n) => n + 1);
             // Stok di baris keranjang ikut disegarkan supaya batas jumlahnya sesuai stok toko yang baru.
-            void searchProducts({ data: { q: ambil.partNumber || ambil.kode || ambil.nama, limit: 20 } })
+            void searchProducts({ data: { q: ambil.partNumber || ambil.kode || ambil.nama, limit: 200 } })
               .then((res) => {
                 const fresh = res.items.find((p) => p.id === pid);
                 if (fresh) setCart((prev) => prev.map((line) => (line.productId === pid ? { ...line, stok: fresh.stok, gudang: fresh.stokGudang ?? 0 } : line)));

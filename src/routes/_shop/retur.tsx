@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Field, inputClass, Panel } from "@/components/shop/shell";
 import { CommentButton, useComments } from "@/components/shop/comment-ui";
 import { deleteRetur, getInvoice, listInvoices, listMasters, listShifts, returNota, searchProducts, shiftLedger } from "@/lib/shop/api";
+import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { PeriodPicker } from "@/components/shop/period";
 import { rupiah, when } from "@/lib/shop/format";
 import { printReturSlip, openModernPrint } from "@/lib/shop/print";
@@ -43,6 +44,7 @@ function ReturPage() {
   const [lines, setLines] = useState<Line[]>([]);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Product[]>([]);
+  const paging = useSearchPaging(q, hits, setHits);
   const [exchange, setExchange] = useState<Array<{ product: Product; qty: number; isAlt: boolean }>>([]);
   const [metode, setMetode] = useState("Tunai");
   const [bank, setBank] = useState("");
@@ -68,7 +70,7 @@ function ReturPage() {
   useEffect(() => {
     if (q.trim().length < 2) return setHits([]);
     const timer = setTimeout(() => {
-      void searchProducts({ data: { q } }).then((res) => setHits(res.items));
+      void searchProducts({ data: { q } }).then((res) => { setHits(res.items); paging.setTotal(res.total); });
     }, 160);
     return () => clearTimeout(timer);
   }, [q]);
@@ -233,6 +235,7 @@ function ReturPage() {
                   </button>
                 </li>
               ))}
+              {hits.length < paging.total ? <li><MoreHits paging={paging} count={hits.length} /></li> : null}
             </ul>
           ) : null}
           <ul className="mt-3 divide-y divide-line">

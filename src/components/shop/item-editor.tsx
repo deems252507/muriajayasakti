@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { inputClass, Mark } from "@/components/shop/shell";
 import { searchProducts } from "@/lib/shop/api";
+import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 import type { Product } from "@/lib/shop/types";
 
@@ -177,15 +178,16 @@ export function ItemEditor(props: {
   const { rows, adds, onRows, onAdds, withJenis = false, withSwap = false, lockKeluar = false } = props;
   const [addQ, setAddQ] = useState("");
   const [addHits, setAddHits] = useState<Product[]>([]);
+  const paging = useSearchPaging(addQ, addHits, setAddHits);
   const [customNama, setCustomNama] = useState("");
   const [customSatuan, setCustomSatuan] = useState("Item");
-  const [swap, setSwap] = useState<{ id: number; q: string; items: Product[] } | null>(null);
+  const [swap, setSwap] = useState<{ id: number; q: string; items: Product[]; total?: number } | null>(null);
   const [addJenis, setAddJenis] = useState<Jenis>("KELUAR");
   const jenisBaru: Jenis = lockKeluar ? "KELUAR" : addJenis;
 
   useEffect(() => {
     if (addQ.trim().length < 1) return setAddHits([]);
-    const timer = setTimeout(() => void searchProducts({ data: { q: addQ, limit: 12 } }).then((res) => setAddHits(res.items)).catch((error: Error) => toast.error(error.message)), 160);
+    const timer = setTimeout(() => void searchProducts({ data: { q: addQ } }).then((res) => { setAddHits(res.items); paging.setTotal(res.total); }).catch((error: Error) => toast.error(error.message)), 160);
     return () => clearTimeout(timer);
   }, [addQ]);
 
@@ -305,7 +307,7 @@ export function ItemEditor(props: {
                   const q = e.target.value;
                   setSwap({ id: row.id, q, items: [] });
                   if (q.trim().length < 1) return;
-                  void searchProducts({ data: { q, limit: 10 } }).then((res) => setSwap((prev) => (prev && prev.id === row.id && prev.q === q ? { ...prev, items: res.items } : prev)));
+                  void searchProducts({ data: { q, limit: 200 } }).then((res) => setSwap((prev) => (prev && prev.id === row.id && prev.q === q ? { ...prev, items: res.items, total: res.total } : prev)));
                 }} />
                 {swap?.id === row.id && swap.q.trim() ? (
                   <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-line bg-white">
@@ -328,6 +330,7 @@ export function ItemEditor(props: {
                         <p className="num mt-0.5 text-[11px] text-muted">Stok: {stokText(item)} · {rupiah(item.hargaJual || 0)}{item.hargaJualAlt ? ` · ${item.satuanAlt} ${rupiah(item.hargaJualAlt)}` : ""}</p>
                       </button>
                     ))}
+                    {swap.total && swap.total > swap.items.length ? <p className="px-3 py-2 text-center text-[11px] text-muted">Menampilkan {swap.items.length} dari {swap.total} barang. Ketik lebih spesifik untuk menyempitkan.</p> : null}
                   </div>
                 ) : null}
               </div>
@@ -386,6 +389,7 @@ export function ItemEditor(props: {
                 </div>
               );
             })}
+            <MoreHits paging={paging} count={addHits.length} />
           </div>
         ) : null}
         <p className="mt-1 text-[11px] text-muted">Enter = tambah per {addHits[0]?.satuan || "satuan dasar"} · Shift+Enter = tambah per {addHits[0]?.satuanAlt || "satuan kedua"} (hasil teratas). Satuan bisa diganti di baris barang.</p>

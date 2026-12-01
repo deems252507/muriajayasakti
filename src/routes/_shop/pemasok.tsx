@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/shop/alokasi-badge";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { PageBar, useIsWide } from "@/components/shop/page-bar";
 import { createSupplierReceipt, deleteSupplierReceipt, listPartners, listSupplierReceipts, searchProducts, updateSupplierReceipt } from "@/lib/shop/api";
+import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { digits, fakturLineNet, grouped, rupiah, todayInput } from "@/lib/shop/format";
 import { printSupplierInvoice, printSupplierReceiptReport, shopBrand } from "@/lib/shop/print";
 import type { Partner, Product, SupplierReceipt } from "@/lib/shop/types";
@@ -210,6 +211,7 @@ function PemasokPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [productQ, setProductQ] = useState("");
   const [hits, setHits] = useState<Product[]>([]);
+  const paging = useSearchPaging(productQ, hits, setHits);
   const [items, setItems] = useState<Draft[]>([]);
   const [invoiceNo, setInvoiceNo] = useState("");
   const [receivedAt, setReceivedAt] = useState(todayInput());
@@ -257,7 +259,7 @@ function PemasokPage() {
 
   useEffect(() => {
     if (!productQ.trim()) return setHits([]);
-    const timer = setTimeout(() => void searchProducts({ data: { q: productQ, limit: 20 } }).then((res) => setHits(res.items)).catch((error: Error) => toast.error(error.message)), 160);
+    const timer = setTimeout(() => void searchProducts({ data: { q: productQ } }).then((res) => { setHits(res.items); paging.setTotal(res.total); }).catch((error: Error) => toast.error(error.message)), 160);
     return () => clearTimeout(timer);
   }, [productQ]);
 
@@ -333,7 +335,7 @@ function PemasokPage() {
     setHits([]);
     setOpen(true);
     // Lengkapi data barang (satuan kedua & harga jual saat ini) supaya pilihan Pcs/Dus dan harga jual tampil.
-    void Promise.allSettled(row.items.map((item) => searchProducts({ data: { q: item.partNumber || item.nama, limit: 50 } }).then((res) => res.items.find((hit) => hit.id === item.productId))))
+    void Promise.allSettled(row.items.map((item) => searchProducts({ data: { q: item.partNumber || item.nama, limit: 200 } }).then((res) => res.items.find((hit) => hit.id === item.productId))))
       .then((results) => {
         const found = new Map<number, Product>();
         results.forEach((res) => { if (res.status === "fulfilled" && res.value) found.set(res.value.id, res.value); });
@@ -547,7 +549,7 @@ function PemasokPage() {
                     value={productQ}
                     onChange={(e) => setProductQ(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "ArrowDown") { e.preventDefault(); setActiveHit((i) => Math.min(hits.length - 1, i + 1)); }
+                      if (e.key === "ArrowDown") { e.preventDefault(); setActiveHit((i) => Math.min(hits.length - 1, i + 1)); if (activeHit >= hits.length - 2) void paging.loadMore(); }
                       else if (e.key === "ArrowUp") { e.preventDefault(); setActiveHit((i) => Math.max(0, i - 1)); }
                       else if (e.key === "Enter" && hits[activeHit]) { e.preventDefault(); addProduct(hits[activeHit]); }
                     }}
@@ -569,6 +571,7 @@ function PemasokPage() {
                         <p className="mt-0.5 text-xs text-muted">PN: <Mark text={product.partNumber || product.kode || "-"} q={productQ} />{product.partNumbersAlt ? <> · Alt: <Mark text={product.partNumbersAlt} q={productQ} /></> : null} · {product.merek || "-"} · Stok: {product.stok} {product.satuan}</p>
                       </button>
                     ))}
+                    <MoreHits paging={paging} count={hits.length} />
                   </div>
                 </section>
 

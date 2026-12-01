@@ -618,9 +618,10 @@ export async function searchProducts(data: any) {
         unit: scan[2].toLowerCase() as "pcs" | "dus",
         exact: rows.length > 0,
         items: rows.map((row) => mapProduct(row as Record<string, unknown>)),
+        total: rows.length,
       };
     }
-    if (data.q.length < 1) return { unit: null, exact: false, items: [] as Product[] };
+    if (data.q.length < 1) return { unit: null, exact: false, items: [] as Product[], total: 0 };
     // Kata dipisah spasi: "aki ns40z" cocok dengan "Aki FB BIASA - NS40Z ..." (tiap kata boleh ada di kolom mana saja).
     const tokens = String(data.q).split(/\s+/).filter(Boolean);
     const cond = tokens
@@ -630,19 +631,20 @@ export async function searchProducts(data: any) {
       })
       .join(" and ");
     const rows = await db.query(
-      `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang from products
+      `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang, count(*) over() as total_count from products
        where ${cond}
        order by
          case when lower(part_number) = lower($1) or lower(kode) = lower($1) or lower(kode_pajak) = lower($1) then 0 else 1 end,
-         nama
-       limit $2`,
-      [data.q, data.limit, ...tokens.map((t) => `%${t}%`)],
+         nama, id
+       limit $2 offset $${tokens.length + 3}`,
+      [data.q, data.limit, ...tokens.map((t) => `%${t}%`), data.offset ?? 0],
     );
+    const total = rows.length ? Number((rows[0] as Record<string, unknown>).total_count) || rows.length : 0;
     const items = rows.map((row) => mapProduct(row as Record<string, unknown>));
     const needle = String(data.q).trim().toLowerCase();
     // Hanya kode barang / part number (bukan kode pajak) yang dianggap hasil scan barcode.
     const exact = needle.length >= 5 && items.some((item) => [item.kode, item.partNumber].some((value) => value.toLowerCase() === needle));
-    return { unit: null, exact, items };
+    return { unit: null, exact, items, total };
   }
 
 
@@ -5093,7 +5095,7 @@ export async function gudangSearchMaster(data: { q: string; limit?: number; kate
   await requireGudangOps();
   const q = String(data?.q ?? "").trim();
   const db = await sql();
-  const limit = 5000; // tanpa pembatasan hasil: semua barang yang cocok tampil
+  const limit = Math.min(Math.max(Number(data?.limit ?? 40) || 40, 1), 5000);
   // Tanpa kata kunci: tampilkan semua barang (urut kategori, nama). Dengan kata kunci: tiap kata harus cocok
   // di salah satu kolom, urutannya bebas ("meditran 6x4l" menemukan "MEDITRAN SX 15W-40 6X4L").
   const words = q.split(/\s+/).filter(Boolean).slice(0, 6);

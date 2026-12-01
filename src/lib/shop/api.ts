@@ -55,10 +55,11 @@ export const getDashboard = createServerFn({ method: "GET" })
   });
 
 export const searchProducts = createServerFn({ method: "GET" })
-  .validator((input: { q: string; limit?: number }) => ({
+  .validator((input: { q: string; limit?: number; offset?: number }) => ({
     q: String(input?.q ?? "").trim(),
-    // Tidak ada pembatasan hasil: semua barang yang cocok ditampilkan (angka besar ini hanya pengaman teknis).
-    limit: 5000,
+    // Hasil dimuat per potongan (default 50) dan sisanya diambil lewat offset saat daftar digulir; jumlah total ikut dikirim.
+    limit: Math.min(Math.max(Number(input?.limit ?? 50) || 50, 1), 200),
+    offset: Math.max(Number(input?.offset ?? 0) || 0, 0),
   }))
   .handler(async ({ data }) => {
     const { searchProducts: run } = await import("./logic.server");
@@ -1176,7 +1177,7 @@ export const gudangSearchMaster = createServerFn({ method: "GET" })
   .validator((input: { q: string; limit?: number; kategori?: string[] }) => ({
     q: String(input?.q ?? "").trim(),
     kategori: Array.isArray(input?.kategori) ? input.kategori.map((v) => String(v).trim()).filter(Boolean).slice(0, 100) : [],
-    limit: Math.min(Math.max(Number(input?.limit ?? 40) || 40, 1), 200),
+    limit: Math.min(Math.max(Number(input?.limit ?? 40) || 40, 1), 5000),
   }))
   .handler(async ({ data }) => {
     const { gudangSearchMaster: run } = await import("./logic.server");

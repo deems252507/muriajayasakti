@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { searchProducts } from "@/lib/shop/api";
+import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { rupiah } from "@/lib/shop/format";
 import type { Product } from "@/lib/shop/types";
 
@@ -10,6 +11,7 @@ import type { Product } from "@/lib/shop/types";
 export function QuickProducts({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<Product[]>([]);
+  const paging = useSearchPaging(q, items, setItems);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sel, setSel] = useState(0);
@@ -31,8 +33,8 @@ export function QuickProducts({ open, onClose }: { open: boolean; onClose: () =>
     const id = ++seq.current;
     setLoading(true);
     const t = window.setTimeout(() => {
-      void searchProducts({ data: { q: text, limit: 30 } })
-        .then((res) => { if (id !== seq.current) return; setItems(res.items); setError(""); setSel(0); })
+      void searchProducts({ data: { q: text } })
+        .then((res) => { if (id !== seq.current) return; setItems(res.items); paging.setTotal(res.total); setError(""); setSel(0); })
         .catch((e: Error) => { if (id === seq.current) setError(e.message || "Gagal mencari"); })
         .finally(() => { if (id === seq.current) setLoading(false); });
     }, 180);
@@ -64,7 +66,7 @@ export function QuickProducts({ open, onClose }: { open: boolean; onClose: () =>
             className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none"
             onKeyDown={(e) => {
               if (e.key === "Escape") { e.preventDefault(); onClose(); }
-              else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, Math.max(items.length - 1, 0))); }
+              else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, Math.max(items.length - 1, 0))); if (sel >= items.length - 2) void paging.loadMore(); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
               else if (e.key === "Enter" && items[sel]) { e.preventDefault(); copy(items[sel]); }
             }}
@@ -101,6 +103,7 @@ export function QuickProducts({ open, onClose }: { open: boolean; onClose: () =>
               </button>
             );
           })}
+          <MoreHits paging={paging} count={items.length} />
         </div>
       </div>
     </div>
