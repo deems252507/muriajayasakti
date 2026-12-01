@@ -618,7 +618,7 @@ function kataClause(q: unknown, params: unknown[], build: (n: number) => string,
  */
 function relevanceCase(q: unknown, params: unknown[], p = ""): string {
   const tokens = String(q ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 6);
-  if (!tokens.length) return "0";
+  if (!tokens.length) return "0::int";
   const add = (value: string) => { params.push(value); return `$${params.length}::text`; };
   const exact = add(tokens.join(" "));
   const phrase = add(tokens.join(" ").replace(/[\\%_]/g, "\\$&"));
@@ -651,18 +651,19 @@ export async function searchProducts(data: any) {
     const tokens = String(data.q).split(/\s+/).filter(Boolean);
     const cond = tokens
       .map((_, i) => {
-        const n = i + 3;
+        const n = i + 2;
         return `(nama ilike $${n} or part_number ilike $${n} or part_numbers_alt ilike $${n} or kode ilike $${n} or merek ilike $${n} or kode_pajak ilike $${n} or kategori ilike $${n})`;
       })
       .join(" and ");
-    const params: unknown[] = [data.q, data.limit, ...tokens.map((t) => `%${t}%`), data.offset ?? 0];
+    // $1 = limit, $2.. = kata, lalu offset, lalu parameter urutan relevansi. Semua parameter wajib terpakai di query.
+    const params: unknown[] = [data.limit, ...tokens.map((t) => `%${t}%`), data.offset ?? 0];
     const offsetN = params.length;
     const rank = relevanceCase(data.q, params);
     const rows = await db.query(
       `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang, count(*) over() as total_count from products
        where ${cond}
        order by ${rank}, nama, id
-       limit $2 offset $${offsetN}`,
+       limit $1 offset $${offsetN}`,
       params,
     );
     const total = rows.length ? Number((rows[0] as Record<string, unknown>).total_count) || rows.length : 0;
@@ -745,7 +746,7 @@ export async function listProducts(data: any) {
     const offset = (data.page - 1) * perPage;
     const rows = await db.query(
       `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang
-       from products ${clause} order by ${order}, lower(part_number) asc limit ${perPage} offset ${offset}`,
+       from products ${clause} order by ${order}${rel && !order.includes(rel) ? `, ${rel}` : ""}, lower(part_number) asc limit ${perPage} offset ${offset}`,
       rowParams,
     );
     const cats = await db.query<{ kategori: string }>(
