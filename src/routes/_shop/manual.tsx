@@ -197,7 +197,7 @@ function ManualPage() {
         </div>
       </Panel>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(340px,1fr)_2fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(440px,1fr)_1.3fr]">
         <Panel>
           <h3 className="text-base font-extrabold">1. Pilih jenis, lalu cari barang</h3>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -207,7 +207,7 @@ function ManualPage() {
           <p className="mt-1 text-xs text-slate-600">Semua barang di nota ikut berjenis <b>{jenis === "MASUK" ? "Masuk" : "Keluar"}</b>. Kalau perlu campuran, klik tombol jenis di baris tertentu; baris itu tidak ikut berubah lagi.</p>
           <input
             ref={searchRef}
-            className="mt-3 h-12 w-full rounded-lg border border-line bg-white px-3 text-base outline-none focus:border-blue-500"
+            className="mt-3 h-14 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-lg font-semibold outline-none focus:border-blue-600"
             placeholder="Cari nama / part number, lalu Enter"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -218,8 +218,29 @@ function ManualPage() {
             }}
           />
           <p className="mt-1 text-xs text-slate-600">Enter = tambah per {hits[activeHit]?.satuan || "satuan dasar"} · Shift+Enter = tambah per {hits[activeHit]?.satuanAlt || "satuan kedua"}.</p>
-          <div className="mt-3 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-3">
-            <p className="text-sm font-bold text-slate-900">Barang custom <span className="font-normal text-slate-600">(tidak ada di daftar sparepart)</span></p>
+          <div className="mt-3 max-h-[72vh] min-h-[40vh] overflow-y-auto rounded-lg border-2 border-slate-300 bg-white">
+            {!q.trim() ? <p className="px-3 py-6 text-center text-sm text-slate-600">Hasil pencarian muncul di sini.</p> : null}
+            {q.trim() && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-slate-600">Barang tidak ditemukan.</p> : null}
+            {hits.length > 0 ? <p className="sticky top-0 z-10 border-b border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">{paging.total || hits.length} barang ditemukan</p> : null}
+            {hits.map((item, index) => {
+              const dusOk = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);
+              return (
+                <div key={item.id} ref={(el) => { if (el && index === activeHit) el.scrollIntoView({ block: "nearest" }); }} className={`border-b-2 border-slate-300 px-3 py-3 ${index === activeHit ? "border-l-8 border-l-blue-600 bg-blue-100" : "border-l-8 border-l-transparent bg-white"}`} onMouseEnter={() => setActiveHit(index)}>
+                  <p className="text-lg font-extrabold leading-snug text-slate-900"><Mark text={item.nama} q={q} />{item.merek ? <span className="ml-2 inline-block rounded-md bg-blue-100 px-2 py-0.5 align-middle text-xs font-bold text-blue-800"><Mark text={item.merek} q={q} /></span> : null}</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-700">PN: <Mark text={item.partNumber || item.kode || "-"} q={q} /></p>
+                  <p className="mt-0.5 text-base font-bold text-slate-900">Stok: <span className={item.stok <= 0 ? "text-red-700" : "text-slate-900"}>{item.stok} {item.satuan}</span>{dusOk ? ` · ${Math.floor(item.stok / item.isiSatuanAlt)} ${item.satuanAlt}` : ""}</p>
+                  <p className="num mt-0.5 text-base font-extrabold text-emerald-700">{rupiah(hargaDefault(item, false))} / {item.satuan}{dusOk ? ` · ${rupiah(hargaDefault(item, true))} / ${item.satuanAlt}` : ""}</p>
+                  <div className={`mt-2 grid gap-2 ${dusOk ? "grid-cols-2" : "grid-cols-1"}`}>
+                    <button type="button" className="inline-flex h-12 items-center justify-center gap-1.5 rounded-lg bg-slate-800 text-base font-extrabold text-white shadow-sm" onClick={() => addItem(item, false)}><Plus size={18} aria-hidden />Tambah {item.satuan || "Pcs"}</button>
+                    {dusOk ? <button type="button" className="inline-flex h-12 items-center justify-center gap-1.5 rounded-lg border-2 border-blue-600 bg-white text-base font-extrabold text-blue-700" onClick={() => addItem(item, true)}><Plus size={18} aria-hidden />Tambah {item.satuanAlt || "Dus"}</button> : null}
+                  </div>
+                </div>
+              );
+            })}
+            <MoreHits paging={paging} count={hits.length} />
+          </div>
+          <details className="mt-3 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-3">
+            <summary className="cursor-pointer text-sm font-bold text-slate-900">Barang custom <span className="font-normal text-slate-600">(tidak ada di daftar sparepart) — klik untuk membuka</span></summary>
             <div className="mt-2 grid grid-cols-[1fr_6rem] gap-2">
               <input
                 className="h-11 rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-blue-500"
@@ -238,27 +259,7 @@ function ManualPage() {
             </div>
             <button type="button" className="mt-2 h-11 w-full rounded-lg bg-slate-800 text-sm font-bold text-white" onClick={addCustom}>+ Tambah barang custom ({jenis === "MASUK" ? "Masuk" : "Keluar"})</button>
             <p className="mt-1 text-[11px] text-slate-600">Stok tidak berubah. Harga boleh dikosongkan.</p>
-          </div>
-          <div className="mt-3 max-h-[55vh] overflow-y-auto rounded-lg border border-line bg-white">
-            {!q.trim() ? <p className="px-3 py-6 text-center text-sm text-slate-600">Hasil pencarian muncul di sini.</p> : null}
-            {q.trim() && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-slate-600">Barang tidak ditemukan.</p> : null}
-            {hits.length > 0 ? <p className="sticky top-0 z-10 border-b border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">{paging.total || hits.length} barang ditemukan</p> : null}
-            {hits.map((item, index) => {
-              const dusOk = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);
-              return (
-                <div key={item.id} className={`flex items-center gap-2 border-b border-slate-300 px-3 py-3 ${index === activeHit ? "bg-blue-100" : "bg-white"}`} onMouseEnter={() => setActiveHit(index)}>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900"><Mark text={item.nama} q={q} />{item.merek ? <span className="ml-2 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 align-middle text-[11px] font-bold text-blue-800"><Mark text={item.merek} q={q} /></span> : null}</p>
-                    <p className="mt-0.5 text-xs text-slate-600">PN: {item.partNumber || item.kode || "-"} · Stok: {item.stok} {item.satuan}{dusOk ? ` · ${Math.floor(item.stok / item.isiSatuanAlt)} ${item.satuanAlt}` : ""}</p>
-                    <p className="num mt-0.5 text-xs font-bold text-emerald-700">{rupiah(hargaDefault(item, false))} / {item.satuan}{dusOk ? ` · ${rupiah(hargaDefault(item, true))} / ${item.satuanAlt}` : ""}</p>
-                  </div>
-                  <button type="button" className="gap-1.5 bg-slate-800 text-white shadow-sm" onClick={() => addItem(item, false)}><Plus size={14} aria-hidden />{item.satuan || "Pcs"}</button>
-                  {dusOk ? <button type="button" className="gap-1.5 border border-blue-600 bg-white text-blue-700" onClick={() => addItem(item, true)}><Plus size={14} aria-hidden />{item.satuanAlt || "Dus"}</button> : null}
-                </div>
-              );
-            })}
-            <MoreHits paging={paging} count={hits.length} />
-          </div>
+          </details>
         </Panel>
 
         <Panel>
