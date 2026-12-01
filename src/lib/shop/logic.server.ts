@@ -2109,8 +2109,17 @@ export async function listInvoices(data: any): Promise<any> {
     const clause = where.length ? `where ${where.join(" and ")}` : "";
     const [countRow] = await db.query<{ n: number }>(`select count(*)::int as n from invoices ${clause}`, params);
     const perPage = data.all ? 100000 : 12;
+    // Jumlah barang + ringkasan 3 nama pertama per nota (untuk kartu "Per Nota"); dilewati untuk ekspor penuh supaya tetap ringan.
+    const extra = data.all
+      ? ""
+      : `, (select count(*)::int from invoice_lines ln where ln.invoice_id = invoices.id) as jumlah_baris,
+         (select string_agg(nm, ' · ') from (
+            select coalesce(nullif(l2.custom_item, ''), p2.nama, 'Barang') as nm
+            from invoice_lines l2 left join products p2 on p2.id = l2.product_id
+            where l2.invoice_id = invoices.id order by l2.id limit 3
+         ) ring) as ringkasan`;
     const rows = await db.query(
-      `select * from invoices ${clause} order by tanggal desc, id desc limit ${perPage} offset ${(data.page - 1) * perPage}`,
+      `select invoices.*${extra} from invoices ${clause} order by tanggal desc, id desc limit ${perPage} offset ${(data.page - 1) * perPage}`,
       params,
     );
     return { total: Number(countRow?.n ?? 0), page: data.page, perPage, items: rows };

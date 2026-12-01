@@ -23,7 +23,7 @@ function RiwayatPage() {
   const [source, setSource] = usePersistedState("riwayat:source", "");
   const [status, setStatus] = usePersistedState("riwayat:status", "");
   const [jenis, setJenis] = usePersistedState("riwayat:jenis", "");
-  const [view, setView] = usePersistedState<"transaksi" | "barang">("riwayat:view", "transaksi");
+  const [view, setView] = usePersistedState<"transaksi" | "barang">("riwayat:view2", "transaksi");
   const [tujuan, setTujuan] = usePersistedState("riwayat:tujuan", "");
   const [partners, setPartners] = useState<Partner[]>([]);
   const viewRef = useRef(view);
@@ -103,6 +103,41 @@ function RiwayatPage() {
   }
   useEffect(() => { load(page); }, [q, tujuan, source, status, jenis, start, end, page, view]);
   useEffect(() => { void listPartners().then(setPartners).catch(() => setPartners([])); }, []);
+  /** Buka rincian satu nota (daftar barang di dalamnya). */
+  function bukaDetail(nomor: string) {
+    setDetail(null);
+    setOpen(nomor);
+    void getInvoice({ data: { nomor } }).then((res) => setDetail(res ? { invoice: res.invoice as Record<string, unknown>, lines: res.lines as Array<Record<string, unknown>> } : null));
+  }
+  function cetakNota(inv: Record<string, unknown>) {
+    const nomor = String(inv.nomor);
+    void getInvoice({ data: { nomor } }).then(async (res) => {
+      if (!res) return toast.error("Nota tidak ditemukan");
+      const invoice = res.invoice as Record<string, unknown>;
+      const lines = res.lines as Array<Record<string, unknown>>;
+      if (String(inv.source) === "Manual") printStoredManual(invoice, lines);
+      else if (String(inv.source) === "Retur") {
+        const retur = await findRetur({ data: { nomor: String(invoice.nomor) } });
+        if (!retur) return toast.error("Nota retur tidak ditemukan");
+        printReturSlip({ ...(retur as Record<string, unknown>), nomorTukar: invoice.nomor });
+      } else printStoredSale(invoice, lines);
+    }).catch((error: Error) => toast.error(error.message));
+  }
+  /** Dari tampilan Per Barang: pindah ke Per Nota dan langsung buka rincian nota itu. */
+  function bukaNota(nomor: string) {
+    setData(null);
+    setPage(1);
+    if (source === "Pemasok") setSource("");
+    setView("transaksi");
+    setDetail(null);
+    setOpen(nomor);
+    void getInvoice({ data: { nomor } })
+      .then((res) => {
+        if (!res) { toast.error(`Nota ${nomor} tidak ditemukan`); setOpen(""); return; }
+        setDetail({ invoice: res.invoice as Record<string, unknown>, lines: res.lines as Array<Record<string, unknown>> });
+      })
+      .catch((error: Error) => { toast.error(error.message || "Gagal memuat nota"); setOpen(""); });
+  }
   function pilihView(next: "transaksi" | "barang") {
     if (next === view) return;
     setData(null);
@@ -125,9 +160,9 @@ function RiwayatPage() {
     <Panel>
       <div>
         <h2 className="text-lg font-extrabold">Laporan Riwayat Transaksi</h2>
-        <p className="text-xs text-muted">{view === "barang" ? "Satu baris = satu barang. Cocok untuk mencari barang tertentu di semua nota, termasuk barang masuk dari pemasok." : "Satu kartu = satu transaksi. Klik Lihat Detail untuk melihat semua barang dalam transaksi."}</p>
+        <p className="text-xs text-muted">{view === "barang" ? "Satu baris = satu barang (barang dari nota yang sama dikelompokkan). Cocok untuk mencari barang tertentu di semua nota. Untuk melihat satu nota utuh, pakai Per Nota atau klik Lihat Detail Nota." : "Satu kartu = satu nota. Klik Lihat Detail untuk melihat semua barang di dalam nota."}</p>
         <div className="mt-2 inline-flex rounded-lg bg-slate-100 p-1">
-          <button type="button" onClick={() => pilihView("transaksi")} className={`h-9 rounded-md px-4 text-sm font-bold ${view === "transaksi" ? "bg-white text-slate-900 shadow" : "text-slate-600"}`}>Per Transaksi</button>
+          <button type="button" onClick={() => pilihView("transaksi")} className={`h-9 rounded-md px-4 text-sm font-bold ${view === "transaksi" ? "bg-white text-slate-900 shadow" : "text-slate-600"}`}>Per Nota</button>
           <button type="button" onClick={() => pilihView("barang")} className={`h-9 rounded-md px-4 text-sm font-bold ${view === "barang" ? "bg-white text-slate-900 shadow" : "text-slate-600"}`}>Per Barang</button>
         </div>
       </div>
@@ -210,12 +245,19 @@ function RiwayatPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((row, index) => (
-                <tr key={`${String(row.nomor)}-${index}`} {...comments.row(String(row.nomor), `Nota ${String(row.nomor)}`)} className="border-t border-line align-top">
-                  <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-600">{when(String(row.tanggal))}</td>
+              {items.map((row, index) => {
+                const same = index > 0 && String(items[index - 1].nomor) === String(row.nomor);
+                const canDetail = String(row.source) === "Kasir" || String(row.source) === "Manual" || String(row.source) === "Retur";
+                return (
+                <tr key={`${String(row.nomor)}-${index}`} {...comments.row(String(row.nomor), `Nota ${String(row.nomor)}`)} className={`align-top ${same ? "border-t border-slate-200" : "border-t-4 border-slate-300"}`}>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-600">{same ? <span className="text-slate-400">↳</span> : when(String(row.tanggal))}</td>
                   <td className="px-3 py-2">
+                    {same ? <span className="text-xs text-slate-400">↳ nota yang sama</span> : null}
+                    {!same ? <>
                     <span className={`mr-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${String(row.source) === "Manual" ? "bg-amber-100 text-amber-800" : String(row.source) === "Retur" ? "bg-red-100 text-red-700" : String(row.source) === "Pemasok" ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700"}`}>{String(row.source)}</span>
                     <span className="font-semibold"><MarkWords text={String(row.nomor)} q={q} /></span>
+                    {canDetail ? <button type="button" className="mt-1 block h-9 rounded-lg border border-blue-600 bg-white px-3 text-xs font-bold text-blue-700" onClick={() => bukaNota(String(row.nomor))}>Lihat Detail Nota</button> : null}
+                    </> : null}
                   </td>
                   <td className="px-3 py-2">
                     <p className="font-semibold text-slate-900"><MarkWords text={String(row.nama)} q={q} />{row.kode_pajak ? <> (<MarkWords text={String(row.kode_pajak)} q={q} />)</> : null}</p>
@@ -240,52 +282,65 @@ function RiwayatPage() {
                     </td>
                   ) : null}
                 </tr>
-              ))}
+                );
+              })}
               {items.length === 0 ? <tr><td colSpan={8} className="py-8 text-center text-sm text-muted">Tidak ada barang ditemukan. Coba kata lain, kurangi filter, atau ubah tanggal.</td></tr> : null}
             </tbody>
           </table>
         </div>
       ) : null}
-      {view === "transaksi" ? <ul className="mt-4 space-y-3">
-        {items.map((inv) => (
-          <li key={String(inv.nomor)} {...comments.row(String(inv.nomor), `Nota ${String(inv.nomor)}`)} className={`rounded-xl border border-line border-l-4 p-3 ${String(inv.source) === "Manual" ? "border-l-amber-400" : String(inv.source) === "Retur" ? "border-l-red-400" : "border-l-emerald-500"}`}>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-bold"><span className={`mr-2 rounded-md px-2 py-0.5 align-middle text-[10px] font-extrabold tracking-wide uppercase ${String(inv.source) === "Manual" ? "bg-amber-100 text-amber-800" : String(inv.source) === "Retur" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{String(inv.source) === "Manual" ? "Manual" : String(inv.source) === "Retur" ? "Retur" : "Kasir"}</span><MarkWords text={String(inv.nomor)} q={q} /></p>
-                <p className="text-xs text-muted">{when(String(inv.tanggal))} · {String(inv.status_bayar) === "Bon" ? <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">Bon</span> : String(inv.status_bayar)}</p>
-                <p className="text-xs text-muted">{String(inv.source) === "Manual" ? "Admin" : "Kasir"}: <MarkWords text={String(inv.kasir || "-")} q={q} /> · Pelanggan/Supplier: <MarkWords text={String(inv.tujuan || "-")} q={q} /></p>
-              </div>
-              <div className="text-right">
-                <p className="num text-lg font-black">{rupiah(Number(inv.total))}</p>
-                <ExpandGroup align="end">
-                {me.role === "Admin" ? <CommentButton kind="nota" refId={String(inv.nomor)} label={`Nota ${String(inv.nomor)}`} mark={comments.marks[String(inv.nomor)]} size="h-8 w-8" /> : null}
-                <ExpandButton label="Lihat Detail" icon={<Eye />} onClick={() => {
-                  const nomor = String(inv.nomor);
-                  setDetail(null);
-                  setOpen(nomor);
-                  void getInvoice({ data: { nomor } }).then((res) => setDetail(res ? { invoice: res.invoice as Record<string, unknown>, lines: res.lines as Array<Record<string, unknown>> } : null));
-                }} />
-                <ExpandButton label="Cetak Nota" icon={<Printer />} onClick={() => {
-                  const nomor = String(inv.nomor);
-                  void getInvoice({ data: { nomor } }).then(async (res) => {
-                    if (!res) return toast.error("Nota tidak ditemukan");
-                    const invoice = res.invoice as Record<string, unknown>;
-                    const lines = res.lines as Array<Record<string, unknown>>;
-                    if (String(inv.source) === "Manual") printStoredManual(invoice, lines);
-                    else if (String(inv.source) === "Retur") {
-                      const retur = await findRetur({ data: { nomor: String(invoice.nomor) } });
-                      if (!retur) return toast.error("Nota retur tidak ditemukan");
-                      printReturSlip({ ...(retur as Record<string, unknown>), nomorTukar: invoice.nomor });
-                    } else printStoredSale(invoice, lines);
-                  }).catch((error: Error) => toast.error(error.message));
-                }} />
-                </ExpandGroup>
-              </div>
-            </div>
-          </li>
-        ))}
-        {items.length === 0 ? <li className="py-8 text-center text-sm text-muted">Tidak ada transaksi ditemukan. Coba ubah kata pencarian atau filter tanggal.</li> : null}
-      </ul> : null}
+      {view === "transaksi" ? (
+        <div className="mt-4 overflow-x-auto rounded-xl border border-line">
+          <p className="border-b border-line bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-900">Klik baris nota untuk melihat semua barang di dalamnya.</p>
+          <table className="w-full min-w-[860px] text-left text-sm">
+            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+              <tr>
+                <th className="px-3 py-2">Nomor #</th>
+                <th className="px-3 py-2">Tanggal</th>
+                <th className="px-3 py-2">Pelanggan / Supplier</th>
+                <th className="px-3 py-2">Barang</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2 text-right">Total</th>
+                <th className="px-3 py-2">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((inv) => {
+                const nomor = String(inv.nomor);
+                const src = String(inv.source);
+                return (
+                  <tr key={nomor} {...comments.row(nomor, `Nota ${nomor}`)} title="Klik untuk melihat isi nota" onClick={() => bukaDetail(nomor)} className="cursor-pointer border-t border-line align-top transition-colors hover:bg-blue-50">
+                    <td className="px-3 py-3">
+                      <span className={`mr-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${src === "Manual" ? "bg-amber-100 text-amber-800" : src === "Retur" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{src || "Kasir"}</span>
+                      <span className="font-bold"><MarkWords text={nomor} q={q} /></span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-700">{when(String(inv.tanggal))}</td>
+                    <td className="px-3 py-3 text-xs"><MarkWords text={String(inv.tujuan || "-")} q={q} /><div className="text-muted">{src === "Manual" ? "Admin" : "Kasir"}: <MarkWords text={String(inv.kasir || "-")} q={q} /></div></td>
+                    <td className="px-3 py-3">
+                      {Number(inv.jumlah_baris) > 0 ? (
+                        <>
+                          <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-extrabold text-white">{Number(inv.jumlah_baris)} barang</span>
+                          <p className="mt-1 max-w-[280px] text-xs text-slate-700">{String(inv.ringkasan || "")}{Number(inv.jumlah_baris) > 3 ? " …" : ""}</p>
+                        </>
+                      ) : "-"}
+                    </td>
+                    <td className="px-3 py-3 text-xs font-bold">{String(inv.status_bayar) === "Bon" ? <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">Bon</span> : String(inv.status_bayar)}</td>
+                    <td className="num whitespace-nowrap px-3 py-3 text-right text-base font-black">{rupiah(Number(inv.total))}</td>
+                    <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                      <ExpandGroup align="end">
+                        {me.role === "Admin" ? <CommentButton kind="nota" refId={nomor} label={`Nota ${nomor}`} mark={comments.marks[nomor]} size="h-8 w-8" /> : null}
+                        <ExpandButton label="Lihat Detail" icon={<Eye />} onClick={() => bukaDetail(nomor)} />
+                        <ExpandButton label="Cetak Nota" icon={<Printer />} onClick={() => cetakNota(inv)} />
+                      </ExpandGroup>
+                    </td>
+                  </tr>
+                );
+              })}
+              {items.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-sm text-muted">Tidak ada transaksi ditemukan. Coba ubah kata pencarian atau filter tanggal.</td></tr> : null}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       <div className="mt-3 flex items-center justify-between text-sm">
         <span className="text-muted">Menampilkan {items.length} dari {data?.total ?? 0} {view === "barang" ? "baris barang" : "transaksi"} · {todayInput()}</span>
         <div className="flex items-center gap-2">
@@ -317,7 +372,7 @@ function RiwayatPage() {
               <div className="min-h-0 flex-1 overflow-y-auto p-4">
 {detail && String(detail.invoice.nomor).toLowerCase() === open.toLowerCase() ? (
               <div className="text-sm">
-                <p className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Rincian Barang ({detail.lines.length})</p>
+                <p className="text-base font-extrabold text-slate-900">{detail.lines.length} Barang <span className="font-semibold text-slate-600">({detail.lines.reduce((sum, line) => sum + Number(line.jumlah || 0), 0)} qty)</span></p>
                 {detail.lines.map((line) => (
                   <div key={String(line.id)} className="row-hover mt-2 flex flex-col gap-3 rounded-xl border border-line bg-slate-50 p-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
@@ -334,6 +389,19 @@ function RiwayatPage() {
                     ) : null}
                   </div>
                 ))}
+                {(() => {
+                  const nilai = detail.lines.filter((line) => String(line.jenis) !== "MASUK").reduce((sum, line) => sum + Number(line.harga_satuan || 0) * Number(line.jumlah || 0), 0);
+                  const diskon = Number(inv.diskon || 0);
+                  // Rincian Sub Total/Diskon hanya ditampilkan kalau hitungannya cocok dengan total nota (retur dll. tampil total saja).
+                  const cocok = nilai - diskon === Number(inv.total);
+                  return (
+                    <div className="mt-3 rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm">
+                      {cocok ? <div className="flex justify-between"><span className="text-slate-600">Sub Total</span><b className="num">{rupiah(nilai)}</b></div> : null}
+                      {cocok && diskon > 0 ? <div className="flex justify-between"><span className="text-slate-600">Diskon</span><b className="num">− {rupiah(diskon)}</b></div> : null}
+                      <div className="mt-1 flex justify-between border-t border-slate-300 pt-1 text-base"><span className="font-bold">Total</span><b className="num font-black">{rupiah(Number(inv.total))}</b></div>
+                    </div>
+                  );
+                })()}
                 <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs">Pembayaran: {String(inv.metode_bayar || "-")} {inv.bank_transfer ? `· ${String(inv.bank_transfer)}` : ""} · Tujuan: {String(inv.tujuan || "-")}</p>
                 {String(inv.source) === "Retur" ? <p className="mt-2 text-xs text-muted">Kalau retur salah, hapus dulu. Stok dan uang kembali, lalu proses ulang dari nota asal.</p> : null}
                 {me.role === "Admin" && (String(inv.source) === "Kasir" || String(inv.source) === "Manual") ? (

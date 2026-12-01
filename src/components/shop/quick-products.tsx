@@ -90,8 +90,9 @@ export function QuickProducts({ open, onClose }: { open: boolean; onClose: () =>
                 className={`flex w-full items-center gap-3 border-b border-line px-4 py-2.5 text-left ${i === sel ? "bg-blue-50" : "bg-white"}`}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{p.nama}</p>
-                  <p className="truncate text-xs text-slate-500">{[p.partNumber, p.merek, p.kategori].filter(Boolean).join(" · ")}</p>
+                  <p className="text-sm font-bold">{p.nama}{p.kodePajak ? <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[{p.kodePajak}]</span> : null}</p>
+                  <p className="text-xs text-slate-500">{[p.partNumber || p.kode, p.merek, p.kategori].filter(Boolean).join(" · ")}</p>
+                  {p.partNumbersAlt ? <p className="break-words font-mono text-[11px] text-slate-500">Alt: {p.partNumbersAlt}</p> : null}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-sm font-extrabold">{rupiah(p.hargaJual)}</p>

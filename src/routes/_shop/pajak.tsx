@@ -32,6 +32,11 @@ function PajakPage() {
     void listTax({ data: { start, end, jenis, kategori } }).then((data) => setRows(data as Array<Record<string, unknown>>));
   }, [start, end, jenis, kategori]);
 
+  // Tampilan dibagi per halaman (per nota). Kartu total, Cetak PDF Semua Nota, dan Export CSV tetap mencakup SEMUA data periode.
+  const PER_PAGE = 20;
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [start, end, jenis, kategori]);
+
   const dpp = rows.reduce((sum, row) => sum + Number(row.dpp), 0);
   const ppn = rows.reduce((sum, row) => sum + Number(row.nilai_pajak), 0);
   const bruto = rows.reduce((sum, row) => sum + Number(row.harga_satuan) * Number(row.jumlah), 0);
@@ -43,6 +48,18 @@ function PajakPage() {
     }
     return [...map.entries()];
   }, [rows]);
+  const pages = Math.max(1, Math.ceil(groups.length / PER_PAGE));
+  const current = Math.min(page, pages);
+  const pageGroups = groups.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+  const pager = groups.length > PER_PAGE ? (
+    <div className="my-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span className="text-muted">Nota {(current - 1) * PER_PAGE + 1}–{Math.min(current * PER_PAGE, groups.length)} dari {groups.length} nota · Halaman {current} / {pages}</span>
+      <div className="flex gap-2">
+        <button type="button" className="h-11 rounded-lg border border-line px-4 font-semibold disabled:opacity-50" disabled={current <= 1} onClick={() => { setPage(current - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Sebelumnya</button>
+        <button type="button" className="h-11 rounded-lg border border-line bg-slate-800 px-4 font-semibold text-white disabled:opacity-50" disabled={current >= pages} onClick={() => { setPage(current + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Berikutnya</button>
+      </div>
+    </div>
+  ) : null;
 
   function cetak(nomor?: string) {
     try {
@@ -99,6 +116,7 @@ function PajakPage() {
         <Panel><p className="text-[11px] font-bold text-muted uppercase">Total BON</p><p className="num text-xl font-black">{rupiah(rows.filter((row) => row.status_bayar === "Bon").reduce((sum, row) => sum + Number(row.harga_satuan) * Number(row.jumlah), 0))}</p></Panel>
       </div>
       <Panel className="overflow-x-auto">
+        {pager}
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-[11px] tracking-wide text-muted uppercase"><tr><th className="px-2 py-2">Tanggal</th><th>Barang</th><th>Part Number</th><th>Kode Pajak</th><th>Qty</th><th>DPP</th><th>%</th><th>Nilai PPN</th><th>Nota</th></tr></thead>
           <tbody>
@@ -114,7 +132,7 @@ function PajakPage() {
                 </td>
               </tr>
             ) : null}
-            {groups.map(([nomor, items]) => (
+            {pageGroups.map(([nomor, items]) => (
               <Fragment key={nomor}>
                 <tr key={`${nomor}-head`} className="bg-blue-50">
                   <td colSpan={8} className="px-2 py-2 text-xs font-bold">NOTA {nomor} · {items.length} barang · {String(items[0].status_bayar) === "Bon" ? "BON" : "CASH"}</td>
@@ -137,6 +155,7 @@ function PajakPage() {
             ))}
           </tbody>
         </table>
+        {pager}
         <p className="mt-3 text-xs text-muted">Harga jual sudah termasuk pajak. DPP dibulatkan ke ribuan. Kode pajak hanya label, persen mengikuti jenis barang.</p>
       </Panel>
     </div>
