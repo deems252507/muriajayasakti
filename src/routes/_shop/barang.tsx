@@ -146,7 +146,7 @@ function BarangPage() {
   return (
     <div className="space-y-4">
       <Panel>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3">
           <ExpandGroup align="start" className="self-start">
             {canEdit ? <ExpandButton size="md" variant="primary" label="Tambah" icon={<Plus />} onClick={() => { setForm(empty); setUseDus(false); setOpen(true); }} /> : null}
             {canEdit ? (
@@ -208,8 +208,8 @@ function BarangPage() {
               }}
             /> : null}
           </ExpandGroup>
-          <div className="flex flex-1 flex-col gap-2 md:flex-row md:justify-end">
-            <input className={inputClass} placeholder="Cari nama, part, atau kategori (oli)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <input className={`${inputClass} w-full`} placeholder="Cari nama, part, atau kategori (oli)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
             <label className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3 text-sm font-semibold" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
             <details className="relative min-w-[240px]" id="kategori-barang-dropdown">
               <summary className="flex h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-sm">
