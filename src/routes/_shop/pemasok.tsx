@@ -1,6 +1,7 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePersistedState } from "@/lib/persist";
 import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { toast } from "sonner";
 import { Pencil, Plus, Printer, RotateCcw, Trash2, Undo2 } from "lucide-react";
@@ -200,29 +201,29 @@ function PemasokPage() {
   const wide = useIsWide();
   const [suppliers, setSuppliers] = useState<Partner[]>([]);
   const [rows, setRows] = useState<SupplierReceipt[]>([]);
-  const [q, setQ] = useState(inv ?? "");
-  const [supplierIds, setSupplierIds] = useState<number[]>([]);
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ, persistReady] = usePersistedState("pemasok:q", inv ?? "");
+  const [supplierIds, setSupplierIds] = usePersistedState<number[]>("pemasok:supplierIds", []);
+  const [start, setStart] = usePersistedState("pemasok:start", "");
+  const [end, setEnd] = usePersistedState("pemasok:end", "");
+  const [page, setPage] = usePersistedState("pemasok:page", 1);
   const [total, setTotal] = useState(0);
   const [perPage, setPerPage] = useState(15);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePersistedState("pemasok:form:open", false);
   const [viewing, setViewing] = useState<SupplierReceipt | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [productQ, setProductQ] = useState("");
+  const [editingId, setEditingId] = usePersistedState<number | null>("pemasok:form:editingId", null);
+  const [productQ, setProductQ] = usePersistedState("pemasok:form:productQ", "");
   const [hits, setHits] = useState<Product[]>([]);
   const paging = useSearchPaging(productQ, hits, setHits);
-  const [items, setItems] = useState<Draft[]>([]);
-  const [invoiceNo, setInvoiceNo] = useState("");
-  const [receivedAt, setReceivedAt] = useState(todayInput());
-  const [formSupplierId, setFormSupplierId] = useState("");
-  const [notes, setNotes] = useState("");
+  const [items, setItems] = usePersistedState<Draft[]>("pemasok:form:items", []);
+  const [invoiceNo, setInvoiceNo] = usePersistedState("pemasok:form:invoiceNo", "");
+  const [receivedAt, setReceivedAt] = usePersistedState("pemasok:form:receivedAt", todayInput());
+  const [formSupplierId, setFormSupplierId] = usePersistedState("pemasok:form:supplierId", "");
+  const [notes, setNotes] = usePersistedState("pemasok:form:notes", "");
   const [activeHit, setActiveHit] = useState(0);
   const [justAdded, setJustAdded] = useState<{ id: number; n: number } | null>(null);
-  const [defaultMarkup, setDefaultMarkup] = useState("");
-  const [tujuan, setTujuan] = useState<"tetap" | "toko" | "gudang_sekarang" | "gudang_staf">("toko");
-  const [editStatus, setEditStatus] = useState<{ status: string; nGudang: number } | null>(null);
+  const [defaultMarkup, setDefaultMarkup] = usePersistedState("pemasok:form:markup", "");
+  const [tujuan, setTujuan] = usePersistedState<"tetap" | "toko" | "gudang_sekarang" | "gudang_staf">("pemasok:form:tujuan", "toko");
+  const [editStatus, setEditStatus] = usePersistedState<{ status: string; nGudang: number } | null>("pemasok:form:editStatus", null);
   const searchRef = useRef<HTMLInputElement>(null);
   const cellRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const canEdit = me.role === "Admin";
@@ -239,7 +240,7 @@ function PemasokPage() {
     void listPartners().then((all) => setSuppliers(all.filter((row) => row.tipe === "Supplier"))).catch((error: Error) => toast.error(error.message));
   }, []);
 
-  useEffect(() => { load(page); }, [q, supplierIds, start, end, page]);
+  useEffect(() => { if (persistReady) load(page); }, [persistReady, q, supplierIds, start, end, page]);
   // Dibuka dari Alokasi Faktur: ambil faktur itu lalu buka form ubah (hanya Admin), kemudian bersihkan ?edit dari alamat.
   useEffect(() => {
     if (!editParam) return;
@@ -395,7 +396,7 @@ function PemasokPage() {
   // Label komentar: "Barang masuk <no. invoice> · <supplier>". Cari lewat no. invoice, filter dikosongkan.
   useCommentFinder("masuk", (t) => {
     const m = /^Barang masuk (.+?) · /.exec(t.label);
-    setSupplierId(""); setStart(""); setEnd(""); setPage(1); setQ(m ? m[1] : "");
+    setSupplierIds([]); setStart(""); setEnd(""); setPage(1); setQ(m ? m[1] : "");
   });
 
   return (
@@ -417,7 +418,7 @@ function PemasokPage() {
           <input className={inputClass} type="date" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
           <div className="flex gap-2">
             <ExpandGroup align="start" className="self-start">
-            <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierId(""); setStart(""); setEnd(""); setPage(1); }} />
+            <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setPage(1); }} />
             <ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => {
               void listSupplierReceipts({ data: { q, supplierIds, start, end, page: 1, all: true } }).then((res) => {
                 try { printSupplierReceiptReport(res.items as SupplierReceipt[], { start, end }); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }

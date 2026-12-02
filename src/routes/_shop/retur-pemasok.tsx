@@ -1,6 +1,7 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { Check, Plus, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -169,28 +170,28 @@ function ReturPemasokPage() {
   const wide = useIsWide();
   const [suppliers, setSuppliers] = useState<Partner[]>([]);
   const [rows, setRows] = useState<SupplierReturn[]>([]);
-  const [q, setQ] = useState("");
-  const [supplierIds, setSupplierIds] = useState<number[]>([]);
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ, persistReady] = usePersistedState("retur:q", "");
+  const [supplierIds, setSupplierIds] = usePersistedState<number[]>("retur:supplierIds", []);
+  const [start, setStart] = usePersistedState("retur:start", "");
+  const [end, setEnd] = usePersistedState("retur:end", "");
+  const [page, setPage] = usePersistedState("retur:page", 1);
   const [total, setTotal] = useState(0);
   const [perPage, setPerPage] = useState(15);
   const [viewing, setViewing] = useState<SupplierReturn | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePersistedState("retur:form:open", false);
   const [busy, setBusy] = useState(false);
   // Form retur: pemasok -> faktur -> barang di faktur itu. Satu surat retur = satu faktur, supaya jelas asalnya.
-  const [formSupplierId, setFormSupplierId] = useState("");
-  const [returnedAt, setReturnedAt] = useState(todayInput());
-  const [notes, setNotes] = useState("");
-  const [fakturQ, setFakturQ] = useState("");
+  const [formSupplierId, setFormSupplierId] = usePersistedState("retur:form:supplierId", "");
+  const [returnedAt, setReturnedAt] = usePersistedState("retur:form:returnedAt", todayInput());
+  const [notes, setNotes] = usePersistedState("retur:form:notes", "");
+  const [fakturQ, setFakturQ] = usePersistedState("retur:form:fakturQ", "");
   const [fakturs, setFakturs] = useState<SupplierReceipt[]>([]);
-  const [fakturPage, setFakturPage] = useState(1);
+  const [fakturPage, setFakturPage] = usePersistedState("retur:form:fakturPage", 1);
   const [fakturTotal, setFakturTotal] = useState(0);
   const [fakturBusy, setFakturBusy] = useState(false);
-  const [chosen, setChosen] = useState<{ receiptId: number; invoiceNo: string; receivedAt: string; supplierName: string } | null>(null);
-  const [items, setItems] = useState<Draft[]>([]);
-  const [fullLines, setFullLines] = useState<ReturnableLine[]>([]);
+  const [chosen, setChosen] = usePersistedState<{ receiptId: number; invoiceNo: string; receivedAt: string; supplierName: string } | null>("retur:form:chosen", null);
+  const [items, setItems] = usePersistedState<Draft[]>("retur:form:items", []);
+  const [fullLines, setFullLines] = usePersistedState<ReturnableLine[]>("retur:form:fullLines", []);
   const canEdit = me.role === "Admin";
 
   function load(nextPage = page) {
@@ -202,7 +203,7 @@ function ReturPemasokPage() {
   useEffect(() => {
     void listPartners().then((all) => setSuppliers(all.filter((row) => row.tipe === "Supplier"))).catch((error: Error) => toast.error(error.message));
   }, []);
-  useEffect(() => { load(page); }, [q, supplierIds, start, end, page]);
+  useEffect(() => { if (persistReady) load(page); }, [persistReady, q, supplierIds, start, end, page]);
 
   // Daftar faktur milik pemasok yang dipilih (bisa disaring dengan no. faktur atau nama barang). Dimuat 15 per halaman.
   useEffect(() => {

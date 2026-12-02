@@ -30,7 +30,7 @@ export function usePersistedState<T>(key: string, initial: T) {
     }
   }, [key, value, ready]);
 
-  return [value, setValue] as const;
+  return [value, setValue, ready] as const;
 }
 
 /** Hapus semua ingatan pencarian/draf (dipanggil saat keluar akun). */
