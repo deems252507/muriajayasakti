@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, ClipboardCheck, FileText, Pencil, Search, Store, Trash2, Undo2, Warehouse, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readPersisted, removePersisted, usePersistedState, writePersisted } from "@/lib/persist";
 import { toast } from "sonner";
 import { PageBar } from "@/components/shop/page-bar";
 import { StatusBadge } from "@/components/shop/alokasi-badge";
@@ -68,17 +69,17 @@ function TujuanChip({ nGudang }: { nGudang: number }) {
 function AlokasiPage() {
   const { faktur, filter: filterParam } = Route.useSearch();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<Filter>(filterParam ?? "tindakan");
-  const [q, setQ] = useState("");
-  const [supplierId, setSupplierId] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  const [filter, setFilter] = usePersistedState<Filter>("alokasi:filter", filterParam ?? "tindakan");
+  const [q, setQ, persistReady] = usePersistedState("alokasi:q", "");
+  const [supplierId, setSupplierId] = usePersistedState("alokasi:supplierId", "");
+  const [start, setStart] = usePersistedState("alokasi:start", "");
+  const [end, setEnd] = usePersistedState("alokasi:end", "");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ListData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
-  const [openId, setOpenId] = useState<number | null>(faktur ?? null);
+  const [openId, setOpenId] = usePersistedState<number | null>("alokasi:openId", faktur ?? null);
   const dq = useDebounced(q.trim());
   const rangeSalah = Boolean(start && end && start > end);
   const filterAktif = Boolean(dq || supplierId || start || end);
@@ -86,9 +87,11 @@ function AlokasiPage() {
   useEffect(() => setPage(1), [dq, filter, supplierId, start, end]);
   // Notifikasi diklik saat halaman ini sudah terbuka: buka faktur yang dimaksud.
   useEffect(() => { if (faktur) setOpenId(faktur); }, [faktur]);
+  // ?filter=... dari tautan menang atas pilihan tab yang diingat.
+  useEffect(() => { if (filterParam) setFilter(filterParam); }, [filterParam]);
 
   useEffect(() => {
-    if (rangeSalah) return;
+    if (rangeSalah || !persistReady) return;
     let alive = true;
     setLoading(true);
     void alokasiList({ data: { filter, q: dq, page, supplierId: supplierId ? Number(supplierId) : 0, start, end } })
@@ -96,7 +99,7 @@ function AlokasiPage() {
       .catch((err: Error) => alive && setError(err.message))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [filter, dq, page, supplierId, start, end, rangeSalah, tick]);
+  }, [filter, dq, page, supplierId, start, end, rangeSalah, tick, persistReady]);
 
   // Daftar ikut segar saat ada perubahan dari notifikasi / perangkat lain (lencana menu memicu ini).
   useEffect(() => {
@@ -241,6 +244,12 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
   const [reviewNote, setReviewNote] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Draf isian per faktur disimpan selama tab terbuka, supaya tidak hilang kalau pindah menu di tengah mengisi.
+  // Draf dihapus setelah disimpan/disetujui/dihapus atau saat tombol Tutup ditekan.
+  const draftKey = `alokasi:draft:${id}`;
+  const serverSnap = useRef("");
+  const snap = (v: Record<number, string>, s: Record<number, string>, n: Record<number, string>, c: string, r: string) => ({ vals: v, sel: s, selNote: n, catatan: c, reviewNote: r });
+
   useEffect(() => {
     let alive = true;
     setD(null);
@@ -248,14 +257,38 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
     void alokasiGet({ data: { id } })
       .then((res) => {
         if (!alive) return;
+        const fromServer = snap(
+          Object.fromEntries(res.lines.map((l) => [l.lineId, l.keGudang > 0 ? String(l.keGudang) : ""])),
+          Object.fromEntries(res.lines.map((l) => [l.lineId, l.selisih > 0 ? String(l.selisih) : ""])),
+          Object.fromEntries(res.lines.map((l) => [l.lineId, l.selisihCatatan])),
+          "",
+          "",
+        );
+        serverSnap.current = JSON.stringify(fromServer);
+        const saved = readPersisted<ReturnType<typeof snap>>(draftKey);
+        const use = saved ? { ...fromServer, ...saved } : fromServer;
         setD(res);
-        setVals(Object.fromEntries(res.lines.map((l) => [l.lineId, l.keGudang > 0 ? String(l.keGudang) : ""])));
-        setSel(Object.fromEntries(res.lines.map((l) => [l.lineId, l.selisih > 0 ? String(l.selisih) : ""])));
-        setSelNote(Object.fromEntries(res.lines.map((l) => [l.lineId, l.selisihCatatan])));
+        setVals(use.vals);
+        setSel(use.sel);
+        setSelNote(use.selNote);
+        setCatatan(use.catatan ?? "");
+        setReviewNote(use.reviewNote ?? "");
       })
       .catch((err: Error) => alive && setError(err.message));
     return () => { alive = false; };
   }, [id]);
+
+  useEffect(() => {
+    if (!d) return;
+    const now = snap(vals, sel, selNote, catatan, reviewNote);
+    if (JSON.stringify(now) === serverSnap.current) removePersisted(draftKey);
+    else writePersisted(draftKey, now);
+  }, [d, vals, sel, selNote, catatan, reviewNote]);
+
+  function closeAndDiscard() {
+    removePersisted(draftKey);
+    onClose();
+  }
 
   const numOf = (source: Record<number, string>, lineId: number, max: number) => {
     const raw = source[lineId] ?? "";
@@ -295,6 +328,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
       toast.success(d.isAdmin ? `Alokasi faktur ${res.invoiceNo} selesai` : `Alokasi faktur ${res.invoiceNo} dikirim ke Admin`, {
         description: d.isAdmin ? "Stok toko dan gudang sudah disesuaikan." : "Admin akan mendapat notifikasi untuk memeriksa.",
       });
+      removePersisted(draftKey);
       onDone();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal menyimpan alokasi");
@@ -312,6 +346,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
     try {
       const res = await alokasiReview({ data: { id, aksi, catatan: reviewNote } });
       toast.success(aksi === "setuju" ? `Faktur ${res.invoiceNo} disetujui` : `Faktur ${res.invoiceNo} dikembalikan ke staf`);
+      removePersisted(draftKey);
       onDone();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal memproses");
@@ -384,6 +419,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
     try {
       await deleteSupplierReceipt({ data: { id } });
       toast.success(`Faktur ${d.invoiceNo} dihapus`, { description: "Stok toko dan gudang sudah disesuaikan." });
+      removePersisted(draftKey);
       onDone();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal menghapus faktur");
@@ -408,7 +444,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
           <div className="flex shrink-0 items-center gap-2">
             {d?.terlambat ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">Terlambat</span> : null}
             {d ? <StatusBadge status={d.status} /> : null}
-            <button type="button" aria-label="Tutup" onClick={onClose} className="grid size-10 place-items-center rounded-xl border border-line bg-white"><X className="size-4" /></button>
+            <button type="button" aria-label="Tutup" onClick={closeAndDiscard} className="grid size-10 place-items-center rounded-xl border border-line bg-white"><X className="size-4" /></button>
           </div>
         </div>
 
@@ -554,7 +590,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
                 {d.isAdmin ? "Simpan dan selesaikan" : "Simpan dan kirim ke Admin"}
               </button>
             ) : null}
-            {!canEdit && !canReview ? <button type="button" onClick={onClose} className="h-12 rounded-xl border border-line bg-white px-5 text-sm font-semibold">Tutup</button> : null}
+            {!canEdit && !canReview ? <button type="button" onClick={closeAndDiscard} className="h-12 rounded-xl border border-line bg-white px-5 text-sm font-semibold">Tutup</button> : null}
           </div>
         ) : null}
       </div>

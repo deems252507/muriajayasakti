@@ -41,3 +41,19 @@ export function clearPersistedState() {
     /* abaikan */
   }
 }
+
+/** Baca/tulis/hapus satu ingatan dengan kunci yang dibentuk saat berjalan (mis. draf per faktur). Ikut terhapus saat keluar akun. */
+export function readPersisted<T>(key: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(PREFIX + key);
+    return raw == null ? null : (JSON.parse(raw) as T);
+  } catch {
+    return null;
+  }
+}
+export function writePersisted(key: string, value: unknown) {
+  try { sessionStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch { /* storage penuh/diblokir: abaikan */ }
+}
+export function removePersisted(key: string) {
+  try { sessionStorage.removeItem(PREFIX + key); } catch { /* abaikan */ }
+}

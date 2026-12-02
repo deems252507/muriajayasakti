@@ -83,9 +83,10 @@ function BarangPage() {
   const [sorts, setSorts] = usePersistedState<string[]>("barang:sorts", DEFAULT_SORTS);
   const [data, setData] = useState<{ total: number; items: Product[]; perPage: number; categories: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [form, setForm] = useState<typeof empty & { stokGudang?: number | null; stokAsal?: number }>(empty);
-  const [useDus, setUseDus] = useState(false);
-  const [open, setOpen] = useState(false);
+  // Form Tambah/Ubah ikut diingat selama tab terbuka, supaya isian tidak hilang kalau pindah menu.
+  const [form, setForm] = usePersistedState<typeof empty & { stokGudang?: number | null; stokAsal?: number }>("barang:form:data", empty);
+  const [useDus, setUseDus] = usePersistedState("barang:form:useDus", false);
+  const [open, setOpen] = usePersistedState("barang:form:open", false);
   const [replaceStock, setReplaceStock] = useState(true);
   const [importing, setImporting] = useState(false);
   const [history, setHistory] = useState<{ item: Product; rows: PriceRow[] | null } | null>(null);
