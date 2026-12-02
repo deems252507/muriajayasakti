@@ -99,9 +99,11 @@ export async function listSupplierReceipts(data: any) {
   const db = await sql();
   const where: string[] = ['1=1'];
   const params: unknown[] = [];
-  if (data.supplierId) {
-    params.push(Number(data.supplierId));
-    where.push(`r.supplier_id = $${params.length}`);
+  const supplierIds: number[] = Array.isArray(data.supplierIds) ? data.supplierIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0) : [];
+  if (data.supplierId) supplierIds.push(Number(data.supplierId));
+  if (supplierIds.length) {
+    params.push(supplierIds);
+    where.push(`r.supplier_id = any($${params.length}::bigint[])`);
   }
   if (data.q) {
     params.push(`%${String(data.q).toLowerCase()}%`);
@@ -138,7 +140,7 @@ export async function listSupplierReceipts(data: any) {
       ) order by lower(pr.nama)) from supplier_receipt_lines l join products pr on pr.id = l.product_id where l.receipt_id = r.id), '[]'::json) as items
      from supplier_receipts r join partners p on p.id = r.supplier_id
      where ${clause}
-     order by r.received_at desc, lower(p.nama) asc, lower(r.invoice_no) asc
+     order by r.id desc
      limit ${perPage} offset ${(page - 1) * perPage}`, params);
   return {
     total: Number(countRow?.n ?? 0),

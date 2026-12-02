@@ -192,6 +192,58 @@ function SupplierPicker({ suppliers, value, onChange, placeholder }: { suppliers
   );
 }
 
+/** Filter pemasok ala Accurate: klik, ketik nama, baru daftar yang cocok muncul dengan kotak centang (boleh pilih banyak). */
+function SupplierFilter({ suppliers, value, onChange }: { suppliers: Partner[]; value: number[]; onChange: (ids: number[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) { setOpen(false); setText(""); } };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const needle = text.trim().toLowerCase();
+  const picked = suppliers.filter((s) => value.includes(s.id));
+  const matches = needle ? suppliers.filter((s) => s.nama.toLowerCase().includes(needle)).slice(0, 50) : [];
+  const toggle = (id: number) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+  const label = picked.length === 0 ? "Pemasok: Semua" : picked.length === 1 ? `Pemasok: ${picked[0].nama}` : `Pemasok: ${picked.length} dipilih`;
+  return (
+    <div className="relative" ref={box}>
+      <button type="button" className={`${inputClass} flex items-center justify-between gap-2 text-left`} onClick={() => setOpen((v) => !v)}>
+        <span className={`truncate ${picked.length ? "font-semibold" : "text-slate-500"}`}>{label}</span>
+        <span className="shrink-0 text-slate-600">▾</span>
+      </button>
+      {open ? (
+        <div className="absolute left-0 top-12 z-30 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
+          <div className="border-b border-line p-2">
+            <input autoFocus className="h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-blue-500" placeholder="Ketik nama pemasok..." value={text} onChange={(e) => setText(e.target.value)} />
+          </div>
+          <div className="max-h-64 overflow-y-auto">
+            {picked.length > 0 ? (
+              <div className="border-b border-line bg-blue-50/60 p-2">
+                <p className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({picked.length})<button type="button" className="font-bold text-danger normal-case" onClick={() => onChange([])}>Hapus semua</button></p>
+                {picked.map((s) => (
+                  <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-sm font-semibold text-blue-800 hover:bg-blue-50">
+                    <input type="checkbox" checked onChange={() => toggle(s.id)} />{s.nama}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            {!needle ? <p className="px-3 py-3 text-xs text-muted">Ketik nama pemasok untuk mencari.</p> : null}
+            {needle && matches.length === 0 ? <p className="px-3 py-3 text-sm text-muted">Pemasok tidak ditemukan</p> : null}
+            {matches.filter((s) => !value.includes(s.id)).map((s) => (
+              <label key={s.id} className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-3 py-2 text-sm hover:bg-slate-50">
+                <input type="checkbox" checked={false} onChange={() => toggle(s.id)} />{s.nama}
+              </label>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function PemasokPage() {
   const me = Route.useRouteContext().me;
   const { inv, edit: editParam } = Route.useSearch();
@@ -200,7 +252,7 @@ function PemasokPage() {
   const [suppliers, setSuppliers] = useState<Partner[]>([]);
   const [rows, setRows] = useState<SupplierReceipt[]>([]);
   const [q, setQ] = useState(inv ?? "");
-  const [supplierId, setSupplierId] = useState("");
+  const [supplierIds, setSupplierIds] = useState<number[]>([]);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [page, setPage] = useState(1);
@@ -229,7 +281,7 @@ function PemasokPage() {
   const readOnly = me.role === "Owner";
 
   function load(nextPage = page) {
-    void listSupplierReceipts({ data: { q, supplierId: supplierId ? Number(supplierId) : 0, start, end, page: nextPage } })
+    void listSupplierReceipts({ data: { q, supplierIds, start, end, page: nextPage } })
       .then((res) => { setRows(res.items as SupplierReceipt[]); setTotal(res.total); setPerPage(res.perPage); })
       .catch((error: Error) => toast.error(error.message));
   }
@@ -238,7 +290,7 @@ function PemasokPage() {
     void listPartners().then((all) => setSuppliers(all.filter((row) => row.tipe === "Supplier"))).catch((error: Error) => toast.error(error.message));
   }, []);
 
-  useEffect(() => { load(page); }, [q, supplierId, start, end, page]);
+  useEffect(() => { load(page); }, [q, supplierIds, start, end, page]);
   // Dibuka dari Alokasi Faktur: ambil faktur itu lalu buka form ubah (hanya Admin), kemudian bersihkan ?edit dari alamat.
   useEffect(() => {
     if (!editParam) return;
@@ -255,7 +307,7 @@ function PemasokPage() {
       .finally(() => { if (alive) void navigate({ to: "/pemasok", search: {}, replace: true }); });
     return () => { alive = false; };
   }, [editParam]);
-  useEffect(() => { if (inv) { setSupplierId(""); setStart(""); setEnd(""); setPage(1); setQ(inv); } }, [inv]);
+  useEffect(() => { if (inv) { setSupplierIds([]); setStart(""); setEnd(""); setPage(1); setQ(inv); } }, [inv]);
 
   useEffect(() => {
     if (!productQ.trim()) return setHits([]);
@@ -411,14 +463,14 @@ function PemasokPage() {
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <input className={`${inputClass} sm:col-span-2 lg:col-span-1`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
-          <SupplierPicker suppliers={suppliers} value={supplierId} onChange={(id) => { setPage(1); setSupplierId(id); }} placeholder="Ketik nama pemasok" />
+          <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
           <input className={inputClass} type="date" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
           <input className={inputClass} type="date" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
           <div className="flex gap-2">
             <ExpandGroup align="start" className="self-start">
             <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierId(""); setStart(""); setEnd(""); setPage(1); }} />
             <ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => {
-              void listSupplierReceipts({ data: { q, supplierId: supplierId ? Number(supplierId) : 0, start, end, page: 1, all: true } }).then((res) => {
+              void listSupplierReceipts({ data: { q, supplierIds, start, end, page: 1, all: true } }).then((res) => {
                 try { printSupplierReceiptReport(res.items as SupplierReceipt[], { start, end }); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }
               }).catch((error: Error) => toast.error(error.message));
             }} />

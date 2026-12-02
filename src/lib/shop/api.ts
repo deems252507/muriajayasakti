@@ -408,10 +408,11 @@ export const deleteSupplierReceipt = createServerFn({ method: "POST" })
   });
 
 export const listSupplierReceipts = createServerFn({ method: "GET" })
-  .validator((input: { id?: number; q?: string; supplierId?: number | string; start?: string; end?: string; page?: number; all?: boolean }) => ({
+  .validator((input: { id?: number; q?: string; supplierId?: number | string; supplierIds?: number[]; start?: string; end?: string; page?: number; all?: boolean }) => ({
     id: Number(input?.id) > 0 ? Number(input.id) : 0,
     q: String(input?.q ?? "").trim(),
     supplierId: input?.supplierId ? Number(input.supplierId) : 0,
+    supplierIds: Array.isArray(input?.supplierIds) ? input.supplierIds.map(Number).filter((n) => n > 0) : [],
     start: String(input?.start ?? "").trim(),
     end: String(input?.end ?? "").trim(),
     page: Math.max(1, Number(input?.page ?? 1) || 1),

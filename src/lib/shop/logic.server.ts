@@ -771,13 +771,21 @@ export async function listProducts(data: any) {
        ) cats
        order by lower(kategori)`,
     );
+    // Pilihan merek mengikuti kategori yang dipilih (kategori B/M KIT -> hanya merek yang ada di B/M KIT).
+    const katParams: unknown[] = [];
+    const katWhere = categories.length ? (katParams.push(categories), `and lower(btrim(kategori)) = any($1::text[])`) : "";
     const mereksAll = await db.query<{ merek: string }>(
       `select merek from (
          select distinct btrim(merek) as merek
          from products
-         where btrim(coalesce(merek, '')) <> ''
+         where btrim(coalesce(merek, '')) <> '' ${katWhere}
        ) m
        order by lower(merek)`,
+      katParams,
+    );
+    const [tanpa] = await db.query<{ n: number }>(
+      `select count(*)::int as n from products where btrim(coalesce(merek, '')) = '' ${katWhere}`,
+      katParams,
     );
     return {
       total: Number(countRow?.n ?? 0),
@@ -785,6 +793,7 @@ export async function listProducts(data: any) {
       perPage,
       categories: cats.map((row) => row.kategori),
       mereks: mereksAll.map((row) => row.merek),
+      adaTanpaMerek: Number(tanpa?.n ?? 0) > 0,
       // Staf (pengecek barang) tidak boleh melihat harga beli.
       items: rows.map((row) => {
         const item = mapProduct(row as Record<string, unknown>);
@@ -2148,7 +2157,7 @@ export async function listInvoices(data: any): Promise<any> {
             where l2.invoice_id = invoices.id order by l2.id limit 8
          ) ring) as daftar_barang`;
     const rows = await db.query(
-      `select invoices.*${extra} from invoices ${clause} order by tanggal desc, id desc limit ${perPage} offset ${(data.page - 1) * perPage}`,
+      `select invoices.*${extra} from invoices ${clause} order by id desc limit ${perPage} offset ${(data.page - 1) * perPage}`,
       params,
     );
     return { total: Number(countRow?.n ?? 0), page: data.page, perPage, items: rows };

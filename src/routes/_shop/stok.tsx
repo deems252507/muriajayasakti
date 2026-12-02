@@ -26,7 +26,7 @@ function StokPage() {
   const [kategoriQ, setKategoriQ] = useState("");
   const [status, setStatus] = usePersistedState("stok:status", "");
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ total: number; perPage: number; items: Product[]; categories: string[]; mereks?: string[] } | null>(null);
+  const [data, setData] = useState<{ total: number; perPage: number; items: Product[]; categories: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [detail, setDetail] = useState<Product | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
@@ -57,6 +57,13 @@ function StokPage() {
       .then((res) => { setLoadError(""); setData(res); })
       .catch((error: Error) => setLoadError(error.message || "Gagal memuat laporan stok."));
   }, [q, dupOnly, sorts, page, kategori, merek, status]);
+  // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
+  useEffect(() => {
+    if (!data?.mereks) return;
+    const ada = new Set(data.mereks.map((m) => m.toLowerCase()));
+    if (data.adaTanpaMerek) ada.add("tanpa merek");
+    setMerek((prev) => { const next = prev.filter((m) => ada.has(m.toLowerCase())); return next.length === prev.length ? prev : next; });
+  }, [data?.mereks, data?.adaTanpaMerek]);
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.perPage ?? 15)));
   const goPage = (next: number) => {
     setPage(next);
@@ -177,7 +184,7 @@ function StokPage() {
             </div>
           </div>
         </details>
-        <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption="Tanpa Merek" value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
+        <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
         <select className={inputClass} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
           <option value="">Semua Status</option>
           <option value="Aman">Aman</option>
@@ -216,7 +223,7 @@ function StokPage() {
           <button className="h-11 rounded-lg border border-line px-3" disabled={page >= pages} onClick={() => goPage(page + 1)}>Berikutnya</button>
         </div>
       </div>
-      {printOpen ? <PrintColumnsDialog selected={printCols} mereks={data?.mereks ?? []} selectedMerek={merek} onCancel={() => setPrintOpen(false)} onConfirm={(keys, printMerek) => { setPrintCols(keys); setPrintOpen(false); cetakStok(keys, printMerek); }} /> : null}
+      {printOpen ? <PrintColumnsDialog selected={printCols} mereks={data?.mereks ?? []} adaTanpaMerek={data?.adaTanpaMerek ?? false} selectedMerek={merek} onCancel={() => setPrintOpen(false)} onConfirm={(keys, printMerek) => { setPrintCols(keys); setPrintOpen(false); cetakStok(keys, printMerek); }} /> : null}
       {detail ? <StockDetail item={detail} onClose={() => setDetail(null)} /> : null}
     </Panel>
   );

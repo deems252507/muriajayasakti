@@ -7,6 +7,7 @@ import { MultiFilter } from "@/components/shop/multi-filter";
 export function PrintColumnsDialog({
   selected,
   mereks,
+  adaTanpaMerek = true,
   selectedMerek,
   onCancel,
   onConfirm,
@@ -14,6 +15,7 @@ export function PrintColumnsDialog({
   selected: string[];
   /** Semua merek yang ada, untuk pilihan "cetak merek tertentu". */
   mereks: string[];
+  adaTanpaMerek?: boolean;
   /** Merek yang sedang difilter di layar (jadi pilihan awal). */
   selectedMerek: string[];
   onCancel: () => void;
@@ -52,7 +54,7 @@ export function PrintColumnsDialog({
         <p className="mt-1 text-sm leading-6 text-muted">Hanya kolom yang dicentang yang masuk ke PDF. Kertas otomatis memanjang (landscape) bila kolomnya banyak.</p>
         <div className="mt-4">
           <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-600">Merek yang dicetak</p>
-          <MultiFilter allLabel="Semua Merek" noun="merek" options={mereks} extraOption="Tanpa Merek" value={pickedMerek} onChange={setPickedMerek} />
+          <MultiFilter allLabel="Semua Merek" noun="merek" options={mereks} extraOption={adaTanpaMerek ? "Tanpa Merek" : undefined} value={pickedMerek} onChange={setPickedMerek} />
           <p className="mt-1 text-xs text-muted">Pilih satu atau beberapa merek (mis. Toyota + Daihatsu). Di PDF barang disusun per merek, urut A-Z.</p>
         </div>
         <div className="mt-3 flex gap-4 text-sm">
