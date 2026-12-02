@@ -2036,7 +2036,9 @@ export async function listSupplierReturns(data: any) {
   const where: string[] = ['1=1'];
   const params: unknown[] = [];
   if (Number(data.id) > 0) { params.push(Number(data.id)); where.push(`t.id = $${params.length}`); }
-  if (Number(data.supplierId) > 0) { params.push(Number(data.supplierId)); where.push(`t.supplier_id = $${params.length}`); }
+  const supplierIds: number[] = Array.isArray(data.supplierIds) ? data.supplierIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0) : [];
+  if (Number(data.supplierId) > 0) supplierIds.push(Number(data.supplierId));
+  if (supplierIds.length) { params.push(supplierIds); where.push(`t.supplier_id = any($${params.length}::bigint[])`); }
   if (Number(data.receiptId) > 0) {
     params.push(Number(data.receiptId));
     where.push(`exists (select 1 from supplier_return_lines xl join supplier_receipt_lines xr on xr.id = xl.receipt_line_id where xl.return_id = t.id and xr.receipt_id = $${params.length})`);
@@ -2073,7 +2075,7 @@ export async function listSupplierReturns(data: any) {
       where l.return_id = t.id), '[]'::json) as items
      from supplier_returns t join partners p on p.id = t.supplier_id
      where ${clause}
-     order by t.returned_at desc, t.id desc
+     order by t.id desc
      limit ${perPage} offset ${(page - 1) * perPage}`, params);
   return {
     total: Number(countRow?.n ?? 0),

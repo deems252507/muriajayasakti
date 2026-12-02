@@ -6,6 +6,7 @@ import { Check, Plus, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { PageBar, useIsWide } from "@/components/shop/page-bar";
+import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { createSupplierReturn, deleteSupplierReturn, listPartners, listReturnableLines, listSupplierReceipts, listSupplierReturns } from "@/lib/shop/api";
 import { digits, grouped, rupiah, todayInput } from "@/lib/shop/format";
@@ -169,7 +170,7 @@ function ReturPemasokPage() {
   const [suppliers, setSuppliers] = useState<Partner[]>([]);
   const [rows, setRows] = useState<SupplierReturn[]>([]);
   const [q, setQ] = useState("");
-  const [supplierId, setSupplierId] = useState("");
+  const [supplierIds, setSupplierIds] = useState<number[]>([]);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [page, setPage] = useState(1);
@@ -193,7 +194,7 @@ function ReturPemasokPage() {
   const canEdit = me.role === "Admin";
 
   function load(nextPage = page) {
-    void listSupplierReturns({ data: { q, supplierId: supplierId ? Number(supplierId) : 0, start, end, page: nextPage } })
+    void listSupplierReturns({ data: { q, supplierIds, start, end, page: nextPage } })
       .then((res) => { setRows(res.items as SupplierReturn[]); setTotal(res.total); setPerPage(res.perPage); })
       .catch((error: Error) => toast.error(error.message));
   }
@@ -201,7 +202,7 @@ function ReturPemasokPage() {
   useEffect(() => {
     void listPartners().then((all) => setSuppliers(all.filter((row) => row.tipe === "Supplier"))).catch((error: Error) => toast.error(error.message));
   }, []);
-  useEffect(() => { load(page); }, [q, supplierId, start, end, page]);
+  useEffect(() => { load(page); }, [q, supplierIds, start, end, page]);
 
   // Daftar faktur milik pemasok yang dipilih (bisa disaring dengan no. faktur atau nama barang). Dimuat 15 per halaman.
   useEffect(() => {
@@ -390,13 +391,10 @@ function ReturPemasokPage() {
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <input className={`${inputClass} sm:col-span-2 lg:col-span-1`} placeholder="Cari no. retur, faktur, pemasok, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
-          <select className={inputClass} value={supplierId} onChange={(e) => { setPage(1); setSupplierId(e.target.value); }}>
-            <option value="">Semua pemasok</option>
-            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
-          </select>
+          <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
           <input className={inputClass} type="date" aria-label="Dari tanggal" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
           <input className={inputClass} type="date" aria-label="Sampai tanggal" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
-          <ExpandGroup align="start" className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierId(""); setStart(""); setEnd(""); setPage(1); }} /></ExpandGroup>
+          <ExpandGroup align="start" className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setPage(1); }} /></ExpandGroup>
         </div>
       </Panel>
 

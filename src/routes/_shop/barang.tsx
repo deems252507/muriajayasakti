@@ -6,7 +6,8 @@ import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
-import { SortPicker, hideCategoryHeaders, DEFAULT_SORTS } from "@/components/shop/sort-picker";
+import { MultiFilter } from "@/components/shop/multi-filter";
+import { SortPicker, hideCategoryHeaders, groupsByMerek, DEFAULT_SORTS } from "@/components/shop/sort-picker";
 import { Field, inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
 import { deleteProduct, exportProducts, getLabelBarcode, importProducts, listPriceHistory, listProductSuppliers, listProducts, saveProduct } from "@/lib/shop/api";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
@@ -74,10 +75,11 @@ function BarangPage() {
   }, []);
   const [dupOnly, setDupOnly] = usePersistedState("barang:dupOnly", false);
   const [kategori, setKategori] = usePersistedState<string[]>("barang:kategori", []);
+  const [merek, setMerek] = usePersistedState<string[]>("barang:merek", []);
   const [kategoriQ, setKategoriQ] = useState("");
   const [page, setPage] = useState(1);
   const [sorts, setSorts] = usePersistedState<string[]>("barang:sorts", DEFAULT_SORTS);
-  const [data, setData] = useState<{ total: number; items: Product[]; perPage: number; categories: string[] } | null>(null);
+  const [data, setData] = useState<{ total: number; items: Product[]; perPage: number; categories: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [form, setForm] = useState<typeof empty & { stokGudang?: number | null; stokAsal?: number }>(empty);
   const [useDus, setUseDus] = useState(false);
@@ -112,7 +114,7 @@ function BarangPage() {
   const loadSeq = useRef(0);
   function load(next = page) {
     const seq = ++loadSeq.current;
-    void listProducts({ data: { q, dupOnly, page: next, sorts, kategori } })
+    void listProducts({ data: { q, dupOnly, page: next, sorts, kategori, merek } })
       .then((res) => { if (seq !== loadSeq.current) return; setLoadError(""); setData(res); })
       .catch((error: Error) => { if (seq !== loadSeq.current) return; setLoadError(error.message || "Gagal memuat daftar barang."); });
   }
@@ -126,7 +128,14 @@ function BarangPage() {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [q, dupOnly, page, sorts, kategori]);
+  }, [q, dupOnly, page, sorts, kategori, merek]);
+  // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
+  useEffect(() => {
+    if (!data?.mereks) return;
+    const ada = new Set(data.mereks.map((m) => m.toLowerCase()));
+    if (data.adaTanpaMerek) ada.add("tanpa merek");
+    setMerek((prev) => { const next = prev.filter((m) => ada.has(m.toLowerCase())); return next.length === prev.length ? prev : next; });
+  }, [data?.mereks, data?.adaTanpaMerek]);
 
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.perPage ?? 15)));
   const goPage = (next: number) => {
@@ -315,8 +324,9 @@ function BarangPage() {
                 </div>
               </div>
             </details>
+        <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
         <SortPicker value={sorts} onChange={(next) => { setPage(1); setSorts(next); }} />
-            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setDupOnly(false); setKategori([]); setKategoriQ(""); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
+            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setDupOnly(false); setKategori([]); setMerek([]); setKategoriQ(""); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
           </div>
         </div>
         {canEdit ? (
@@ -338,6 +348,7 @@ function BarangPage() {
           items={data?.items ?? []}
           q={q}
           groupByPart={hideCategoryHeaders(sorts, dupOnly)}
+          groupByMerek={groupsByMerek(sorts, dupOnly)}
           onOpen={canEdit ? undefined : (item) => setDetail(item)}
           actions={(item) => isStaf ? (
             <ExpandGroup>

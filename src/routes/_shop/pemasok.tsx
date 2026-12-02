@@ -1,6 +1,7 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { toast } from "sonner";
 import { Pencil, Plus, Printer, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -186,58 +187,6 @@ function SupplierPicker({ suppliers, value, onChange, placeholder }: { suppliers
               {row.nama}
             </div>
           )) : <div className="px-3 py-2 text-sm text-muted">{suppliers.length ? "Pemasok tidak ditemukan" : "Belum ada pemasok. Tambahkan dulu di menu Mitra (tipe Supplier)."}</div>}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** Filter pemasok ala Accurate: klik, ketik nama, baru daftar yang cocok muncul dengan kotak centang (boleh pilih banyak). */
-function SupplierFilter({ suppliers, value, onChange }: { suppliers: Partner[]; value: number[]; onChange: (ids: number[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) { setOpen(false); setText(""); } };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-  const needle = text.trim().toLowerCase();
-  const picked = suppliers.filter((s) => value.includes(s.id));
-  const matches = needle ? suppliers.filter((s) => s.nama.toLowerCase().includes(needle)).slice(0, 50) : [];
-  const toggle = (id: number) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
-  const label = picked.length === 0 ? "Pemasok: Semua" : picked.length === 1 ? `Pemasok: ${picked[0].nama}` : `Pemasok: ${picked.length} dipilih`;
-  return (
-    <div className="relative" ref={box}>
-      <button type="button" className={`${inputClass} flex items-center justify-between gap-2 text-left`} onClick={() => setOpen((v) => !v)}>
-        <span className={`truncate ${picked.length ? "font-semibold" : "text-slate-500"}`}>{label}</span>
-        <span className="shrink-0 text-slate-600">▾</span>
-      </button>
-      {open ? (
-        <div className="absolute left-0 top-12 z-30 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
-          <div className="border-b border-line p-2">
-            <input autoFocus className="h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-blue-500" placeholder="Ketik nama pemasok..." value={text} onChange={(e) => setText(e.target.value)} />
-          </div>
-          <div className="max-h-64 overflow-y-auto">
-            {picked.length > 0 ? (
-              <div className="border-b border-line bg-blue-50/60 p-2">
-                <p className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({picked.length})<button type="button" className="font-bold text-danger normal-case" onClick={() => onChange([])}>Hapus semua</button></p>
-                {picked.map((s) => (
-                  <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-sm font-semibold text-blue-800 hover:bg-blue-50">
-                    <input type="checkbox" checked onChange={() => toggle(s.id)} />{s.nama}
-                  </label>
-                ))}
-              </div>
-            ) : null}
-            {!needle ? <p className="px-3 py-3 text-xs text-muted">Ketik nama pemasok untuk mencari.</p> : null}
-            {needle && matches.length === 0 ? <p className="px-3 py-3 text-sm text-muted">Pemasok tidak ditemukan</p> : null}
-            {matches.filter((s) => !value.includes(s.id)).map((s) => (
-              <label key={s.id} className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-3 py-2 text-sm hover:bg-slate-50">
-                <input type="checkbox" checked={false} onChange={() => toggle(s.id)} />{s.nama}
-              </label>
-            ))}
-          </div>
         </div>
       ) : null}
     </div>
