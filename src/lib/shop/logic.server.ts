@@ -1545,7 +1545,8 @@ export async function editSale(data: any): Promise<any> {
   const db = await sql();
   try {
     const [row] = await db.query<{ shop_edit_sale: unknown }>(`select shop_edit_sale($1::jsonb) as shop_edit_sale`, [
-      JSON.stringify(data),
+      // Pelanggan dikosongkan = "Umum" (SQL menganggap kosong sebagai "jangan diubah", jadi dikirim eksplisit).
+      JSON.stringify({ ...data, tujuan: String(data.tujuan ?? "").trim() || "Umum" }),
     ]);
     await audit(me, `Ubah nota ${String(data.nomor ?? "")}`);
     return row?.shop_edit_sale;
@@ -1594,7 +1595,8 @@ export async function editManual(data: any) {
     await db.query(`select shop_edit_manual($1::jsonb) as shop_edit_manual`, [
       JSON.stringify({
         nomor: data.nomor,
-        tujuan: data.tujuan ?? "",
+        // Kolom pelanggan dikosongkan = "Umum". Fungsi SQL menganggap kosong sebagai "jangan diubah", jadi dikirim eksplisit.
+        tujuan: String(data.tujuan ?? "").trim() || "Umum",
         keterangan: data.keterangan ?? "",
         lines: (data.lines ?? []).map((line: any) => ({
           id: line.id,
