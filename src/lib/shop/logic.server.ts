@@ -1544,9 +1544,17 @@ export async function editSale(data: any): Promise<any> {
   assertAdmin(me);
   const db = await sql();
   try {
+    // Pelanggan dikosongkan = "Umum" (SQL menganggap kosong sebagai "jangan diubah", jadi dikirim eksplisit).
+    const tujuan = String(data.tujuan ?? "").trim() || "Umum";
+    // Nota Bon wajib punya nama pelanggan. Edit dari halaman Bon tidak mengirim metode, jadi metode lama nota dipakai.
+    let metode = String(data.metode ?? "").trim();
+    if (!metode) {
+      const [inv] = await db.query<{ metode_bayar: string }>(`select metode_bayar from invoices where nomor = $1`, [String(data.nomor ?? "")]);
+      metode = String(inv?.metode_bayar ?? "");
+    }
+    if (metode === "Bon" && tujuan.toLowerCase() === "umum") throw new Error("Untuk Bon, wajib isi nama pelanggan");
     const [row] = await db.query<{ shop_edit_sale: unknown }>(`select shop_edit_sale($1::jsonb) as shop_edit_sale`, [
-      // Pelanggan dikosongkan = "Umum" (SQL menganggap kosong sebagai "jangan diubah", jadi dikirim eksplisit).
-      JSON.stringify({ ...data, tujuan: String(data.tujuan ?? "").trim() || "Umum" }),
+      JSON.stringify({ ...data, tujuan }),
     ]);
     await audit(me, `Ubah nota ${String(data.nomor ?? "")}`);
     return row?.shop_edit_sale;
