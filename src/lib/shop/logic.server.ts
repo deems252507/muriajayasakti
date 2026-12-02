@@ -2741,29 +2741,40 @@ function csvCell(value: unknown) {
   return /[",\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/**
+ * Export CSV memakai susunan yang sama dengan Google Sheet "DATA STOCK AKHIR":
+ * judul, baris kosong, lalu KODE SPAREPART, NAMA SPAREPART, JENIS BARANG, STOK, HARGA.
+ * NAMA SPAREPART digabung seperti di sheet: "kode pajak / NAMA (alt) - MEREK". Harga 0 dikosongkan.
+ * Format ini juga bisa langsung diimpor kembali lewat Import CSV.
+ */
 export async function exportProducts() {
   await requireStaff();
   const db = await sql();
   const rows = await db.query<{
-    kode: string;
     part_number: string;
+    part_numbers_alt: string;
     nama: string;
     kategori: string;
     merek: string;
     stok: number;
     harga_jual: number;
     kode_pajak: string;
+    kode: string;
   }>(
-    `select kode, part_number, nama, kategori, merek, stok::int as stok, harga_jual::bigint as harga_jual, kode_pajak
-     from products order by nama`,
+    `select kode, part_number, part_numbers_alt, nama, kategori, merek, stok::int as stok, harga_jual::bigint as harga_jual, kode_pajak
+     from products order by lower(btrim(kategori)), lower(nama), id`,
   );
-  const lines = ["KODE SPAREPART,NAMA SPAREPART,JENIS BARANG,STOK,HARGA,KODE PAJAK,MEREK,KODE BARCODE"];
+  const rupiahSheet = (n: number) => (Number(n) > 0 ? `Rp${String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}` : "");
+  const lines = ["DATA STOCK AKHIR,,,,", ",,,,", "KODE SPAREPART,NAMA SPAREPART,JENIS BARANG,STOK,HARGA"];
   for (const row of rows) {
-    lines.push([row.part_number, row.nama, row.kategori, row.stok, row.harga_jual, row.kode_pajak, row.merek, row.kode].map(csvCell).join(","));
+    const pajak = String(row.kode_pajak ?? "").trim();
+    const alts = String(row.part_numbers_alt ?? "").split(",").map((v) => v.trim()).filter(Boolean).map((v) => `(${v})`).join(" ");
+    const merek = String(row.merek ?? "").trim();
+    const namaSheet = `${pajak ? `${pajak} / ` : ""}${row.nama}${alts ? ` ${alts}` : ""}${merek ? ` - ${merek}` : ""}`;
+    lines.push([row.part_number || row.kode, namaSheet, row.kategori, row.stok, rupiahSheet(row.harga_jual)].map(csvCell).join(","));
   }
-  return lines.join("\n");
+  return lines.join("\r\n");
 }
-
 
 
 
