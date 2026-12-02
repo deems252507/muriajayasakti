@@ -12,6 +12,8 @@ import { Field, inputClass, Panel, PrimaryButton } from "@/components/shop/shell
 import { deleteProduct, exportProducts, getLabelBarcode, importProducts, listPriceHistory, listProductSuppliers, listProducts, saveProduct } from "@/lib/shop/api";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { digits, grouped, packFromName, rupiah } from "@/lib/shop/format";
+import { buildSheetChanges, type SheetChanges } from "@/lib/shop/sheet-export";
+import { SheetSyncDialog } from "@/components/shop/sheet-sync-dialog";
 import { LABEL_DEFAULTS, cleanLabelOptions, labelAdaIsi, type LabelFields, type LabelOptions } from "@/lib/shop/label-settings";
 import { stockLevel } from "@/components/shop/stock-table";
 import { shopBrand } from "@/lib/shop/print";
@@ -90,6 +92,8 @@ function BarangPage() {
   const [origin, setOrigin] = useState<{ item: Product; data: OriginData | null } | null>(null);
   const importingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sheetInputRef = useRef<HTMLInputElement>(null);
+  const [sheetChanges, setSheetChanges] = useState<SheetChanges | null>(null);
   const comments = useComments("barang", (data?.items ?? []).map((i) => i.id));
   // Dari tag komentar: barang yang tidak tampil di halaman awal dicari lewat namanya, filter dikosongkan.
   useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setPage(1); setQ(t.label); });
@@ -207,7 +211,29 @@ function BarangPage() {
                 }).catch((error: Error) => toast.error(error.message));
               }}
             /> : null}
+            {!isStaf ? (
+              <>
+                <ExpandButton size="md" label="Cocokkan dengan sheet" icon={<Download />} onClick={() => sheetInputRef.current?.click()} />
+                <input
+                  ref={sheetInputRef}
+                  className="hidden"
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (!file) return;
+                    const id = toast.loading("Membandingkan dengan CSV sheet...");
+                    void Promise.all([file.text(), exportProducts()]).then(([sheetCsv, appCsv]) => {
+                      setSheetChanges(buildSheetChanges(appCsv, sheetCsv));
+                      toast.dismiss(id);
+                    }).catch((error: Error) => toast.error(error.message, { id }));
+                  }}
+                />
+              </>
+            ) : null}
           </ExpandGroup>
+          {sheetChanges ? <SheetSyncDialog data={sheetChanges} onClose={() => setSheetChanges(null)} /> : null}
           <input className={`${inputClass} w-full`} placeholder="Cari nama, part, atau kategori (oli)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
             <label className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3 text-sm font-semibold" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
