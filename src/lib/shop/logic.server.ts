@@ -708,6 +708,18 @@ export async function listProducts(data: any) {
       params.push(categories);
       where.push(`lower(btrim(kategori)) = any($${params.length}::text[])`);
     }
+    // Filter merek (boleh lebih dari satu, mis. Toyota + Daihatsu). "Tanpa Merek" = barang yang kolom mereknya kosong.
+    const mereks: string[] = Array.isArray(data.merek) ? data.merek.map((v: unknown) => String(v).trim().toLowerCase()).filter(Boolean) : [];
+    if (mereks.length) {
+      const named = mereks.filter((v) => v !== "tanpa merek");
+      const ors: string[] = [];
+      if (named.length) {
+        params.push(named);
+        ors.push(`lower(btrim(merek)) = any($${params.length}::text[])`);
+      }
+      if (mereks.includes("tanpa merek")) ors.push(`btrim(coalesce(merek, '')) = ''`);
+      where.push(`(${ors.join(" or ")})`);
+    }
     if (data.status === "Habis") where.push(`stok <= 0`);
     if (data.status === "Menipis") where.push(`stok > 0 and stok_min > 0 and stok <= stok_min`);
     if (data.status === "Aman") where.push(`not (stok <= 0 or (stok_min > 0 and stok <= stok_min))`);
@@ -726,6 +738,8 @@ export async function listProducts(data: any) {
       nama: rel ? `lower(kategori) asc, ${rel}, lower(nama) asc` : "lower(kategori) asc, lower(nama) asc",
       nama_desc: rel ? `lower(kategori) asc, ${rel}, lower(nama) desc` : "lower(kategori) asc, lower(nama) desc",
       part: "regexp_replace(lower(part_number), '[^a-z0-9]', '', 'g') asc, lower(merek) asc, lower(nama) asc",
+      // Merek A-Z (barang tanpa merek di paling bawah), lalu kategori dan nama (terms.nama ditambahkan otomatis di bawah).
+      merek: "(btrim(coalesce(merek, '')) = '') asc, lower(btrim(merek)) asc",
       stok_desc: "stok desc",
       stok_asc: "stok asc",
       harga_desc: "harga_jual desc",
@@ -757,11 +771,20 @@ export async function listProducts(data: any) {
        ) cats
        order by lower(kategori)`,
     );
+    const mereksAll = await db.query<{ merek: string }>(
+      `select merek from (
+         select distinct btrim(merek) as merek
+         from products
+         where btrim(coalesce(merek, '')) <> ''
+       ) m
+       order by lower(merek)`,
+    );
     return {
       total: Number(countRow?.n ?? 0),
       page: data.page,
       perPage,
       categories: cats.map((row) => row.kategori),
+      mereks: mereksAll.map((row) => row.merek),
       // Staf (pengecek barang) tidak boleh melihat harga beli.
       items: rows.map((row) => {
         const item = mapProduct(row as Record<string, unknown>);

@@ -59,17 +59,17 @@ const ADMIN = [
     ],
   },
   {
-    // Faktur Pembelian + Retur Pembelian satu menu (tab di dalam halaman), seperti grup Pembelian di Accurate.
-    label: "Pembelian",
-    items: [{ to: "/pemasok", label: "Pembelian (Faktur & Retur)", icon: PackagePlus }],
-  },
-  {
     label: "Persediaan",
     items: [
       { to: "/barang", label: "Daftar Sparepart", icon: Package },
       { to: "/gudang", label: "Stok Gudang", icon: Warehouse },
       { to: "/opname", label: "Stok Opname", icon: ClipboardCheck },
     ],
+  },
+  {
+    // Faktur Pembelian + Retur Pembelian satu menu (tab di dalam halaman), seperti grup Pembelian di Accurate.
+    label: "Pembelian",
+    items: [{ to: "/pemasok", label: "Pembelian (Faktur & Retur)", icon: PackagePlus }],
   },
   {
     label: "Transaksi",

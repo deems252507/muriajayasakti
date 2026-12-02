@@ -3,7 +3,7 @@ import { ArrowLeft, Copy, ImagePlus, Pencil, Pin, PinOff, Plus, Trash2, Users } 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  chatPhotos, chatPost, groupCreate, groupDelete, groupInfo, groupUpdate, noteDelete, noteList, noteSave,
+  chatPhotos, chatPost, groupCreate, groupDelete, groupDeleteMessages, groupInfo, groupUpdate, noteDelete, noteList, noteSave,
 } from "@/lib/shop/api";
 import { Conversation, getFile, Lightbox, prepareAttachment, typingLabel } from "./chat-core";
 import { dateTime } from "./chat-time";
@@ -137,7 +137,7 @@ export function GroupPanel(props: { groupId: number; staff: StaffPerson[]; meUse
 
       {tab === "chat" ? <Conversation key={`g:${groupId}`} kind="group" target={String(groupId)} title={info?.nama ?? ""} members={info?.members ?? []} meUsername={meUsername} role={role} moderator={Boolean(info?.canManage)} onRead={onChanged} onTyping={setTyping} /> : null}
       {tab === "catatan" ? <GroupNotes groupId={groupId} /> : null}
-      {tab === "foto" ? <GroupPhotos groupId={groupId} /> : null}
+      {tab === "foto" ? <GroupPhotos groupId={groupId} moderator={role === "Admin" || role === "Owner"} /> : null}
       {tab === "anggota" ? (
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           <ul className="divide-y divide-line rounded-lg border border-line bg-white">
@@ -256,7 +256,7 @@ function GroupNotes({ groupId }: { groupId: number }) {
 type Photo = Awaited<ReturnType<typeof chatPhotos>>[number];
 
 /** Kotak foto: dimuat hanya saat terlihat di layar supaya hemat data. */
-function PhotoTile({ photo, onOpen }: { photo: Photo; onOpen: () => void }) {
+function PhotoTile({ photo, onOpen, selecting = false, selected = false, locked = false }: { photo: Photo; onOpen: () => void; selecting?: boolean; selected?: boolean; locked?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [src, setSrc] = useState("");
   useEffect(() => {
@@ -270,15 +270,19 @@ function PhotoTile({ photo, onOpen }: { photo: Photo; onOpen: () => void }) {
     return () => { alive = false; io.disconnect(); };
   }, [photo.fileId]);
   return (
-    <button ref={ref} type="button" onClick={onOpen} className="relative aspect-square overflow-hidden rounded-lg bg-slate-200" aria-label={`Foto dari ${photo.sender}`}>
+    <button ref={ref} type="button" onClick={onOpen} className={`relative aspect-square overflow-hidden rounded-lg bg-slate-200 ${selected ? "ring-4 ring-blue-600" : ""} ${selecting && locked ? "opacity-40" : ""}`} aria-label={`Foto dari ${photo.sender}`}>
+      {selecting ? <span className={`absolute left-1.5 top-1.5 z-10 grid size-6 place-items-center rounded-full border-2 text-xs font-bold ${selected ? "border-blue-600 bg-blue-600 text-white" : "border-white bg-black/30 text-transparent"}`}>✓</span> : null}
       {src ? <img src={src} alt={photo.name} className="size-full object-cover" /> : null}
       <span className="absolute inset-x-0 bottom-0 truncate bg-black/45 px-1.5 py-0.5 text-left text-[10px] text-white">{photo.mine ? "Anda" : photo.sender}</span>
     </button>
   );
 }
 
-function GroupPhotos({ groupId }: { groupId: number }) {
+function GroupPhotos({ groupId, moderator = false }: { groupId: number; moderator?: boolean }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [deleting, setDeleting] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [busy, setBusy] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -289,6 +293,8 @@ function GroupPhotos({ groupId }: { groupId: number }) {
 
   useEffect(() => {
     setPhotos(null);
+    setSelecting(false);
+    setPicked([]);
     load();
     const timer = window.setInterval(() => { if (!document.hidden) load(); }, 10000);
     return () => window.clearInterval(timer);
@@ -314,6 +320,30 @@ function GroupPhotos({ groupId }: { groupId: number }) {
     }
   }
 
+  // Admin/Owner boleh menghapus foto siapa saja; anggota lain hanya foto kirimannya sendiri.
+  const canDelete = (ph: Photo) => moderator || ph.mine;
+  const deletable = (photos ?? []).filter(canDelete);
+  const stopSelecting = () => { setSelecting(false); setPicked([]); };
+  const togglePick = (ph: Photo) => {
+    if (!canDelete(ph)) { toast.error("Anda hanya bisa menghapus foto yang Anda kirim sendiri."); return; }
+    setPicked((prev) => (prev.includes(ph.messageId) ? prev.filter((id) => id !== ph.messageId) : [...prev, ph.messageId]));
+  };
+  async function removePicked() {
+    if (!picked.length) return;
+    if (!(await confirmDialog(`Hapus ${picked.length} foto dari grup? Foto juga hilang dari tab Chat dan tidak bisa dikembalikan.`, { title: "Hapus foto?", danger: true }))) return;
+    setDeleting(true);
+    try {
+      const res = await groupDeleteMessages({ data: { ids: picked } });
+      toast.success(`${res.deleted} foto dihapus`);
+      stopSelecting();
+      load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menghapus foto");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   // Galeri berurutan dari foto terlama ke terbaru supaya geser kanan = lebih baru.
   const ordered = [...(photos ?? [])].reverse();
   const items = ordered.map((p) => ({ id: p.fileId, name: p.name }));
@@ -322,12 +352,25 @@ function GroupPhotos({ groupId }: { groupId: number }) {
     <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted">{photos ? `${photos.length} foto di grup ini` : "Memuat..."}</p>
-        <button type="button" disabled={Boolean(busy)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-bold text-white disabled:opacity-50" onClick={() => input.current?.click()}><ImagePlus className="size-4" />{busy || "Kirim foto"}</button>
+        <div className="flex items-center gap-2">
+          {selecting ? (
+            <>
+              <button type="button" className="h-10 rounded-lg border border-line bg-white px-3 text-sm font-semibold" onClick={() => setPicked(picked.length === deletable.length ? [] : deletable.map((p) => p.messageId))}>{picked.length === deletable.length && deletable.length > 0 ? "Batal pilih semua" : "Pilih semua"}</button>
+              <button type="button" disabled={!picked.length || deleting} className="inline-flex h-10 items-center gap-2 rounded-lg bg-danger px-4 text-sm font-bold text-white disabled:opacity-50" onClick={() => void removePicked()}><Trash2 className="size-4" />{deleting ? "Menghapus..." : `Hapus (${picked.length})`}</button>
+              <button type="button" className="h-10 rounded-lg border border-line bg-white px-3 text-sm font-semibold" onClick={stopSelecting}>Batal</button>
+            </>
+          ) : (
+            <>
+              {photos && photos.length > 0 ? <button type="button" className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold" onClick={() => setSelecting(true)}><Trash2 className="size-4" />Pilih & hapus</button> : null}
+              <button type="button" disabled={Boolean(busy)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-bold text-white disabled:opacity-50" onClick={() => input.current?.click()}><ImagePlus className="size-4" />{busy || "Kirim foto"}</button>
+            </>
+          )}
+        </div>
         <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; void upload(fs); }} />
       </div>
       {photos && photos.length === 0 ? <p className="py-12 text-center text-sm text-muted">Belum ada foto. Klik Kirim foto untuk membagikan foto ke semua anggota grup.</p> : null}
       <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-5">
-        {(photos ?? []).map((ph) => <PhotoTile key={ph.messageId} photo={ph} onOpen={() => setOpen(ph.fileId)} />)}
+        {(photos ?? []).map((ph) => <PhotoTile key={ph.messageId} photo={ph} selecting={selecting} selected={picked.includes(ph.messageId)} locked={!canDelete(ph)} onOpen={() => (selecting ? togglePick(ph) : setOpen(ph.fileId))} />)}
       </div>
       {open !== null ? <Lightbox items={items} startId={open} onClose={() => setOpen(null)} /> : null}
     </div>

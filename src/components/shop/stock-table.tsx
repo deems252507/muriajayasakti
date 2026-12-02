@@ -23,6 +23,7 @@ export function StockTable({
   items,
   q,
   groupByPart,
+  groupByMerek = false,
   onOpen,
   actions,
   rowProps,
@@ -32,6 +33,8 @@ export function StockTable({
   items: Product[];
   q: string;
   groupByPart: boolean;
+  /** Judul kelompok per merek (urutan utama Merek A-Z), bukan per kategori. */
+  groupByMerek?: boolean;
   /** Kalau tidak diisi, klik baris tidak melakukan apa-apa (aksi lewat kolom Aksi). */
   onOpen?: (item: Product) => void;
   actions: (item: Product) => ReactNode;
@@ -61,8 +64,8 @@ export function StockTable({
           {items.length === 0 ? <tr><td colSpan={8} className="py-8 text-center text-slate-500">{empty}</td></tr> : null}
           {items.map((item) => {
             const level = stockLevel(item);
-            const category = (item.kategori || "TANPA KATEGORI").trim();
-            const showCategory = !groupByPart && category.toLowerCase() !== previous.toLowerCase();
+            const category = groupByMerek ? (item.merek || "TANPA MEREK").trim() : (item.kategori || "TANPA KATEGORI").trim();
+            const showCategory = (groupByMerek || !groupByPart) && category.toLowerCase() !== previous.toLowerCase();
             previous = category;
             const dus = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);
             const dusQty = dus ? Math.floor(item.stok / item.isiSatuanAlt) : 0;

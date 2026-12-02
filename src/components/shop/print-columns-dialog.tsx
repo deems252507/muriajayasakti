@@ -1,17 +1,25 @@
 import { Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { STOCK_COLUMNS } from "@/lib/shop/print";
+import { MultiFilter } from "@/components/shop/multi-filter";
 
 /** Kotak pilih kolom sebelum cetak PDF Laporan Stok. Esc / klik di luar menutup. */
 export function PrintColumnsDialog({
   selected,
+  mereks,
+  selectedMerek,
   onCancel,
   onConfirm,
 }: {
   selected: string[];
+  /** Semua merek yang ada, untuk pilihan "cetak merek tertentu". */
+  mereks: string[];
+  /** Merek yang sedang difilter di layar (jadi pilihan awal). */
+  selectedMerek: string[];
   onCancel: () => void;
-  onConfirm: (keys: string[]) => void;
+  onConfirm: (keys: string[], merek: string[]) => void;
 }) {
+  const [pickedMerek, setPickedMerek] = useState<string[]>(selectedMerek);
   const [picked, setPicked] = useState<string[]>(() => STOCK_COLUMNS.filter((col) => selected.includes(col.key)).map((col) => col.key));
 
   useEffect(() => {
@@ -42,6 +50,11 @@ export function PrintColumnsDialog({
         </div>
         <h2 id="print-cols-title" className="mt-4 text-lg font-bold text-ink">Pilih kolom yang dicetak</h2>
         <p className="mt-1 text-sm leading-6 text-muted">Hanya kolom yang dicentang yang masuk ke PDF. Kertas otomatis memanjang (landscape) bila kolomnya banyak.</p>
+        <div className="mt-4">
+          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-600">Merek yang dicetak</p>
+          <MultiFilter allLabel="Semua Merek" noun="merek" options={mereks} extraOption="Tanpa Merek" value={pickedMerek} onChange={setPickedMerek} />
+          <p className="mt-1 text-xs text-muted">Pilih satu atau beberapa merek (mis. Toyota + Daihatsu). Di PDF barang disusun per merek, urut A-Z.</p>
+        </div>
         <div className="mt-3 flex gap-4 text-sm">
           <button type="button" className="btn-inline text-accent" onClick={() => setPicked(allKeys)}>Pilih semua</button>
           <button type="button" className="btn-inline text-slate-600" onClick={() => setPicked([])}>Kosongkan</button>
@@ -68,7 +81,7 @@ export function PrintColumnsDialog({
               type="button"
               disabled={picked.length === 0}
               className="inline-flex h-10 min-w-28 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
-              onClick={() => onConfirm(picked)}
+              onClick={() => onConfirm(picked, pickedMerek)}
             >
               <Printer className="size-4" /> Cetak PDF
             </button>

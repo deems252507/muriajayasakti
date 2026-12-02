@@ -4,8 +4,9 @@ import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { useEffect, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
-import { SortPicker, hideCategoryHeaders, DEFAULT_SORTS, sortLabel } from "@/components/shop/sort-picker";
+import { SortPicker, hideCategoryHeaders, groupsByMerek, DEFAULT_SORTS, sortLabel } from "@/components/shop/sort-picker";
 import { inputClass, Panel } from "@/components/shop/shell";
+import { MultiFilter } from "@/components/shop/multi-filter";
 import { StockTable } from "@/components/shop/stock-table";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { listProducts } from "@/lib/shop/api";
@@ -21,10 +22,11 @@ function StokPage() {
   const [sorts, setSorts] = usePersistedState<string[]>("stok:sorts", DEFAULT_SORTS);
   const [dupOnly, setDupOnly] = usePersistedState("stok:dupOnly", false);
   const [kategori, setKategori] = usePersistedState<string[]>("stok:kategori", []);
+  const [merek, setMerek] = usePersistedState<string[]>("stok:merek", []);
   const [kategoriQ, setKategoriQ] = useState("");
   const [status, setStatus] = usePersistedState("stok:status", "");
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ total: number; perPage: number; items: Product[]; categories: string[] } | null>(null);
+  const [data, setData] = useState<{ total: number; perPage: number; items: Product[]; categories: string[]; mereks?: string[] } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [detail, setDetail] = useState<Product | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
@@ -32,8 +34,10 @@ function StokPage() {
   const comments = useComments("barang", (data?.items ?? []).map((i) => i.id));
   useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setStatus(""); setPage(1); setQ(t.label); });
 
-  function cetakStok(columns: string[]) {
-    void listProducts({ data: { q, dupOnly, sorts, page: 1, kategori, status, all: true } })
+  function cetakStok(columns: string[], printMerek: string[]) {
+    // Kalau merek dipilih untuk cetak, PDF dikelompokkan per merek (A-Z): Toyota dulu, lalu Daihatsu, dst.
+    const printSorts = printMerek.length ? ["merek", ...sorts.filter((k) => k !== "merek" && k !== "kategori" && k !== "nama" && k !== "nama_desc")] : sorts;
+    void listProducts({ data: { q, dupOnly, sorts: printSorts, page: 1, kategori, merek: printMerek, status, all: true } })
       .then((res) => {
         try {
           const tanggal = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
@@ -41,18 +45,18 @@ function StokPage() {
             `Status: ${status || "Semua"}`,
             q.trim() ? `Pencarian: ${q.trim()}` : "",
             dupOnly ? "Hanya barang kembar" : "",
-            `Urutan: ${sortLabel(sorts)}`,
+            `Urutan: ${sortLabel(printSorts)}`,
           ].filter(Boolean).join(" · ");
-          printStockReport(res.items, { kategori: kategori.length ? kategori.join(" + ") : "Semua Kategori", tanggal, filter, groupByKategori: !hideCategoryHeaders(sorts, dupOnly), columns });
+          printStockReport(res.items, { kategori: kategori.length ? kategori.join(" + ") : "Semua Kategori", merek: printMerek.length ? printMerek.join(" + ") : "", tanggal, filter, groupByMerek: groupsByMerek(printSorts, dupOnly), groupByKategori: !hideCategoryHeaders(printSorts, dupOnly), columns });
         } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }
       })
       .catch((error: Error) => toast.error(error.message));
   }
   useEffect(() => {
-    void listProducts({ data: { q, dupOnly, sorts, page, kategori, status } })
+    void listProducts({ data: { q, dupOnly, sorts, page, kategori, merek, status } })
       .then((res) => { setLoadError(""); setData(res); })
       .catch((error: Error) => setLoadError(error.message || "Gagal memuat laporan stok."));
-  }, [q, dupOnly, sorts, page, kategori, status]);
+  }, [q, dupOnly, sorts, page, kategori, merek, status]);
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.perPage ?? 15)));
   const goPage = (next: number) => {
     setPage(next);
@@ -173,6 +177,7 @@ function StokPage() {
             </div>
           </div>
         </details>
+        <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption="Tanpa Merek" value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
         <select className={inputClass} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
           <option value="">Semua Status</option>
           <option value="Aman">Aman</option>
@@ -181,7 +186,7 @@ function StokPage() {
         </select>
         <SortPicker value={sorts} onChange={(next) => { setPage(1); setSorts(next); }} />
         <ExpandGroup align="start">
-        <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setDupOnly(false); setKategori([]); setKategoriQ(""); setStatus(""); setSorts(DEFAULT_SORTS); setPage(1); }} />
+        <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setDupOnly(false); setKategori([]); setMerek([]); setKategoriQ(""); setStatus(""); setSorts(DEFAULT_SORTS); setPage(1); }} />
         <ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => setPrintOpen(true)} />
         </ExpandGroup>
       </div>
@@ -193,6 +198,7 @@ function StokPage() {
           items={data?.items ?? []}
           q={q}
           groupByPart={hideCategoryHeaders(sorts, dupOnly)}
+          groupByMerek={groupsByMerek(sorts, dupOnly)}
           onOpen={setDetail}
           actions={(item) => (
             <ExpandGroup>
@@ -210,7 +216,7 @@ function StokPage() {
           <button className="h-11 rounded-lg border border-line px-3" disabled={page >= pages} onClick={() => goPage(page + 1)}>Berikutnya</button>
         </div>
       </div>
-      {printOpen ? <PrintColumnsDialog selected={printCols} onCancel={() => setPrintOpen(false)} onConfirm={(keys) => { setPrintCols(keys); setPrintOpen(false); cetakStok(keys); }} /> : null}
+      {printOpen ? <PrintColumnsDialog selected={printCols} mereks={data?.mereks ?? []} selectedMerek={merek} onCancel={() => setPrintOpen(false)} onConfirm={(keys, printMerek) => { setPrintCols(keys); setPrintOpen(false); cetakStok(keys, printMerek); }} /> : null}
       {detail ? <StockDetail item={detail} onClose={() => setDetail(null)} /> : null}
     </Panel>
   );

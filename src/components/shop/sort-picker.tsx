@@ -6,6 +6,7 @@ export const SORT_OPTIONS = [
   { key: "kategori", label: "Kategori saja (A - Z)", group: "nama" },
   { key: "nama", label: "Kategori, Nama (A - Z)", group: "nama" },
   { key: "nama_desc", label: "Kategori, Nama (Z - A)", group: "nama" },
+  { key: "merek", label: "Merek (A - Z), lalu Kategori & Nama", group: "merek" },
   { key: "part", label: "Part Number (A - Z)", group: "part" },
   { key: "stok_desc", label: "Stok Terbesar", group: "stok" },
   { key: "stok_asc", label: "Stok Terkecil", group: "stok" },
@@ -20,6 +21,7 @@ const SHORT: Record<string, string> = {
   kategori: "Kategori",
   nama: "Kategori, Nama (A - Z)",
   part: "Part Number (A - Z)",
+  merek: "Merek (A - Z)",
   nama_desc: "Kategori, Nama (Z - A)",
   stok_desc: "Stok Terbesar",
   stok_asc: "Stok Terkecil",
@@ -41,6 +43,12 @@ export function hideCategoryHeaders(sorts: string[], dupOnly = false) {
   // "Pajak" saja tetap dikelompokkan per kategori, jadi judul kategori ditampilkan.
   const lead = sorts.find((k) => k !== "pajak") ?? "kategori";
   return !["kategori", "nama", "nama_desc", "stok_desc", "stok_asc"].includes(lead);
+}
+
+// Kalau urutan utamanya Merek, tabel dan PDF dikelompokkan per merek (judul kelompok = nama merek).
+export function groupsByMerek(sorts: string[], dupOnly = false) {
+  if (dupOnly) return false;
+  return (sorts.find((k) => k !== "pajak") ?? "kategori") === "merek";
 }
 
 export function toggleSort(current: string[], key: string, on: boolean): string[] {

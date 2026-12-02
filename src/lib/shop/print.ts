@@ -662,6 +662,7 @@ export const STOCK_COLUMNS = [
   { key: "no", label: "No", head: "No", def: true },
   { key: "nama", label: "Nama Barang (beserta merek)", head: "Nama", def: true },
   { key: "kategori", label: "Kategori", head: "Kategori", def: true },
+  { key: "merek", label: "Merek (kolom sendiri)", head: "Merek", def: false },
   { key: "partNumber", label: "Part Number (Alt tampil di bawahnya)", head: "Part Number", def: true },
   { key: "kodePajak", label: "Kode Pajak", head: "Kode Pajak", def: true },
   { key: "stokMin", label: "Min Stok", head: "Min Stok", def: false },
@@ -673,7 +674,7 @@ export const STOCK_COLUMNS = [
 export type StockColumnKey = (typeof STOCK_COLUMNS)[number]["key"];
 export const DEFAULT_STOCK_COLUMNS: StockColumnKey[] = STOCK_COLUMNS.filter((col) => col.def).map((col) => col.key);
 
-export function printStockReport(items: Array<{ nama: string; merek?: string; partNumber?: string; partNumbersAlt?: string; kodePajak?: string; kategori?: string; stokMin: number; stok: number; satuan: string; hargaJual: number; hargaBeli: number }>, info?: { kategori?: string; tanggal?: string; filter?: string; groupByKategori?: boolean; columns?: readonly string[] }) {
+export function printStockReport(items: Array<{ nama: string; merek?: string; partNumber?: string; partNumbersAlt?: string; kodePajak?: string; kategori?: string; stokMin: number; stok: number; satuan: string; hargaJual: number; hargaBeli: number }>, info?: { kategori?: string; merek?: string; tanggal?: string; filter?: string; groupByKategori?: boolean; groupByMerek?: boolean; columns?: readonly string[] }) {
   if (!items.length) throw new Error("Tidak ada data laporan untuk dicetak.");
   const wanted = info?.columns ?? DEFAULT_STOCK_COLUMNS;
   const cols = STOCK_COLUMNS.filter((col) => wanted.includes(col.key));
@@ -682,7 +683,9 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   let lastKategori: string | null = null;
   const kategori = info?.kategori?.trim() || "Semua Kategori";
   const tanggal = info?.tanggal || new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  const judul = `STOK ${kategori.toUpperCase()} PER TANGGAL ${tanggal.toUpperCase()}`;
+  const merekText = info?.merek?.trim() || "";
+  const judulBagian = merekText ? (kategori === "Semua Kategori" ? merekText : `${merekText} · ${kategori}`) : kategori;
+  const judul = `STOK ${judulBagian.toUpperCase()} PER TANGGAL ${tanggal.toUpperCase()}`;
   let totalStok = 0;
   let modal = 0;
   const cell = (key: string, item: (typeof items)[number], index: number): string => {
@@ -690,6 +693,7 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
       case "no": return `<td class="center no">${index + 1}</td>`;
       case "nama": return `<td><b>${esc(item.nama)}</b><span class="sub">${esc(item.merek || "-")}</span></td>`;
       case "kategori": return `<td>${esc(item.kategori || "-")}</td>`;
+      case "merek": return `<td>${esc(item.merek || "-")}</td>`;
       case "partNumber": return `<td>${esc(item.partNumber || "-")}${item.partNumbersAlt ? `<span class="sub">Alt: ${esc(item.partNumbersAlt)}</span>` : ""}</td>`;
       case "kodePajak": return `<td class="center mono">${esc(item.kodePajak || "-")}</td>`;
       case "stokMin": return `<td class="center">${item.stokMin}</td>`;
@@ -706,9 +710,9 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
     .map((item, index) => {
       totalStok += Number(item.stok);
       modal += Number(item.hargaBeli) * Number(item.stok);
-      const cat = (item.kategori || "TANPA KATEGORI").trim();
+      const cat = info?.groupByMerek ? (item.merek || "TANPA MEREK").trim() : (item.kategori || "TANPA KATEGORI").trim();
       let header = "";
-      if (info?.groupByKategori && cat.toLowerCase() !== (lastKategori ?? "").toLowerCase()) {
+      if ((info?.groupByMerek || info?.groupByKategori) && cat.toLowerCase() !== (lastKategori ?? "").toLowerCase()) {
         header = `<tr class="grp"><td colspan="${cols.length}"><b>${esc(cat).toUpperCase()}</b></td></tr>`;
       }
       lastKategori = cat;
@@ -734,7 +738,7 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   openPrint(
     judul,
     `<style>table { font-size: 11px; } td, th { overflow-wrap: break-word; } th.no, td.no { width: 34px; white-space: nowrap; }</style>
-    <div class="doc-title"><div><h2>${esc(judul)}</h2><p>Kategori: ${esc(kategori)} · Tanggal cetak: ${esc(tanggal)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p></div></div>
+    <div class="doc-title"><div><h2>${esc(judul)}</h2><p>${merekText ? `Merek: ${esc(merekText)} · ` : ""}Kategori: ${esc(kategori)} · Tanggal cetak: ${esc(tanggal)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p></div></div>
     <table><thead>${thead}</thead><tbody>${rows}</tbody>${tfoot}</table>`,
     cols.length > 8,
   );
