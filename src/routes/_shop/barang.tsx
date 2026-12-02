@@ -78,6 +78,7 @@ function BarangPage() {
   const [dupOnly, setDupOnly] = usePersistedState("barang:dupOnly", false);
   const [kategori, setKategori] = usePersistedState<string[]>("barang:kategori", []);
   const [merek, setMerek] = usePersistedState<string[]>("barang:merek", []);
+  const [harga, setHarga] = usePersistedState("barang:harga", "");
   const [kategoriQ, setKategoriQ] = useState("");
   const [page, setPage] = useState(1);
   const [sorts, setSorts] = usePersistedState<string[]>("barang:sorts", DEFAULT_SORTS);
@@ -119,7 +120,7 @@ function BarangPage() {
   const loadSeq = useRef(0);
   function load(next = page) {
     const seq = ++loadSeq.current;
-    void listProducts({ data: { q, dupOnly, page: next, sorts, kategori, merek } })
+    void listProducts({ data: { q, dupOnly, page: next, sorts, kategori, merek, harga } })
       .then((res) => { if (seq !== loadSeq.current) return; setLoadError(""); setData(res); })
       .catch((error: Error) => { if (seq !== loadSeq.current) return; setLoadError(error.message || "Gagal memuat daftar barang."); });
   }
@@ -133,7 +134,7 @@ function BarangPage() {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [q, dupOnly, page, sorts, kategori, merek]);
+  }, [q, dupOnly, page, sorts, kategori, merek, harga]);
   // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
   useEffect(() => {
     if (!data?.mereks) return;
@@ -238,6 +239,10 @@ function BarangPage() {
           <input className={`${inputClass} w-full`} placeholder="Cari nama, part, atau kategori (oli)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
             <label className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3 text-sm font-semibold" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
+            <div className="relative">
+              <input className={`${inputClass} w-full pr-8 md:w-44`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
+              {harga ? <button type="button" aria-label="Hapus filter harga" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800" onClick={() => { setPage(1); setHarga(""); }}><X size={16} /></button> : null}
+            </div>
             <details className="relative min-w-[240px]" id="kategori-barang-dropdown">
               <summary className="flex h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-sm">
                 <span className="truncate">
@@ -353,7 +358,7 @@ function BarangPage() {
             </details>
         <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
         <SortPicker value={sorts} onChange={(next) => { setPage(1); setSorts(next); }} />
-            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setDupOnly(false); setKategori([]); setMerek([]); setKategoriQ(""); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
+            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setHarga(""); setDupOnly(false); setKategori([]); setMerek([]); setKategoriQ(""); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
           </div>
         </div>
         {canEdit ? (

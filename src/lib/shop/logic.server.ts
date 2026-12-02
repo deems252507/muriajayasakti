@@ -676,6 +676,22 @@ export async function searchProducts(data: any) {
 
 
 
+// "45" / "45.000" / "Rp 45.000" -> satu harga; "45-60" / "45.000 - 60.000" -> rentang. Titik/koma dianggap pemisah ribuan.
+function parseHargaFilter(raw: unknown): { min: number; max: number; extra?: { min: number; max: number } } | null {
+  const text = String(raw ?? "").toLowerCase().replace(/rp/g, "").trim();
+  if (!text) return null;
+  const nums = text.split(/\s*(?:-|–|s\/d|sd)\s*/).map((part) => Number(part.replace(/\D/g, ""))).filter((n) => Number.isFinite(n) && n > 0);
+  if (!nums.length) return null;
+  const ribu = (n: number) => (n < 1000 ? n * 1000 : n);
+  if (nums.length >= 2) {
+    const a = ribu(nums[0]), b = ribu(nums[1]);
+    return { min: Math.min(a, b), max: Math.max(a, b) };
+  }
+  const n = nums[0];
+  // Angka kecil (mis. 45): tampilkan Rp 45.000, plus harga persis Rp 45 kalau ada.
+  return n < 1000 ? { min: n * 1000, max: n * 1000, extra: { min: n, max: n } } : { min: n, max: n };
+}
+
 export async function listProducts(data: any) {
     const me = await requireStaffAny();
     const db = await sql();
@@ -719,6 +735,19 @@ export async function listProducts(data: any) {
       }
       if (mereks.includes("tanpa merek")) ors.push(`btrim(coalesce(merek, '')) = ''`);
       where.push(`(${ors.join(" or ")})`);
+    }
+    // Filter harga jual: "45" atau "45.000" -> Rp 45.000; "45-60" -> Rp 45.000 s/d 60.000.
+    // Angka di bawah 1.000 dianggap ribuan (45 = 45.000), tapi harga persis 45 juga tetap ikut.
+    const hargaRange = parseHargaFilter(data.harga);
+    if (hargaRange) {
+      params.push(hargaRange.min, hargaRange.max);
+      const lo = `$${params.length - 1}`, hi = `$${params.length}`;
+      where.push(`(harga_jual between ${lo}::numeric and ${hi}::numeric or harga_jual_alt between ${lo}::numeric and ${hi}::numeric)`);
+      if (hargaRange.extra) {
+        params.push(hargaRange.extra.min, hargaRange.extra.max);
+        const lo2 = `$${params.length - 1}`, hi2 = `$${params.length}`;
+        where[where.length - 1] = `(harga_jual between ${lo}::numeric and ${hi}::numeric or harga_jual between ${lo2}::numeric and ${hi2}::numeric or harga_jual_alt between ${lo}::numeric and ${hi}::numeric or harga_jual_alt between ${lo2}::numeric and ${hi2}::numeric)`;
+      }
     }
     if (data.status === "Habis") where.push(`stok <= 0`);
     if (data.status === "Menipis") where.push(`stok > 0 and stok_min > 0 and stok <= stok_min`);

@@ -23,6 +23,7 @@ function StokPage() {
   const [dupOnly, setDupOnly] = usePersistedState("stok:dupOnly", false);
   const [kategori, setKategori] = usePersistedState<string[]>("stok:kategori", []);
   const [merek, setMerek] = usePersistedState<string[]>("stok:merek", []);
+  const [harga, setHarga] = usePersistedState("stok:harga", "");
   const [kategoriQ, setKategoriQ] = useState("");
   const [status, setStatus] = usePersistedState("stok:status", "");
   const [page, setPage] = useState(1);
@@ -37,7 +38,7 @@ function StokPage() {
   function cetakStok(columns: string[], printMerek: string[]) {
     // Kalau merek dipilih untuk cetak, PDF dikelompokkan per merek (A-Z): Toyota dulu, lalu Daihatsu, dst.
     const printSorts = printMerek.length ? ["merek", ...sorts.filter((k) => k !== "merek" && k !== "kategori" && k !== "nama" && k !== "nama_desc")] : sorts;
-    void listProducts({ data: { q, dupOnly, sorts: printSorts, page: 1, kategori, merek: printMerek, status, all: true } })
+    void listProducts({ data: { q, dupOnly, sorts: printSorts, page: 1, kategori, merek: printMerek, status, harga, all: true } })
       .then((res) => {
         try {
           const tanggal = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
@@ -45,6 +46,7 @@ function StokPage() {
             `Status: ${status || "Semua"}`,
             q.trim() ? `Pencarian: ${q.trim()}` : "",
             dupOnly ? "Hanya barang kembar" : "",
+            harga.trim() ? `Harga: ${harga.trim()}` : "",
             `Urutan: ${sortLabel(printSorts)}`,
           ].filter(Boolean).join(" · ");
           printStockReport(res.items, { kategori: kategori.length ? kategori.join(" + ") : "Semua Kategori", merek: printMerek.length ? printMerek.join(" + ") : "", tanggal, filter, groupByMerek: groupsByMerek(printSorts, dupOnly), groupByKategori: !hideCategoryHeaders(printSorts, dupOnly), columns });
@@ -53,10 +55,10 @@ function StokPage() {
       .catch((error: Error) => toast.error(error.message));
   }
   useEffect(() => {
-    void listProducts({ data: { q, dupOnly, sorts, page, kategori, merek, status } })
+    void listProducts({ data: { q, dupOnly, sorts, page, kategori, merek, status, harga } })
       .then((res) => { setLoadError(""); setData(res); })
       .catch((error: Error) => setLoadError(error.message || "Gagal memuat laporan stok."));
-  }, [q, dupOnly, sorts, page, kategori, merek, status]);
+  }, [q, dupOnly, sorts, page, kategori, merek, status, harga]);
   // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
   useEffect(() => {
     if (!data?.mereks) return;
@@ -74,6 +76,7 @@ function StokPage() {
       <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
         <input className={inputClass} placeholder="Cari nama, part number, merek, atau kategori" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
         <label className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3 text-sm font-semibold" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
+        <input className={`${inputClass} md:w-44`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
         <details className="relative min-w-[240px]" id="kategori-dropdown">
           <summary className="flex h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-sm">
             <span className="truncate">
@@ -193,7 +196,7 @@ function StokPage() {
         </select>
         <SortPicker value={sorts} onChange={(next) => { setPage(1); setSorts(next); }} />
         <ExpandGroup align="start">
-        <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setDupOnly(false); setKategori([]); setMerek([]); setKategoriQ(""); setStatus(""); setSorts(DEFAULT_SORTS); setPage(1); }} />
+        <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setHarga(""); setDupOnly(false); setKategori([]); setMerek([]); setKategoriQ(""); setStatus(""); setSorts(DEFAULT_SORTS); setPage(1); }} />
         <ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => setPrintOpen(true)} />
         </ExpandGroup>
       </div>
