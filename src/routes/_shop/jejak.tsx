@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
-import { AlertTriangle, ChevronDown, Download, LogIn, Package, ReceiptText, Settings, Truck, Wallet } from "lucide-react";
+import { AlertTriangle, ChevronDown, Download, LogIn, Package, ReceiptText, RotateCcw, Settings, Truck, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { inputClass, Panel } from "@/components/shop/shell";
-import { listAudit } from "@/lib/shop/api";
+import { toast } from "sonner";
+import { confirmDialog } from "@/lib/confirm";
+import { listAudit, restoreDeleted } from "@/lib/shop/api";
 
 export const Route = createFileRoute("/_shop/jejak")({ component: JejakPage });
 
-type Row = { id: unknown; ts: string; name: string; username: string; action: string };
+type Row = { id: unknown; ts: string; name: string; username: string; action: string; trash_id?: number | null; trash_kind?: string | null; trash_restored_at?: string | null };
 const PAGE = 50;
 const TZ = "Asia/Makassar";
 
@@ -69,8 +71,8 @@ function classify(row: Row): Item {
   if (/^(Admin|Owner|Kasir|Staf) masuk$/.test(raw)) { cat = "akses"; title = "Masuk ke aplikasi"; isLogin = true; }
   else if (/^Login gagal/.test(raw)) cat = "akses";
   else if (/pemasok/i.test(raw)) cat = "pemasok";
-  else if (/^(Nota|Retur|Pelunasan|Ubah nota|Edit struk|Edit bon|Hapus retur|Hapus nota)/.test(raw)) cat = "transaksi";
-  else if (/^(Ubah barang|Tambah barang|Hapus barang|Impor CSV)/.test(raw)) cat = "barang";
+  else if (/^(Nota|Retur|Pelunasan|Ubah nota|Edit struk|Edit bon|Hapus retur|Hapus nota|Pulihkan nota)/.test(raw)) cat = "transaksi";
+  else if (/^(Ubah barang|Tambah barang|Hapus barang|Pulihkan barang|Impor CSV)/.test(raw)) cat = "barang";
   else if (/^(Buka |Tutup shift|Hapus arsip shift|Kas keluar|Kas masuk|Hapus kas)/.test(raw)) cat = "kas";
 
   const check = /^(Hapus|Edit |Ubah nota|Login gagal)/.test(raw) || changes.some((c) => /^harga/.test(c));
@@ -146,6 +148,10 @@ function Change({ text }: { text: string }) {
 }
 
 function JejakPage() {
+  const me = Route.useRouteContext().me;
+  const canRestore = me.role === "Admin" && Boolean(me.canManageStaff);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [restoring, setRestoring] = useState<number | null>(null);
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [range, setRange] = useState<RangeId>("today");
@@ -173,9 +179,29 @@ function JejakPage() {
       .catch(() => { if (alive) setAll([]); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [debouncedQ, showLogin]);
+  }, [debouncedQ, showLogin, reloadKey]);
 
   useEffect(() => { setLimit(PAGE); setOpen(""); }, [debouncedQ, range, from, to, user, cat, onlyCheck, showLogin]);
+
+  async function pulihkan(row: Row) {
+    if (!row.trash_id) return;
+    const isBarang = row.trash_kind === "barang";
+    const ok = await confirmDialog(
+      isBarang ? "Barang akan dikembalikan ke Daftar Sparepart beserta riwayat harganya." : "Nota akan dikembalikan beserta isinya, dan stok barang disesuaikan lagi seperti sebelum dihapus.",
+      { title: isBarang ? "Pulihkan barang?" : "Pulihkan nota?" },
+    );
+    if (!ok) return;
+    setRestoring(row.trash_id);
+    try {
+      const res = await restoreDeleted({ data: { id: row.trash_id } });
+      toast.success(isBarang ? "Barang berhasil dipulihkan" : "Nota berhasil dipulihkan", { description: res.label || res.ref });
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setRestoring(null);
+    }
+  }
 
   const items = useMemo(() => all.map(classify), [all]);
 
@@ -351,6 +377,30 @@ function JejakPage() {
                           <>
                             <dt className="text-muted">Terjadi pada</dt>
                             <dd>{it.all.map((x) => timeOnly(x.ts)).join(", ")}</dd>
+                          </>
+                        ) : null}
+                        {it.all.some((x) => x.trash_id) ? (
+                          <>
+                            <dt className="text-muted">Pemulihan</dt>
+                            <dd className="flex flex-col gap-2">
+                              {it.all.filter((x) => x.trash_id).map((x) => (
+                                x.trash_restored_at ? (
+                                  <span key={String(x.id)} className="text-emerald-700">Sudah dipulihkan ({fullTime(x.trash_restored_at)})</span>
+                                ) : canRestore ? (
+                                  <button
+                                    key={String(x.id)}
+                                    type="button"
+                                    disabled={restoring === x.trash_id}
+                                    onClick={() => void pulihkan(x)}
+                                    className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+                                  >
+                                    <RotateCcw size={13} /> {restoring === x.trash_id ? "Memulihkan..." : `Pulihkan${it.count > 1 ? ` (${timeOnly(x.ts)})` : ""}`}
+                                  </button>
+                                ) : (
+                                  <span key={String(x.id)} className="text-muted">Hanya Admin 1 yang bisa memulihkan</span>
+                                )
+                              ))}
+                            </dd>
                           </>
                         ) : null}
                       </dl>

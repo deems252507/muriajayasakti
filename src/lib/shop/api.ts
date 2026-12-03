@@ -595,6 +595,13 @@ export const shiftLedger = createServerFn({ method: "GET" })
     return run(data);
   });
 
+export const restoreDeleted = createServerFn({ method: "POST" })
+  .validator((input: { id: number }) => ({ id: Number(input?.id) }))
+  .handler(async ({ data }) => {
+    const { restoreDeleted: run } = await import("./logic.server");
+    return run(data);
+  });
+
 export const listAudit = createServerFn({ method: "GET" })
   .validator((input: { q?: string; noLogin?: boolean }) => ({
     q: String(input?.q ?? "").trim(),

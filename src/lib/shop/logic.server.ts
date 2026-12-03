@@ -245,12 +245,37 @@ function assertNotOwner(me: Staff) {
   if (me.role === "Owner") throw new Error("Owner hanya dapat melihat laporan, tidak dapat menyimpan atau menghapus.");
 }
 
-async function audit(me: Staff, action: string) {
+async function audit(me: Staff, action: string): Promise<number | null> {
   const db = await sql();
-  await db.query(
-    `insert into audit_log (username, name, action) values ($1, $2, $3)`,
+  const rows = await db.query<{ id: number }>(
+    `insert into audit_log (username, name, action) values ($1, $2, $3) returning id`,
     [me.username, me.name, action],
   );
+  return rows?.[0]?.id ?? null;
+}
+
+/** Simpan salinan data sebelum dihapus supaya Admin bisa memulihkannya (lihat migrations/0059_recycle_bin.sql). */
+async function stashDeleted(me: Staff, kind: "barang" | "nota", ref: string, label: string, snapshot: unknown): Promise<number | null> {
+  if (!snapshot) return null;
+  const db = await sql();
+  const rows = await db.query<{ id: number }>(
+    `insert into deleted_records (kind, ref, label, snapshot, deleted_by, deleted_name)
+     values ($1, $2, $3, $4::jsonb, $5, $6) returning id`,
+    [kind, ref, label, JSON.stringify(snapshot), me.username, me.name],
+  );
+  return rows?.[0]?.id ?? null;
+}
+
+async function dropStash(id: number | null) {
+  if (!id) return;
+  const db = await sql();
+  await db.query(`delete from deleted_records where id = $1`, [id]).catch(() => undefined);
+}
+
+async function linkStash(id: number | null, auditId: number | null) {
+  if (!id || !auditId) return;
+  const db = await sql();
+  await db.query(`update deleted_records set audit_id = $2 where id = $1`, [id, auditId]).catch(() => undefined);
 }
 
 export async function getMe() {
@@ -991,8 +1016,19 @@ export async function deleteProduct(data: any) {
     );
     if (Number(used[0]?.n ?? 0) > 0) throw new Error("Barang sudah pernah ditransaksikan, tidak bisa dihapus.");
     const gone = (await db.query<{ kode: string; nama: string }>(`select kode, nama from products where id = $1`, [data.id]))[0];
-    await db.query(`delete from products where id = $1`, [data.id]);
-    await audit(me, gone ? `Hapus barang ${gone.kode} ${gone.nama}` : `Hapus barang #${data.id}`);
+    let stashId: number | null = null;
+    if (gone) {
+      const [snap] = await db.query<{ s: unknown }>(`select shop_snapshot_product($1) as s`, [data.id]);
+      stashId = await stashDeleted(me, "barang", gone.kode, gone.nama, snap?.s);
+    }
+    try {
+      await db.query(`delete from products where id = $1`, [data.id]);
+    } catch (error) {
+      await dropStash(stashId);
+      throw error;
+    }
+    const auditId = await audit(me, gone ? `Hapus barang ${gone.kode} ${gone.nama}` : `Hapus barang #${data.id}`);
+    await linkStash(stashId, auditId);
     return { ok: true };
   }
 
@@ -1693,10 +1729,36 @@ export async function removeInvoice(data: any) {
     const me = await requireStaff();
     assertAdmin(me);
     const db = await sql();
+    let stashId: number | null = null;
     try {
+      const [inv] = await db.query<{ source: string }>(`select source from invoices where nomor = $1`, [data.nomor]);
+      // Nota tukar (source Retur) dihapus lewat retur-nya; salinannya ada di nota asal, jadi tidak disimpan sendiri.
+      if (inv && inv.source !== "Retur") {
+        const [snap] = await db.query<{ s: unknown }>(`select shop_snapshot_invoice($1) as s`, [data.nomor]);
+        stashId = await stashDeleted(me, "nota", String(data.nomor), String(data.nomor), snap?.s);
+      }
       await db.query(`select shop_delete_invoice($1)`, [data.nomor]);
-      await audit(me, `Hapus nota ${data.nomor}`);
+      const auditId = await audit(me, `Hapus nota ${data.nomor}`);
+      await linkStash(stashId, auditId);
       return { ok: true };
+    } catch (error) {
+      await dropStash(stashId);
+      throw new Error(cleanError(error));
+    }
+  }
+
+export async function restoreDeleted(data: any) {
+    const me = await requireStaff();
+    if (me.role !== "Admin" || !me.canManageStaff) throw new Error("Hanya Admin 1 yang dapat memulihkan data terhapus.");
+    const db = await sql();
+    try {
+      const [row] = await db.query<{ r: { kind: string; ref: string; label: string } }>(
+        `select shop_restore_deleted($1::bigint, $2) as r`,
+        [Number(data.id), me.username],
+      );
+      const r = row?.r;
+      await audit(me, r?.kind === "barang" ? `Pulihkan barang ${r.ref} ${r.label}` : `Pulihkan nota ${r?.ref ?? data.id}`);
+      return { ok: true, kind: r?.kind ?? "", ref: r?.ref ?? "", label: r?.label ?? "" };
     } catch (error) {
       throw new Error(cleanError(error));
     }
@@ -2687,7 +2749,14 @@ export async function listAudit(data: any): Promise<any> {
     }
     if (data.noLogin) conds.push(`action !~ '^(Admin|Owner|Kasir|Staf) masuk$'`);
     const where = conds.length ? conds.join(" and ") : "true";
-    return db.query(`select * from audit_log where ${where} order by ts desc limit 1000`, params);
+    return db.query(
+      `select a.*, d.id as trash_id, d.kind as trash_kind, d.restored_at as trash_restored_at
+       from audit_log a
+       left join deleted_records d on d.audit_id = a.id
+       where ${where}
+       order by a.ts desc limit 1000`,
+      params,
+    );
   }
 
 
