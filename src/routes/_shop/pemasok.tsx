@@ -488,10 +488,10 @@ function PemasokPage() {
                 <td className="max-w-[360px] px-2 py-3">
                   {row.items[0] ? (
                     <div className="leading-snug">
-                      <p className="truncate text-base font-bold" title={row.items.map((i) => i.nama).join("\n")}>{row.items[0].nama}</p>
-                      {row.items[0].kodePajak ? <span className="mt-0.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-bold text-white">[{row.items[0].kodePajak}]</span> : null}
+                      <p className="truncate text-sm font-bold" title={row.items.map((i) => i.nama).join("\n")}>{row.items[0].nama}</p>
+                      {row.items[0].kodePajak ? <span className="mt-0.5 inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[{row.items[0].kodePajak}]</span> : null}
                       <p className="truncate text-xs text-slate-600">PN: <span className="font-mono">{row.items[0].partNumber || "-"}</span></p>
-                      {row.items.length > 1 ? <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">+{row.items.length - 1} barang lainnya</span> : null}
+                      {row.items.length > 1 ? <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">+{row.items.length - 1} barang lainnya</span> : null}
                     </div>
                   ) : "-"}
                 </td>
