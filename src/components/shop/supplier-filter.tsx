@@ -23,8 +23,8 @@ export function SupplierFilter({ suppliers, value, onChange }: { suppliers: Part
   const label = picked.length === 0 ? "Pemasok: Semua" : picked.length === 1 ? `Pemasok: ${picked[0].nama}` : `Pemasok: ${picked.length} dipilih`;
   return (
     <div className="relative" ref={box}>
-      <button type="button" className={`${inputClass} flex items-center justify-between gap-2 text-left`} onClick={() => { setOpen((v) => !v); setShowList(false); setText(""); }}>
-        <span className={`truncate ${picked.length ? "font-semibold" : "text-slate-500"}`}>{label}</span>
+      <button type="button" className={`${inputClass} field-btn`} onClick={() => { setOpen((v) => !v); setShowList(false); setText(""); }}>
+        <span className={`min-w-0 flex-1 truncate text-left ${picked.length ? "font-medium text-slate-900" : "text-slate-500"}`}>{label}</span>
         <span className="shrink-0 text-slate-600">▾</span>
       </button>
       {open ? (

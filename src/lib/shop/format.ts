@@ -118,3 +118,11 @@ export function fakturLineNet(item: { qty: number; satuan: string; qtyDasar: num
     net: Number(item.hargaBeli || 0) * Number(item.qty || 0) - Number(item.returNilai ?? 0),
   };
 }
+
+/** Tanggal saja, seragam di seluruh aplikasi: "03 Des 2026" (zona WITA). */
+export function tglPendek(value: string | number | Date | null | undefined) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }).format(date);
+}

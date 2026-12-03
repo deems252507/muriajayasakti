@@ -15,6 +15,9 @@ import { digits, grouped, rupiah, todayInput, when } from "@/lib/shop/format";
 import { printHistoryReport, printReturSlip, printStoredManual, printStoredSale } from "@/lib/shop/print";
 import type { Partner } from "@/lib/shop/types";
 
+/** Warna jumlah barang: hijau = masuk, oranye = keluar/terjual, supaya jelas tanpa harus membaca jenisnya. */
+const qtyWarna = (jenis: unknown) => (String(jenis) === "MASUK" ? "bg-emerald-100 text-emerald-900" : "bg-orange-100 text-orange-900");
+
 export const Route = createFileRoute("/_shop/riwayat")({ component: RiwayatPage });
 
 function RiwayatPage() {
@@ -238,7 +241,7 @@ function RiwayatPage() {
         </div>
       )}
       {view === "barang" ? (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-line">
+        <div className="table-scroll mt-4 rounded-xl border border-line">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
               <tr>
@@ -268,12 +271,12 @@ function RiwayatPage() {
                     </> : null}
                   </td>
                   <td className="px-3 py-2">
-                    <p className="font-semibold text-slate-900"><MarkWords text={String(row.nama)} q={q} />{row.kode_pajak ? <> (<MarkWords text={String(row.kode_pajak)} q={q} />)</> : null}</p>
-                    {row.merek ? <div className="mt-0.5"><span className="inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800"><MarkWords text={String(row.merek)} q={q} /></span></div> : null}
-                    <p className="mt-0.5 font-mono text-[11px] text-slate-700">PN: <MarkWords text={String(row.part_number || "-")} q={q} />{row.pn_alt ? <> · Alt: <MarkWords text={String(row.pn_alt)} q={q} /></> : null}</p>
+                    <p className="font-semibold text-slate-900"><MarkWords text={String(row.nama)} q={q} />{row.kode_pajak ? <span className="ml-1.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 align-middle font-mono text-xs font-bold text-white">[<MarkWords text={String(row.kode_pajak)} q={q} />]</span> : null}</p>
+                    {row.merek ? <div className="mt-0.5"><span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"><MarkWords text={String(row.merek)} q={q} /></span></div> : null}
+                    <p className="mt-0.5 font-mono text-[13px] leading-snug text-slate-800">PN: <MarkWords text={String(row.part_number || "-")} q={q} />{row.pn_alt ? <> · Alt: <MarkWords text={String(row.pn_alt)} q={q} /></> : null}</p>
                   </td>
                   <td className={`px-3 py-2 text-xs font-bold ${String(row.jenis) === "MASUK" ? "text-emerald-700" : "text-red-600"}`}>{String(row.jenis)}</td>
-                  <td className="num whitespace-nowrap px-3 py-2 text-right font-bold">{grouped(Number(row.jumlah))} {String(row.satuan)}</td>
+                  <td className="num whitespace-nowrap px-3 py-2 text-right"><span className={`inline-block rounded-md px-2 py-0.5 text-sm font-extrabold ${qtyWarna(row.jenis)}`}>{grouped(Number(row.jumlah))} {String(row.satuan)}</span></td>
                   <td className="num whitespace-nowrap px-3 py-2 text-right">{Number(row.harga_satuan) ? rupiah(Number(row.harga_satuan)) : "-"}</td>
                   <td className="px-3 py-2 text-xs"><MarkWords text={String(row.tujuan || "-")} q={q} /></td>
                   {me.role === "Admin" ? (
@@ -298,7 +301,7 @@ function RiwayatPage() {
         </div>
       ) : null}
       {view === "transaksi" ? (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-line">
+        <div className="table-scroll mt-4 rounded-xl border border-line">
           <p className="border-b border-line bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-900">Klik baris nota untuk melihat semua barang di dalamnya.</p>
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
@@ -329,13 +332,13 @@ function RiwayatPage() {
                         <>
                           <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-extrabold text-white">{Number(inv.jumlah_baris)} barang</span>
                           {daftarBarang(inv).map((b, i) => (
-                            <div key={i} className="mt-1.5 max-w-[420px]">
-                              <p className="text-sm font-bold leading-snug text-slate-900">{i + 1}. <MarkWords text={b.nama} q={q} /> <span className="font-semibold text-slate-600">· {b.qty} {b.satuan}</span>{b.jenis === "MASUK" ? <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] font-extrabold text-emerald-700">MASUK</span> : null}</p>
-                              <p className="font-mono text-[11px] leading-snug text-slate-700">
-                                {b.merek ? <><span className="font-bold text-blue-800"><MarkWords text={b.merek} q={q} /></span> - </> : null}
-                                <MarkWords text={b.pn || "-"} q={q} />
-                                {b.alt ? <> / <span className="text-slate-500"><MarkWords text={b.alt} q={q} /></span></> : null}
-                                {b.kp ? <> <span className="rounded bg-slate-200 px-1 font-bold text-slate-800">[<MarkWords text={b.kp} q={q} />]</span></> : null}
+                            <div key={i} className="mt-2 max-w-[540px]">
+                              <p className="text-sm font-bold leading-snug text-slate-900">{i + 1}. <MarkWords text={b.nama} q={q} /> <span className={`ml-1 inline-block rounded-md px-2 py-0.5 align-middle text-xs font-extrabold ${qtyWarna(b.jenis)}`}>{b.qty} {b.satuan}</span>{b.jenis === "MASUK" ? <span className="ml-1 rounded bg-emerald-600 px-1.5 py-0.5 align-middle text-[10px] font-extrabold text-white">MASUK</span> : null}</p>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[13px] leading-snug text-slate-800">
+                                {b.merek ? <span className="rounded-md bg-blue-100 px-2 py-0.5 font-sans text-xs font-bold text-blue-800"><MarkWords text={b.merek} q={q} /></span> : null}
+                                <span className="font-semibold text-slate-900"><MarkWords text={b.pn || "-"} q={q} /></span>
+                                {b.alt ? <span className="text-slate-600">/ <MarkWords text={b.alt} q={q} /></span> : null}
+                                {b.kp ? <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-xs font-bold text-white">[<MarkWords text={b.kp} q={q} />]</span> : null}
                               </p>
                             </div>
                           ))}
@@ -395,10 +398,10 @@ function RiwayatPage() {
                 {detail.lines.map((line) => (
                   <div key={String(line.id)} className="row-hover mt-2 flex flex-col gap-3 rounded-xl border border-line bg-slate-50 p-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                      <p className="font-medium">{String(line.jenis)} · <MarkWords text={String(line.custom_item || line.product_nama || "Barang")} q={q} />{line.kode_pajak ? <> (<MarkWords text={String(line.kode_pajak)} q={q} />)</> : null}</p>
-                      {line.merek || line.product_merek ? <div className="mt-0.5"><span className="inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800"><MarkWords text={String(line.merek || line.product_merek)} q={q} /></span></div> : null}
-                      <p className="font-mono text-[11px] text-slate-700">PN: <MarkWords text={String(line.part_number || line.product_part || "-")} q={q} />{line.part_numbers_alt || line.product_alt ? <> · Alt: <MarkWords text={String(line.part_numbers_alt || line.product_alt)} q={q} /></> : null}</p>
-                      <p className="text-xs">Qty {String(line.jumlah)} {String(line.satuan)} · Harga {rupiah(Number(line.harga_satuan))} · Nilai {rupiah(Number(line.harga_satuan) * Number(line.jumlah))}</p>
+                      <p className="font-medium">{String(line.jenis)} · <MarkWords text={String(line.custom_item || line.product_nama || "Barang")} q={q} />{line.kode_pajak ? <span className="ml-1.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 align-middle font-mono text-xs font-bold text-white">[<MarkWords text={String(line.kode_pajak)} q={q} />]</span> : null}</p>
+                      {line.merek || line.product_merek ? <div className="mt-0.5"><span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"><MarkWords text={String(line.merek || line.product_merek)} q={q} /></span></div> : null}
+                      <p className="font-mono text-[13px] leading-snug text-slate-800">PN: <MarkWords text={String(line.part_number || line.product_part || "-")} q={q} />{line.part_numbers_alt || line.product_alt ? <> · Alt: <MarkWords text={String(line.part_numbers_alt || line.product_alt)} q={q} /></> : null}</p>
+                      <p className="mt-1 text-xs">Qty <span className={`inline-block rounded-md px-2 py-0.5 text-sm font-extrabold ${qtyWarna(line.jenis)}`}>{String(line.jumlah)} {String(line.satuan)}</span> · Harga {rupiah(Number(line.harga_satuan))} · Nilai {rupiah(Number(line.harga_satuan) * Number(line.jumlah))}</p>
                     </div>
                     {me.role === "Admin" && (String(inv.source) === "Kasir" || String(inv.source) === "Manual") ? (
                       <ExpandGroup align="end">

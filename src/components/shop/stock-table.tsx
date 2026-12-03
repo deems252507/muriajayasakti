@@ -46,7 +46,7 @@ export function StockTable({
 }) {
   let previous = "";
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div className="table-scroll rounded-xl border border-slate-200 bg-white">
       <table className="w-full text-left text-sm">
         <thead className="sticky top-0 z-10 border-b border-slate-300 bg-slate-100">
           <tr>

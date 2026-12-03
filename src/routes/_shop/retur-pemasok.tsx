@@ -10,7 +10,7 @@ import { PageBar, useIsWide } from "@/components/shop/page-bar";
 import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { createSupplierReturn, deleteSupplierReturn, listPartners, listReturnableLines, listSupplierReceipts, listSupplierReturns } from "@/lib/shop/api";
-import { digits, grouped, rupiah, todayInput } from "@/lib/shop/format";
+import { digits, grouped, rupiah, todayInput, tglPendek } from "@/lib/shop/format";
 import { printSupplierReturn, shopBrand } from "@/lib/shop/print";
 import type { Partner, ReturnableLine, SupplierReceipt, SupplierReturn } from "@/lib/shop/types";
 
@@ -411,7 +411,7 @@ function ReturPemasokPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-extrabold">{row.supplierName}</p>
-                      <p className="font-mono text-xs font-bold text-slate-600">{row.returNo} · {new Date(row.returnedAt).toLocaleDateString("id-ID")}</p>
+                      <p className="font-mono text-xs font-bold text-slate-600">{row.returNo} · {tglPendek(row.returnedAt)}</p>
                     </div>
                     <p className="num shrink-0 text-sm font-extrabold">{rupiah(row.totalValue)}</p>
                   </div>
@@ -439,7 +439,7 @@ function ReturPemasokPage() {
                 const invoices = [...new Set(row.items.map((item) => item.invoiceNo))];
                 return (
                   <tr key={row.id} className="cursor-pointer border-t border-line align-top" title="Klik baris untuk melihat surat retur" onClick={() => { if (!window.getSelection()?.toString()) setViewing(row); }}>
-                    <td className="px-2 py-3 whitespace-nowrap">{new Date(row.returnedAt).toLocaleDateString("id-ID")}</td>
+                    <td className="px-2 py-3 whitespace-nowrap">{tglPendek(row.returnedAt)}</td>
                     <td className="px-2 py-3 font-semibold">{row.supplierName}</td>
                     <td className="px-2 py-3 font-mono text-xs font-bold">{row.returNo}</td>
                     <td className="px-2 py-3 font-mono text-xs font-semibold"><span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">{invoices.slice(0, 2).join(", ")}{invoices.length > 2 ? ` +${invoices.length - 2}` : ""}</span></td>

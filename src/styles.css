@@ -38,7 +38,7 @@
   }
 }
 
-button:not([aria-label]):not(.size-5):not(.btn-inline):not(.qty-btn):not(.btn-tight):not(.chat-scope button) {
+button:not([aria-label]):not(.size-5):not(.btn-inline):not(.qty-btn):not(.btn-tight):not(.field-btn):not(.chat-scope button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -51,7 +51,7 @@ button:not([aria-label]):not(.size-5):not(.btn-inline):not(.qty-btn):not(.btn-ti
   line-height: 1.15;
   letter-spacing: 0.01em;
 }
-button:not([aria-label]):not(.size-5):not(.btn-inline):not(.qty-btn):not(.btn-tight):not(.chat-scope button):not([class*="bg-"]) {
+button:not([aria-label]):not(.size-5):not(.btn-inline):not(.qty-btn):not(.btn-tight):not(.field-btn):not(.chat-scope button):not([class*="bg-"]) {
   background: #fff;
   border: 1px solid #475569;
   color: #0f172a;
@@ -727,3 +727,39 @@ button.xbtn:active:not(:disabled) {
 }
 svg.lucide.size-4:not(.mjs-ico) { width: clamp(16px, 0.25vw + 13.5px, 18px); height: clamp(16px, 0.25vw + 13.5px, 18px); }
 svg.lucide.size-5:not(.mjs-ico) { width: clamp(20px, 0.3vw + 17px, 22px); height: clamp(20px, 0.3vw + 17px, 22px); }
+
+/* Tombol yang tampil sebagai kolom isian (mis. filter Pemasok): tinggi, font, dan rata teks sama dengan kotak cari/tanggal. */
+button.field-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  text-align: left;
+  font-weight: 400;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  letter-spacing: normal;
+}
+
+/* Tabel: angka sejajar rapi, dan header tetap terlihat saat tabel panjang digulir. */
+th,
+td {
+  font-variant-numeric: tabular-nums;
+}
+.table-scroll {
+  max-height: calc(100dvh - 140px);
+  overflow: auto;
+}
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-shadow: inset 0 -2px 0 #0f172a;
+}
+@media print {
+  .table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+}

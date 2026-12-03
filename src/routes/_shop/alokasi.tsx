@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/shop/alokasi-badge";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
 import { alokasiGet, alokasiList, alokasiReview, alokasiSave, deleteSupplierReceipt } from "@/lib/shop/api";
-import { when } from "@/lib/shop/format";
+import { when, tglPendek } from "@/lib/shop/format";
 import { printBeritaAcaraSelisih, printSuratMutasi } from "@/lib/shop/print";
 
 type Filter = "tindakan" | "semua" | "selesai" | "selisih";
@@ -212,7 +212,7 @@ function AlokasiPage() {
               <p className="mt-1 text-sm font-semibold text-slate-800">{row.supplierName}</p>
               <p className="mt-1 line-clamp-1 text-xs font-semibold text-slate-900">{row.barangPertama || "-"}{row.nItem > 1 ? <span className="font-normal text-slate-500"> +{row.nItem - 1} lainnya</span> : null}</p>
               <p className="mt-1 text-xs text-slate-600">
-                {new Date(row.receivedAt).toLocaleDateString("id-ID")} · {row.nItem} barang · <TujuanChip nGudang={row.nGudang} />
+                {tglPendek(row.receivedAt)} · {row.nItem} barang · <TujuanChip nGudang={row.nGudang} />
                 {row.nSelisih > 0 ? <b className="text-amber-800"> · {row.nSelisih} selisih</b> : null}
               </p>
               {row.status === "dikembalikan" && row.catatanKembali ? (
@@ -439,7 +439,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Alokasi faktur</p>
             <h3 className="truncate font-mono text-lg font-extrabold">{d?.invoiceNo ?? "…"}</h3>
-            {d ? <p className="text-xs text-slate-600">{d.supplierName} · {new Date(d.receivedAt).toLocaleDateString("id-ID")}</p> : null}
+            {d ? <p className="text-xs text-slate-600">{d.supplierName} · {tglPendek(d.receivedAt)}</p> : null}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {d?.terlambat ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">Terlambat</span> : null}

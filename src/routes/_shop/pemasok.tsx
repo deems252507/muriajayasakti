@@ -13,7 +13,7 @@ import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { PageBar, useIsWide } from "@/components/shop/page-bar";
 import { createSupplierReceipt, deleteSupplierReceipt, listPartners, listSupplierReceipts, searchProducts, updateSupplierReceipt } from "@/lib/shop/api";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
-import { digits, fakturLineNet, grouped, rupiah, todayInput } from "@/lib/shop/format";
+import { digits, fakturLineNet, grouped, rupiah, todayInput, tglPendek } from "@/lib/shop/format";
 import { printSupplierInvoice, printSupplierReceiptReport, shopBrand } from "@/lib/shop/print";
 import type { Partner, Product, SupplierReceipt } from "@/lib/shop/types";
 
@@ -144,7 +144,7 @@ function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur }: { row
               <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Retur ke pemasok dari faktur ini</p>
                 {row.returs.map((t) => (
-                  <p key={t.id} className="flex flex-wrap items-center gap-x-3"><Link to="/retur-pemasok" search={{}} className="font-mono font-bold text-blue-700 underline">{t.returNo}</Link><span className="text-xs text-slate-600">{new Date(t.returnedAt).toLocaleDateString("id-ID")}</span><span className="num ml-auto font-semibold">{rupiah(t.total)}</span></p>
+                  <p key={t.id} className="flex flex-wrap items-center gap-x-3"><Link to="/retur-pemasok" search={{}} className="font-mono font-bold text-blue-700 underline">{t.returNo}</Link><span className="text-xs text-slate-600">{tglPendek(t.returnedAt)}</span><span className="num ml-auto font-semibold">{rupiah(t.total)}</span></p>
                 ))}
               </div>
             ) : null}
@@ -446,7 +446,7 @@ function PemasokPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-extrabold">{row.supplierName}</p>
-                    <p className="font-mono text-xs font-bold text-slate-600">{row.invoiceNo} · {new Date(row.receivedAt).toLocaleDateString("id-ID")}</p>
+                    <p className="font-mono text-xs font-bold text-slate-600">{row.invoiceNo} · {tglPendek(row.receivedAt)}</p>
                   </div>
                   <p className="num shrink-0 text-right text-sm font-extrabold">{row.returTotal ? <><span className="block text-[11px] font-normal text-slate-500 line-through">{rupiah(row.totalValue)}</span>{rupiah(row.totalValue - row.returTotal)}</> : rupiah(row.totalValue)}</p>
                 </div>
@@ -467,7 +467,7 @@ function PemasokPage() {
               </div>
             ))}
           </div> : null}
-        {rows.length > 0 && wide ? <table className="w-full text-left text-sm">
+        {rows.length > 0 && wide ? <div className="table-scroll"><table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
             <tr><th className="px-2 py-3">Tanggal</th><th className="px-2 py-3">Pemasok</th><th className="px-2 py-3">No. Invoice</th><th className="px-2 py-3">Barang</th><th className="px-2 py-3 text-center">Item</th><th className="px-2 py-3 text-center">Qty</th><th className="px-2 py-3 text-right">Nilai</th><th className="px-2 py-3">Alokasi</th><th className="px-2 py-3">Dicatat Oleh</th><th className="px-2 py-3">Aksi</th></tr>
           </thead>
@@ -480,7 +480,7 @@ function PemasokPage() {
                 title="Klik baris untuk melihat faktur"
                 onClick={() => { if (!window.getSelection()?.toString()) setViewing(row); }}
               >
-                <td className="px-2 py-3 whitespace-nowrap">{new Date(row.receivedAt).toLocaleDateString("id-ID")}</td>
+                <td className="px-2 py-3 whitespace-nowrap">{tglPendek(row.receivedAt)}</td>
                 <td className="px-2 py-3 font-semibold">{row.supplierName}</td>
                 <td className="px-2 py-3 font-mono text-xs font-bold">{row.invoiceNo}{row.nRetur ? <Link to="/retur-pemasok" search={{}} onClick={(e) => e.stopPropagation()} title="Faktur ini sudah punya retur ke pemasok" className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-0.5 font-sans text-[11px] font-bold text-amber-800">↩ {row.nRetur} retur</Link> : null}</td>
                 <td className="max-w-[360px] px-2 py-3">
@@ -507,7 +507,7 @@ function PemasokPage() {
               </tr>
             ))}
           </tbody>
-        </table> : null}
+        </table></div> : null}
         <PageBar page={page} total={total} perPage={perPage} unit="penerimaan" onPage={setPage} />
       </Panel>
 

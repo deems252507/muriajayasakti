@@ -154,7 +154,7 @@ function BarangTidakLakuPage() {
             <p className="py-10 text-center text-muted">{q ? "Tidak ada barang yang cocok dengan pencarian ini." : (sisaHari > 0 ? `Belum ada barang yang bisa dinilai untuk periode ${hari} hari. Cek lagi mulai ${tglSiap}.` : `Tidak ada barang yang tanpa transaksi selama ${hari} hari. Semua barang berstok masih bergerak.`)}</p>
           ) : (
             <div className={loading ? "opacity-60 transition-opacity" : ""}>
-              <div className="overflow-x-auto">
+              <div className="table-scroll">
                 <table className="w-full min-w-[1000px] text-sm">
                   <thead className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">
                     <tr>
