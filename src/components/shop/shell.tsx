@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   Menu,
   Package,
+  PackageX,
   PackageCheck,
   PackagePlus,
   Percent,
@@ -82,6 +83,7 @@ const ADMIN = [
     label: "Keuangan & Laporan",
     items: [
       { to: "/laporan-penjualan", label: "Laporan Barang Terjual", icon: TrendingUp },
+      { to: "/barang-tidak-laku", label: "Barang Tidak Laku", icon: PackageX },
       { to: "/laporan-kas", label: "Laporan Kas Harian", icon: CalendarDays },
       { to: "/bon", label: "Bon / Piutang", icon: Receipt },
       { to: "/stok", label: "Laporan Stok", icon: ClipboardList },
@@ -111,6 +113,7 @@ const OWNER = [
     items: [
       { to: "/riwayat", label: "Riwayat Transaksi", icon: History },
       { to: "/laporan-penjualan", label: "Laporan Barang Terjual", icon: TrendingUp },
+      { to: "/barang-tidak-laku", label: "Barang Tidak Laku", icon: PackageX },
       { to: "/laporan-kas", label: "Laporan Kas Harian", icon: CalendarDays },
       { to: "/bon", label: "Bon / Piutang", icon: Receipt },
       { to: "/stok", label: "Laporan Stok", icon: ClipboardList },

@@ -133,10 +133,13 @@ export function usePersistedPage(key: string, resetOn: readonly unknown[] = []) 
   return [page, setPage, ready && sigReady] as const;
 }
 
-/** Halaman tersimpan lebih besar dari jumlah halaman sekarang (data menyusut, mis. barang dihapus): turunkan ke halaman terakhir. */
+/**
+ * Halaman tersimpan lebih besar dari jumlah halaman sekarang (data menyusut, mis. barang dihapus): turunkan ke halaman terakhir.
+ * total kosong/0 dianggap "data belum dimuat" dan diabaikan (beberapa halaman memulai totalnya dari 0 sebelum data tiba).
+ */
 export function useClampPage(page: number, setPage: (p: number) => void, total: number | undefined, perPage: number | undefined) {
   useEffect(() => {
-    if (total == null || !perPage) return;
+    if (!total || !perPage) return;
     const pages = Math.max(1, Math.ceil(total / perPage));
     if (page > pages) setPage(pages);
   }, [page, total, perPage, setPage]);

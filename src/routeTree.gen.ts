@@ -25,6 +25,7 @@ import { Route as ShopManualRouteImport } from './routes/_shop/manual'
 import { Route as ShopMitraRouteImport } from './routes/_shop/mitra'
 import { Route as ShopPajakRouteImport } from './routes/_shop/pajak'
 import { Route as ShopLaporanPenjualanRouteImport } from './routes/_shop/laporan-penjualan'
+import { Route as ShopBarangTidakLakuRouteImport } from './routes/_shop/barang-tidak-laku'
 import { Route as ShopPemasokRouteImport } from './routes/_shop/pemasok'
 import { Route as ShopPengaturanRouteImport } from './routes/_shop/pengaturan'
 import { Route as ShopReturRouteImport } from './routes/_shop/retur'
@@ -115,6 +116,11 @@ const ShopLaporanPenjualanRoute = ShopLaporanPenjualanRouteImport.update({
   path: '/laporan-penjualan',
   getParentRoute: () => ShopRoute,
 } as any)
+const ShopBarangTidakLakuRoute = ShopBarangTidakLakuRouteImport.update({
+  id: '/barang-tidak-laku',
+  path: '/barang-tidak-laku',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ShopPemasokRoute = ShopPemasokRouteImport.update({
   id: '/pemasok',
   path: '/pemasok',
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/mitra': typeof ShopMitraRoute
   '/pajak': typeof ShopPajakRoute
   '/laporan-penjualan': typeof ShopLaporanPenjualanRoute
+  '/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/pemasok': typeof ShopPemasokRoute
   '/pengaturan': typeof ShopPengaturanRoute
   '/retur': typeof ShopReturRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/mitra': typeof ShopMitraRoute
   '/pajak': typeof ShopPajakRoute
   '/laporan-penjualan': typeof ShopLaporanPenjualanRoute
+  '/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/pemasok': typeof ShopPemasokRoute
   '/pengaturan': typeof ShopPengaturanRoute
   '/retur': typeof ShopReturRoute
@@ -238,6 +246,7 @@ export interface FileRoutesById {
   '/_shop/mitra': typeof ShopMitraRoute
   '/_shop/pajak': typeof ShopPajakRoute
   '/_shop/laporan-penjualan': typeof ShopLaporanPenjualanRoute
+  '/_shop/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/_shop/pemasok': typeof ShopPemasokRoute
   '/_shop/pengaturan': typeof ShopPengaturanRoute
   '/_shop/retur': typeof ShopReturRoute
@@ -267,6 +276,7 @@ export interface FileRouteTypes {
     | '/mitra'
     | '/pajak'
     | '/laporan-penjualan'
+    | '/barang-tidak-laku'
     | '/pemasok'
     | '/pengaturan'
     | '/retur'
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/mitra'
     | '/pajak'
     | '/laporan-penjualan'
+    | '/barang-tidak-laku'
     | '/pemasok'
     | '/pengaturan'
     | '/retur'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '/_shop/mitra'
     | '/_shop/pajak'
     | '/_shop/laporan-penjualan'
+    | '/_shop/barang-tidak-laku'
     | '/_shop/pemasok'
     | '/_shop/pengaturan'
     | '/_shop/retur'
@@ -455,6 +467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopLaporanPenjualanRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/_shop/barang-tidak-laku': {
+      id: '/_shop/barang-tidak-laku'
+      path: '/barang-tidak-laku'
+      fullPath: '/barang-tidak-laku'
+      preLoaderRoute: typeof ShopBarangTidakLakuRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/_shop/pemasok': {
       id: '/_shop/pemasok'
       path: '/pemasok'
@@ -541,6 +560,7 @@ interface ShopRouteChildren {
   ShopMitraRoute: typeof ShopMitraRoute
   ShopPajakRoute: typeof ShopPajakRoute
   ShopLaporanPenjualanRoute: typeof ShopLaporanPenjualanRoute
+  ShopBarangTidakLakuRoute: typeof ShopBarangTidakLakuRoute
   ShopPemasokRoute: typeof ShopPemasokRoute
   ShopPengaturanRoute: typeof ShopPengaturanRoute
   ShopReturRoute: typeof ShopReturRoute
@@ -566,6 +586,7 @@ const ShopRouteChildren: ShopRouteChildren = {
   ShopMitraRoute: ShopMitraRoute,
   ShopPajakRoute: ShopPajakRoute,
   ShopLaporanPenjualanRoute: ShopLaporanPenjualanRoute,
+  ShopBarangTidakLakuRoute: ShopBarangTidakLakuRoute,
   ShopPemasokRoute: ShopPemasokRoute,
   ShopPengaturanRoute: ShopPengaturanRoute,
   ShopReturRoute: ShopReturRoute,

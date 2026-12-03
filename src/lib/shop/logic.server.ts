@@ -6312,3 +6312,109 @@ export async function laporanGudang(data: { hari?: number }) {
     })),
   };
 }
+
+/**
+ * Barang Tidak Laku: barang yang stok tokonya masih ada tetapi tidak ada transaksi sama sekali dalam N hari.
+ * "Transaksi" = penjualan/barang keluar, barang masuk (manual atau faktur pemasok), dan pemindahan gudang ke toko.
+ * Tanggal acuan = yang paling baru di antara semua itu dan tanggal barang dibuat, jadi barang yang baru masuk tidak ikut terdaftar.
+ * Dihitung di database dalam satu query; angka untuk Dashboard hanya menghitung jumlahnya.
+ */
+const TIDAK_LAKU_CTE = `
+  with keluar as (
+    select l.product_id, max(i.tanggal) as t
+    from invoice_lines l join invoices i on i.id = l.invoice_id
+    where l.jenis = 'KELUAR' and l.product_id is not null
+    group by l.product_id
+  ), masuk as (
+    select x.product_id, max(x.t) as t from (
+      select l.product_id, i.tanggal as t
+      from invoice_lines l join invoices i on i.id = l.invoice_id
+      where l.jenis = 'MASUK' and l.product_id is not null
+      union all
+      select sl.product_id, r.received_at as t
+      from supplier_receipt_lines sl join supplier_receipts r on r.id = sl.receipt_id
+      union all
+      select g.product_id, g.tanggal as t from gudang_log g where g.tipe = 'PINDAH'
+    ) x group by x.product_id
+  ), dasar as (
+    select p.id, p.nama, p.part_number, p.merek, p.kategori, p.satuan, p.stok, p.harga_beli,
+           k.t as terakhir_keluar, m.t as terakhir_masuk, p.dibuat_pada,
+           greatest(k.t, m.t, p.dibuat_pada) as acuan
+    from products p
+    left join keluar k on k.product_id = p.id
+    left join masuk m on m.product_id = p.id
+    where p.stok > 0
+  )`;
+
+function cleanHari(value: unknown) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(730, Math.max(7, n)) : 90;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function listBarangTidakLaku(data: any) {
+  const me = await requireStaff();
+  if (me.role !== "Admin" && me.role !== "Owner") throw new Error("Laporan ini hanya untuk Admin dan Owner.");
+  const db = await sql();
+  const hari = cleanHari(data?.hari);
+  const params: unknown[] = [hari];
+  const where = [`(acuan is null or acuan < now() - make_interval(days => $1::int))`];
+  const q = String(data?.q ?? "").trim();
+  if (q) {
+    const kata = kataClause(q, params, (n) => `(nama ilike $${n} or part_number ilike $${n} or merek ilike $${n} or kategori ilike $${n})`);
+    if (kata) where.push(kata);
+  }
+  const rows = await db.query<Record<string, unknown>>(
+    `${TIDAK_LAKU_CTE}
+     select id, nama, part_number, merek, kategori, satuan, stok, harga_beli,
+            (stok::numeric * harga_beli::numeric) as modal,
+            terakhir_keluar, terakhir_masuk, acuan,
+            case when acuan is null then null else floor(extract(epoch from (now() - acuan)) / 86400)::int end as hari_diam
+     from dasar
+     where ${where.join(" and ")}
+     order by acuan asc nulls first, lower(nama)
+     limit 3000`,
+    params,
+  );
+  const [info] = await db.query<{ sejak: unknown }>(`select min(tanggal) as sejak from invoices`);
+  const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : "");
+  const items = rows.map((r) => ({
+    id: Number(r.id),
+    nama: String(r.nama ?? ""),
+    partNumber: String(r.part_number ?? ""),
+    merek: String(r.merek ?? ""),
+    kategori: String(r.kategori ?? ""),
+    satuan: String(r.satuan ?? ""),
+    stok: Number(r.stok ?? 0),
+    hargaBeli: Number(r.harga_beli ?? 0),
+    modal: Number(r.modal ?? 0),
+    terakhirKeluar: iso(r.terakhir_keluar),
+    terakhirMasuk: iso(r.terakhir_masuk),
+    hariDiam: r.hari_diam == null ? null : Number(r.hari_diam),
+  }));
+  return {
+    hari,
+    items,
+    jumlah: items.length,
+    modal: items.reduce((sum, row) => sum + row.modal, 0),
+    // Awal data transaksi yang tercatat: kalau lebih pendek dari periode, hasilnya perlu dibaca hati-hati.
+    dataSejak: iso(info?.sejak),
+    terpotong: rows.length >= 3000,
+  };
+}
+
+/** Hanya jumlahnya (untuk kartu Dashboard); ringan dan tidak memuat daftar barang. */
+export async function countBarangTidakLaku(data: { hari?: number } | undefined) {
+  const me = await requireStaff();
+  if (me.role !== "Admin" && me.role !== "Owner") return { hari: cleanHari(data?.hari), jumlah: 0, modal: 0 };
+  const db = await sql();
+  const hari = cleanHari(data?.hari);
+  const [row] = await db.query<{ jumlah: number; modal: unknown }>(
+    `${TIDAK_LAKU_CTE}
+     select count(*)::int as jumlah, coalesce(sum(stok::numeric * harga_beli::numeric), 0) as modal
+     from dasar
+     where acuan is null or acuan < now() - make_interval(days => $1::int)`,
+    [hari],
+  );
+  return { hari, jumlah: Number(row?.jumlah ?? 0), modal: Number(row?.modal ?? 0) };
+}

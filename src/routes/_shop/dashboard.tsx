@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { iconAnim } from "@/components/shop/nav-icon";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { getDashboard } from "@/lib/shop/api";
+import { countBarangTidakLaku, getDashboard } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
 
 export const Route = createFileRoute("/_shop/dashboard")({ component: DashboardPage });
@@ -116,6 +116,15 @@ function KasirDash({ data, name }: { data: NonNullable<Awaited<ReturnType<typeof
 
 function AdminDash({ data, readOnly = false }: { data: NonNullable<Awaited<ReturnType<typeof getDashboard>>>; readOnly?: boolean }) {
   const max = Math.max(1, ...data.week.map((day) => day.total));
+  // Diambil terpisah setelah Dashboard tampil: Dashboard tidak menunggu angka ini, dan kalau gagal kartunya cukup tidak muncul.
+  const [tidakLaku, setTidakLaku] = useState<{ hari: number; jumlah: number; modal: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void countBarangTidakLaku({ data: { hari: 90 } })
+      .then((res) => { if (alive) setTidakLaku(res); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
   return (
     <div className="space-y-4">
       <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-5 text-white md:p-7">
@@ -159,6 +168,16 @@ function AdminDash({ data, readOnly = false }: { data: NonNullable<Awaited<Retur
         </div>
         <Stat label="Stok Kritis" value={String(data.kritis)} hint="Perlu perhatian" tone="warn" />
         <Stat label="Stok Habis" value={String(data.habis)} hint="Segera restock" tone="danger" />
+        {tidakLaku ? (
+          <Link to="/barang-tidak-laku" className="group rounded-xl border border-line bg-panel p-4 text-left shadow-sm hover:bg-slate-50">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[9px] font-bold tracking-wider text-muted uppercase">Barang Tidak Laku</p>
+              <StatIcon icon={PackageX} bg="bg-rose-50" color="text-rose-600" />
+            </div>
+            <p className="num mt-2 text-xl font-black text-rose-600">{tidakLaku.jumlah.toLocaleString("id-ID")} barang</p>
+            <p className="mt-1 text-[9px] text-muted">Tanpa transaksi {tidakLaku.hari} hari · modal {rupiah(tidakLaku.modal)}</p>
+          </Link>
+        ) : null}
       </div>
       <div className="grid gap-4 xl:grid-cols-3">
         <Chart data={data} max={max} title="Tren Penjualan" hint="Performa penjualan 7 hari terakhir" className="xl:col-span-2" />
