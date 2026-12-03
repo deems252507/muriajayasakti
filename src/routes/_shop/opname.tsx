@@ -97,7 +97,7 @@ function OpnamePage() {
             <ClipboardCheck className="size-7" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold leading-tight text-slate-900">Stok Opname</h2>
+            <h2 className="sr-only text-lg font-extrabold leading-tight text-slate-900">Stok Opname</h2>
             <p className="text-xs text-slate-600">Cek stok toko dan gudang kapan saja. Toko dan gudang dihitung terpisah. Status pemeriksaan setiap barang selalu tersimpan.</p>
           </div>
         </div>

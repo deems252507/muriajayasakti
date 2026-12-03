@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AmbilDialog, EditLogDialog, ItemIdentity, SesuaikanDialog, SetorDialog, TambahDialog, fmt } from "@/components/shop/gudang-dialogs";
 import { GudangHitungDialog } from "@/components/shop/gudang-hitung";
-import { PageBarClassic as PageBar } from "@/components/shop/page-bar";
+import { PageBar } from "@/components/shop/page-bar";
 import { Pager } from "@/components/shop/opname-ui";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
@@ -60,7 +60,7 @@ function GudangPage() {
             <Warehouse className="size-7" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold leading-tight text-slate-900">Stok Gudang</h2>
+            <h2 className="sr-only text-lg font-extrabold leading-tight text-slate-900">Stok Gudang</h2>
             <p className="text-xs text-slate-600">Penyimpanan stok berlebih. Barang diambil ke toko, stok toko di Daftar Sparepart langsung bertambah.</p>
           </div>
         </div>
