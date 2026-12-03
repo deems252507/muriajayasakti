@@ -11,8 +11,8 @@ export function stockLevel(item: Product): StockLevel {
   return "AMAN";
 }
 
-const th = "whitespace-nowrap px-3 py-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-600";
-const td = "px-3 py-2.5 align-middle";
+const th = "whitespace-nowrap px-4 py-3.5 text-[13px] font-extrabold text-slate-800";
+const td = "px-4 py-3 align-middle";
 
 /**
  * Tabel stok Daftar Sparepart dan Laporan Stok.
@@ -46,22 +46,22 @@ export function StockTable({
 }) {
   let previous = "";
   return (
-    <div className="table-scroll rounded-xl border border-slate-200 bg-white">
+    <div className="table-scroll rounded-2xl border border-slate-200 bg-white">
       <table className="w-full text-left text-sm">
-        <thead className="sticky top-0 z-10 border-b border-slate-300 bg-slate-100">
+        <thead className="sticky top-0 z-10 bg-slate-50">
           <tr>
             <th className={th}>Nama Barang</th>
-            <th className={th}>Kategori</th>
+            <th className={`${th} text-center`}>Kategori</th>
             <th className={th}>Part Number</th>
-            <th className={`${th} bg-violet-50 text-center text-violet-800`}>Stok Gudang</th>
+            <th className={`${th} text-center`}>Stok Gudang</th>
             <th className={`${th} text-center`}>Stok Toko</th>
-            <th className={`${th} text-right`}>Harga Jual</th>
-            <th className={`${th} text-center`} title="Status dihitung dari Stok Toko">Status Toko</th>
+            <th className={th}>Harga Jual</th>
+            <th className={`${th} text-center`} title="Status dihitung dari Stok Toko">Status</th>
             <th className={`${th} text-center`}>Aksi</th>
           </tr>
         </thead>
         <tbody>
-          {items.length === 0 ? <tr><td colSpan={8} className="py-8 text-center text-slate-500">{empty}</td></tr> : null}
+          {items.length === 0 ? <tr><td colSpan={8} className="py-10 text-center text-slate-500">{empty}</td></tr> : null}
           {items.map((item) => {
             const level = stockLevel(item);
             const category = groupByMerek ? (item.merek || "TANPA MEREK").trim() : (item.kategori || "TANPA KATEGORI").trim();
@@ -75,27 +75,30 @@ export function StockTable({
               <Fragment key={item.id}>
                 {showCategory ? (
                   <tr>
-                    <td colSpan={8} className="border-y border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-extrabold tracking-wide text-blue-900">{category.toUpperCase()}</td>
+                    <td colSpan={8} className="border-y border-slate-200 bg-slate-50 px-4 py-2 text-xs font-extrabold tracking-wide text-slate-600">{category.toUpperCase()}</td>
                   </tr>
                 ) : null}
-                <tr {...rowProps?.(item)} className={`border-b border-slate-100 bg-white transition-colors hover:bg-blue-50/70 ${onOpen ? "cursor-pointer" : ""}`} onClick={onOpen ? () => onOpen(item) : undefined}>
-                  <td className={`${td} min-w-[220px] max-w-[320px]`}>
-                    <div className="font-semibold leading-snug text-slate-900">
+                <tr {...rowProps?.(item)} className={`bg-white transition-colors ${onOpen ? "cursor-pointer" : ""}`} onClick={onOpen ? () => onOpen(item) : undefined}>
+                  <td className={`${td} min-w-[240px] max-w-[340px]`}>
+                    <div className="font-extrabold leading-snug text-blue-900">
                       <Mark text={item.nama} q={q} />
                     </div>
                     {item.merek || item.kodePajak ? (
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                        {item.merek ? <span className="inline-block rounded bg-blue-100 px-1.5 py-px text-[11px] font-bold text-blue-800"><Mark text={item.merek} q={q} /></span> : null}
-                        {item.kodePajak ? <span className="inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[<Mark text={item.kodePajak} q={q} />]</span> : null}
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-800 ring-1 ring-blue-100">
+                          {item.merek ? <Mark text={item.merek} q={q} /> : null}
+                          {item.merek && item.kodePajak ? <span className="text-blue-300" aria-hidden>|</span> : null}
+                          {item.kodePajak ? <span className="font-mono"><Mark text={item.kodePajak} q={q} /></span> : null}
+                        </span>
                       </div>
                     ) : null}
                   </td>
-                  <td className={`${td} text-xs font-semibold text-slate-700`}><Mark text={item.kategori || "-"} q={q} /></td>
-                  <td className={`${td} min-w-[150px]`}>
-                    <div className="whitespace-nowrap font-mono text-xs"><Mark text={item.partNumber || item.kode || "-"} q={q} /></div>
-                    {item.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-[11px] text-slate-500">Alt: <Mark text={item.partNumbersAlt} q={q} /></div> : null}
+                  <td className={`${td} text-center text-xs font-semibold text-slate-700`}><Mark text={item.kategori || "-"} q={q} /></td>
+                  <td className={`${td} min-w-[160px]`}>
+                    <div className="whitespace-nowrap text-sm text-slate-800"><Mark text={item.partNumber || item.kode || "-"} q={q} /></div>
+                    {item.partNumbersAlt ? <div className="mt-0.5 break-words text-xs text-slate-500">Alt: <Mark text={item.partNumbersAlt} q={q} /></div> : null}
                   </td>
-                  <td className={`${td} whitespace-nowrap bg-violet-50/40 text-center`} title="Stok di gudang (info, tidak ikut dijual lewat Kasir)">
+                  <td className={`${td} whitespace-nowrap text-center`} title="Stok di gudang (info, tidak ikut dijual lewat Kasir)">
                     {item.stokGudang != null ? (
                       <>
                         <div className="num font-bold text-violet-900">{item.stokGudang.toLocaleString("id-ID")} {item.satuan}</div>
@@ -107,26 +110,26 @@ export function StockTable({
                         ) : null}
                       </>
                     ) : (
-                      <span className="text-slate-300" aria-label="Tidak ada stok gudang">–</span>
+                      <span className="text-slate-400" aria-label="Tidak ada stok gudang">-</span>
                     )}
                   </td>
                   <td className={`${td} whitespace-nowrap text-center`} title="Stok toko = stok yang dijual lewat Kasir">
-                    <div className={`num font-bold ${level === "HABIS" ? "text-red-700" : level === "MENIPIS" ? "text-amber-700" : "text-slate-900"}`}>{item.stok.toLocaleString("id-ID")} {item.satuan}</div>
+                    <span className={`stat-pill num ${level === "HABIS" ? "bg-red-50 text-red-600" : level === "MENIPIS" ? "bg-orange-50 text-orange-600" : "bg-slate-100 text-slate-800"}`}>{item.stok.toLocaleString("id-ID")} {item.satuan}</span>
                     {dus ? (
-                      <div className="text-[11px] font-medium text-blue-700">{dusQty} {item.satuanAlt}{variant === "barang" && sisa ? ` + ${sisa} ${item.satuan}` : ""}</div>
+                      <div className="mt-0.5 text-[11px] font-medium text-blue-700">{dusQty} {item.satuanAlt}{variant === "barang" && sisa ? ` + ${sisa} ${item.satuan}` : ""}</div>
                     ) : null}
                     {level !== "AMAN" && (item.stokGudang ?? 0) > 0 ? (
                       <div className="mt-1 inline-block rounded bg-violet-100 px-1.5 py-px text-[10px] font-bold text-violet-800" title="Kasir hanya bisa menjual stok toko. Pindahkan barang dari gudang ke toko lewat menu Stok Gudang.">Ada di gudang, pindahkan ke toko</div>
                     ) : null}
                   </td>
-                  <td className={`${td} num whitespace-nowrap text-right font-semibold`}>
+                  <td className={`${td} num whitespace-nowrap font-extrabold text-slate-900`}>
                     {rupiah(item.hargaJual)}
                     {variant === "barang" && item.hargaJualAlt ? <div className="text-[11px] font-medium text-slate-500">{item.satuanAlt} {rupiah(item.hargaJualAlt)}</div> : null}
                   </td>
                   <td className={`${td} text-center`}>
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold leading-4 ${level === "HABIS" ? "bg-red-100 text-red-700" : level === "MENIPIS" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{statusText}</span>
+                    <span className={`status-badge ${level === "HABIS" ? "bg-red-100 text-red-600" : level === "MENIPIS" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}>{statusText}</span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-center align-middle" onClick={(event) => event.stopPropagation()}>
+                  <td className="whitespace-nowrap px-3 py-3 text-center align-middle" onClick={(event) => event.stopPropagation()}>
                     <div className="inline-flex items-center justify-center gap-1">{actions(item)}</div>
                   </td>
                 </tr>

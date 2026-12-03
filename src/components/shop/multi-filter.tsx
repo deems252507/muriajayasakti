@@ -28,9 +28,9 @@ export function MultiFilter({
     onChange(on ? [...value, item] : value.filter((v) => v.toLowerCase() !== item.toLowerCase()));
   return (
     <details className="relative min-w-[200px]" id={id}>
-      <summary className="flex h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-sm">
+      <summary className="pill-ctl w-full cursor-pointer list-none justify-between">
         <span className="truncate">{value.length === 0 ? allLabel : value.length <= 2 ? value.join(", ") : `${value.length} ${noun} dipilih`}</span>
-        <span className="shrink-0 text-slate-600">▾</span>
+        <span className="shrink-0 text-slate-500">▾</span>
       </summary>
       <div className="absolute left-0 top-12 z-20 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
         <div className="space-y-2 border-b border-line bg-white p-3">

@@ -210,7 +210,7 @@ function ReturPage() {
                               const qty = Math.min(sisa, Math.max(0, Number(e.target.value) || 0));
                               setLines((prev) => prev.map((item) => item.id === line.id ? { ...item, qty } : item));
                             }} />
-                            <span className="ml-1 text-[10px] text-muted">sisa {sisa}</span>
+                            <span className="ml-1 text-xs font-semibold text-slate-600">sisa {sisa}</span>
                           </td>
                           <td className="num text-right">{rupiah(line.harga_satuan * line.qty)}</td>
                         </tr>
@@ -231,7 +231,7 @@ function ReturPage() {
                 <li key={item.id}>
                   <button className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50" onClick={() => { setExchange((prev) => [...prev, { product: item, qty: 1, isAlt: false }]); setQ(""); setHits([]); }}>
                     <span className="font-medium">{item.nama}</span>
-                    <span className="block text-[10px] text-muted">PN: {item.partNumber || "-"}{item.partNumbersAlt ? ` · PN Alt: ${item.partNumbersAlt}` : ""}{item.merek ? ` · Merek: ${item.merek}` : ""} · Stok: {item.stok}</span>
+                    <span className="block text-xs font-semibold text-slate-600">PN: {item.partNumber || "-"}{item.partNumbersAlt ? ` · PN Alt: ${item.partNumbersAlt}` : ""}{item.merek ? ` · Merek: ${item.merek}` : ""} · Stok: {item.stok}</span>
                   </button>
                 </li>
               ))}

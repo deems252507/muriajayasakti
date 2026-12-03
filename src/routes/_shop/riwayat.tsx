@@ -1,3 +1,4 @@
+import { NumberPager } from "@/components/shop/page-ui";
 import { EmptyState, TableSkeleton } from "@/components/shop/states";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
@@ -160,7 +161,6 @@ function RiwayatPage() {
   }
   const sourceTabs: Array<[string, string]> = [["", "Semua"], ["Kasir", "Penjualan Kasir"], ["Manual", "Transaksi Manual"], ["Retur", "Retur / Tukar"]];
   if (view === "barang") sourceTabs.push(["Pemasok", "Barang Masuk Pemasok"]);
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.perPage ?? (view === "barang" ? 30 : 12))));
   const items = data?.items ?? [];
   const tunai = items.filter((i) => i.metode_bayar === "Tunai").reduce((s, i) => s + Number(i.total), 0);
   const transfer = items.filter((i) => i.metode_bayar === "Transfer" || i.metode_bayar === "Split").reduce((s, i) => s + Number(i.total), 0);
@@ -171,7 +171,7 @@ function RiwayatPage() {
   return (
     <Panel>
       <div>
-        <h2 className="text-lg font-extrabold">Laporan Riwayat Transaksi</h2>
+        <h2 className="sr-only text-lg font-extrabold">Laporan Riwayat Transaksi</h2>
         <p className="text-xs text-muted">{view === "barang" ? "Satu baris = satu barang (barang dari nota yang sama dikelompokkan). Cocok untuk mencari barang tertentu di semua nota. Untuk melihat satu nota utuh, pakai Per Nota atau klik Lihat Detail Nota." : "Satu kartu = satu nota. Klik Lihat Detail untuk melihat semua barang di dalam nota."}</p>
         <div className="mt-2 inline-flex rounded-lg bg-slate-100 p-1">
           <button type="button" onClick={() => pilihView("transaksi")} className={`h-9 rounded-md px-4 text-sm font-bold ${view === "transaksi" ? "bg-white text-slate-900 shadow" : "text-slate-600"}`}>Per Nota</button>
@@ -181,7 +181,7 @@ function RiwayatPage() {
       <div className="mt-3 space-y-2">
         <div className="flex flex-wrap gap-2">
           {sourceTabs.map(([value, label]) => (
-            <button key={value || "all"} type="button" onClick={() => { setPage(1); setSource(value); }} className={`h-10 rounded-lg px-4 text-sm font-bold ${source === value ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-700"}`}>{label}</button>
+            <button key={value || "all"} type="button" onClick={() => { setPage(1); setSource(value); }} className={`h-10 rounded-xl px-4 text-sm font-bold ${source === value ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{label}</button>
           ))}
         </div>
         <PeriodPicker start={start} end={end} onChange={(nextStart, nextEnd) => { setPage(1); setStart(nextStart); setEnd(nextEnd); }} />
@@ -232,13 +232,13 @@ function RiwayatPage() {
       </div>
       {view === "barang" ? (
         <div className="mt-3 grid grid-cols-1 gap-2 text-sm">
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Total Baris Barang</p><p className="font-black">{data?.total ?? 0}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Total Baris Barang</p><p className="font-black">{data?.total ?? 0}</p></div>
         </div>
       ) : (
         <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Total Transaksi</p><p className="font-black">{data?.total ?? 0}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Tunai (halaman ini)</p><p className="num font-black">{rupiah(tunai)}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Transfer / QRIS</p><p className="num font-black">{rupiah(transfer)}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Total Transaksi</p><p className="font-black">{data?.total ?? 0}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Tunai (halaman ini)</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(tunai)}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Transfer / QRIS</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(transfer)}</p></div>
         </div>
       )}
       {view === "barang" ? (
@@ -364,14 +364,7 @@ function RiwayatPage() {
           </table>
         </div>
       ) : null}
-      <div className="mt-3 flex items-center justify-between text-sm">
-        <span className="text-muted">Menampilkan {items.length} dari {data?.total ?? 0} {view === "barang" ? "baris barang" : "transaksi"} · {todayInput()}</span>
-        <div className="flex items-center gap-2">
-          <button className="h-11 rounded-lg border border-line px-3" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Sebelumnya</button>
-          <span>Hal: {page}/{pages}</span>
-          <button className="h-11 rounded-lg border border-line px-3" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Berikutnya</button>
-        </div>
-      </div>
+      <div className="mt-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? (view === "barang" ? 30 : 12)} unit={view === "barang" ? "Baris" : "Transaksi"} onPage={setPage} /></div>
       {view === "transaksi" && open ? (() => {
         const inv = items.find((x) => String(x.nomor) === open) ?? (detail && String(detail.invoice.nomor).toLowerCase() === open.toLowerCase() ? detail.invoice : null);
         if (!inv) return null;

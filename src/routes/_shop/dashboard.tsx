@@ -204,12 +204,12 @@ function AdminDash({ data, readOnly = false }: { data: NonNullable<Awaited<Retur
           </div>
           <div className="mb-3 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[10px] text-muted">Jumlah Barang Masuk</p>
+              <p className="text-xs font-semibold text-slate-600">Jumlah Barang Masuk</p>
               <p className="mt-1 text-lg font-black text-amber-600">{data.monthIn.qty}</p>
               <p className="mt-1 text-[9px] text-muted">{data.monthIn.nota} transaksi</p>
             </div>
             <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[10px] text-muted">Estimasi Nilai Modal</p>
+              <p className="text-xs font-semibold text-slate-600">Estimasi Nilai Modal</p>
               <p className="num mt-1 text-sm font-black">{rupiah(data.monthIn.nilai)}</p>
               <p className="mt-1 text-[9px] text-muted">Berdasarkan harga beli master barang</p>
             </div>
@@ -220,7 +220,7 @@ function AdminDash({ data, readOnly = false }: { data: NonNullable<Awaited<Retur
                 <li key={`${item.nama}-${index}`} className="flex items-center justify-between gap-3 border-b border-slate-100 py-2 last:border-0">
                   <div className="min-w-0">
                     <p className="truncate text-xs font-bold">{item.nama}</p>
-                    <p className="truncate text-[10px] text-muted">{item.tujuan} · Manual</p>
+                    <p className="truncate text-xs font-semibold text-slate-600">{item.tujuan} · Manual</p>
                   </div>
                   <div className="text-right">
                     <p className="text-[10px] font-bold text-emerald-600">+{item.qty} {item.satuan}</p>
@@ -259,7 +259,7 @@ function AdminDash({ data, readOnly = false }: { data: NonNullable<Awaited<Retur
                   <div key={item.id} className={`flex items-center justify-between gap-3 rounded-xl border border-l-4 p-3 ${habis ? "border-red-200 border-l-red-600 bg-red-50" : "border-amber-200 border-l-amber-500 bg-amber-50"}`}>
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold">{item.nama}</p>
-                      <p className="truncate font-mono text-[10px] text-muted">{item.partNumber || "-"}</p>
+                      <p className="truncate font-mono text-xs font-semibold text-slate-600">{item.partNumber || "-"}</p>
                     </div>
                     <div className="text-right">
                       <p className={`text-xs font-black ${habis ? "text-danger" : "text-orange-500"}`}>{item.stok} {item.satuan}</p>
@@ -321,7 +321,7 @@ function TopProducts({ items, compact = false }: { items: Array<{ nama: string; 
               <div className="grid size-7 place-items-center rounded-full bg-blue-600 text-xs font-black text-white">{index + 1}</div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold">{item.nama}</p>
-                <p className="mt-0.5 text-[10px] text-muted">{item.qty} {item.satuan} · <span className="font-bold text-emerald-600">{rupiah(item.total)}</span></p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-600">{item.qty} {item.satuan} · <span className="font-bold text-emerald-600">{rupiah(item.total)}</span></p>
               </div>
             </div>
           ))}

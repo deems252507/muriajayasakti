@@ -69,7 +69,7 @@ function LaporanPenjualanPage() {
   return (
     <div className="space-y-4">
       <Panel>
-        <h2 className="text-lg font-extrabold">Laporan Barang Terjual</h2>
+        <h2 className="sr-only text-lg font-extrabold">Laporan Barang Terjual</h2>
         <p className="text-xs text-muted">Semua barang yang keluar (terjual) pada periode yang dipilih, dijumlahkan per barang atau per hari. Retur belum dikurangkan.</p>
         <div className="mt-3 space-y-2">
           <PeriodPicker start={start} end={end} onChange={(s, e) => { setStart(s); setEnd(e); }} />
@@ -89,31 +89,31 @@ function LaporanPenjualanPage() {
           </div>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-          <div className="rounded-lg bg-emerald-50 p-3"><p className="text-[10px] text-muted">Total Penjualan Kasir</p><p className="num font-black">{rupiah(Number(summary.omzet ?? 0))}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Tunai</p><p className="num font-black">{rupiah(Number(summary.tunai ?? 0))}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Transfer / QRIS</p><p className="num font-black">{rupiah(Number(summary.transfer ?? 0))}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Bon</p><p className="num font-black">{rupiah(Number(summary.bon ?? 0))}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-emerald-50 p-4"><p className="text-xs font-semibold text-slate-600">Total Penjualan Kasir</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(Number(summary.omzet ?? 0))}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Tunai</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(Number(summary.tunai ?? 0))}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Transfer / QRIS</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(Number(summary.transfer ?? 0))}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Bon</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(Number(summary.bon ?? 0))}</p></div>
         </div>
         {Number(summary.manual_nota ?? 0) > 0 ? (
           <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-            <div className="rounded-lg bg-amber-50 p-3"><p className="text-[10px] text-muted">Total Transaksi Manual</p><p className="num font-black">{rupiah(Number(summary.manual_total ?? 0))}</p></div>
-            <div className="rounded-lg bg-amber-50 p-3"><p className="text-[10px] text-muted">Nota Manual</p><p className="num font-black">{grouped(Number(summary.manual_nota ?? 0))}</p></div>
-            <div className="rounded-lg bg-amber-50 p-3"><p className="text-[10px] text-muted">Bon Manual</p><p className="num font-black">{rupiah(Number(summary.manual_bon ?? 0))}</p></div>
+            <div className="rounded-2xl border border-slate-200/70 bg-amber-50 p-4"><p className="text-xs font-semibold text-slate-600">Total Transaksi Manual</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(Number(summary.manual_total ?? 0))}</p></div>
+            <div className="rounded-2xl border border-slate-200/70 bg-amber-50 p-4"><p className="text-xs font-semibold text-slate-600">Nota Manual</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{grouped(Number(summary.manual_nota ?? 0))}</p></div>
+            <div className="rounded-2xl border border-slate-200/70 bg-amber-50 p-4"><p className="text-xs font-semibold text-slate-600">Bon Manual</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(Number(summary.manual_bon ?? 0))}</p></div>
           </div>
         ) : null}
         <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Jenis Barang Terjual</p><p className="font-black">{grouped(items.length)}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Total Qty (satuan dasar)</p><p className="num font-black">{grouped(totalQty)}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Jumlah Nota</p><p className="num font-black">{grouped(totalNota)}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Nilai Penjualan</p><p className="num font-black">{rupiah(totalNilai)}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Jenis Barang Terjual</p><p className="font-black">{grouped(items.length)}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Total Qty (satuan dasar)</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{grouped(totalQty)}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Jumlah Nota</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{grouped(totalNota)}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Nilai Penjualan</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(totalNilai)}</p></div>
         </div>
       </Panel>
 
       <Panel>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setView("nota")} className={`h-10 rounded-lg px-4 text-sm font-bold ${view === "nota" ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-700"}`}>Per Nota</button>
-          <button type="button" onClick={() => setView("barang")} className={`h-10 rounded-lg px-4 text-sm font-bold ${view === "barang" ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-700"}`}>Per Barang</button>
-          <button type="button" onClick={() => setView("hari")} className={`h-10 rounded-lg px-4 text-sm font-bold ${view === "hari" ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-700"}`}>Per Hari</button>
+          <button type="button" onClick={() => setView("nota")} className={`h-10 rounded-xl px-4 text-sm font-bold ${view === "nota" ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>Per Nota</button>
+          <button type="button" onClick={() => setView("barang")} className={`h-10 rounded-xl px-4 text-sm font-bold ${view === "barang" ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>Per Barang</button>
+          <button type="button" onClick={() => setView("hari")} className={`h-10 rounded-xl px-4 text-sm font-bold ${view === "hari" ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>Per Hari</button>
           {loading ? <span className="self-center text-xs text-muted">Memuat...</span> : null}
         </div>
         <div className="mt-3 max-h-[65vh] overflow-auto rounded-lg border border-line">
@@ -126,7 +126,7 @@ function LaporanPenjualanPage() {
                       <p className="font-bold">{n.nomor} <span className="ml-1 text-xs font-medium text-muted">{n.source}</span></p>
                       <p className="text-xs text-muted">{when(n.tanggal)} · {n.source === "Manual" ? "Admin" : "Kasir"}: {n.kasir || "-"} · Pelanggan: {n.tujuan || "Umum"} · {n.metode_bayar || "-"}{n.status_bayar === "Bon" ? " · BON" : ""}</p>
                     </div>
-                    <p className="num font-black">{rupiah(n.total)}</p>
+                    <p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(n.total)}</p>
                   </div>
                   <table className="w-full text-sm">
                     <tbody>

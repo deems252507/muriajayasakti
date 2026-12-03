@@ -444,12 +444,12 @@ function KasPage() {
             <p className="mt-1 text-sm">{arsip.shift} · {arsip.cashierName}</p>
             <p className="text-xs text-muted">Mulai {when(arsip.start)} · Selesai {when(arsip.end)} · {arsip.status}</p>
             <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-lg bg-slate-50 p-3">Kasir<b className="mt-1 block">{arsip.cashierName}</b></div>
-              <div className="rounded-lg bg-slate-50 p-3">Status<b className="mt-1 block">{arsip.status}</b></div>
-              <div className="rounded-lg bg-slate-50 p-3">Mulai<b className="mt-1 block text-xs">{when(arsip.start)}</b></div>
-              <div className="rounded-lg bg-slate-50 p-3">Selesai<b className="mt-1 block text-xs">{when(arsip.end)}</b></div>
-              <div className="rounded-lg bg-blue-50 p-3">Kas awal<b className="mt-1 block">{rupiah(arsip.kasAwal)}</b></div>
-              <div className="rounded-lg bg-emerald-50 p-3">Kas akhir<b className="mt-1 block">{rupiah(ledger?.shift?.id === arsip.id ? drawer : arsip.kasAkhir ?? 0)}</b></div>
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4">Kasir<b className="mt-1 block">{arsip.cashierName}</b></div>
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4">Status<b className="mt-1 block">{arsip.status}</b></div>
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4">Mulai<b className="mt-1 block text-xs">{when(arsip.start)}</b></div>
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4">Selesai<b className="mt-1 block text-xs">{when(arsip.end)}</b></div>
+              <div className="rounded-2xl border border-slate-200/70 bg-blue-50 p-4">Kas awal<b className="mt-1 block">{rupiah(arsip.kasAwal)}</b></div>
+              <div className="rounded-2xl border border-slate-200/70 bg-emerald-50 p-4">Kas akhir<b className="mt-1 block">{rupiah(ledger?.shift?.id === arsip.id ? drawer : arsip.kasAkhir ?? 0)}</b></div>
             </div>
             <div className="mt-3 rounded-xl border border-line p-3 text-sm">
               <p className="font-bold">Ringkasan Keuangan Shift</p>

@@ -1,3 +1,4 @@
+import { NumberPager } from "@/components/shop/page-ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { usePersistedPage, usePersistedState } from "@/lib/persist";
@@ -50,15 +51,7 @@ function PajakPage() {
   const pages = Math.max(1, Math.ceil(groups.length / PER_PAGE));
   const current = Math.min(page, pages);
   const pageGroups = groups.slice((current - 1) * PER_PAGE, current * PER_PAGE);
-  const pager = groups.length > PER_PAGE ? (
-    <div className="my-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-      <span className="text-muted">Nota {(current - 1) * PER_PAGE + 1}–{Math.min(current * PER_PAGE, groups.length)} dari {groups.length} nota · Halaman {current} / {pages}</span>
-      <div className="flex gap-2">
-        <button type="button" className="h-11 rounded-lg border border-line px-4 font-semibold disabled:opacity-50" disabled={current <= 1} onClick={() => { setPage(current - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Sebelumnya</button>
-        <button type="button" className="h-11 rounded-lg border border-line bg-slate-800 px-4 font-semibold text-white disabled:opacity-50" disabled={current >= pages} onClick={() => { setPage(current + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Berikutnya</button>
-      </div>
-    </div>
-  ) : null;
+  const pager = groups.length > PER_PAGE ? <div className="my-3"><NumberPager page={current} total={groups.length} perPage={PER_PAGE} unit="Nota" onPage={setPage} /></div> : null;
 
   function cetak(nomor?: string) {
     try {

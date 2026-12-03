@@ -70,7 +70,7 @@ function MitraPage() {
       <Panel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-extrabold">Pelanggan & Supplier</h2>
+            <h2 className="sr-only font-extrabold">Pelanggan & Supplier</h2>
             <p className="mt-0.5 text-xs text-muted">Pelanggan dipakai di Kasir dan Bon. Supplier dipakai di Barang Masuk Pemasok.</p>
           </div>
           {isAdmin ? (

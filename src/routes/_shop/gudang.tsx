@@ -60,7 +60,7 @@ function GudangPage() {
             <Warehouse className="size-7" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold leading-tight text-slate-900">Stok Gudang</h2>
+            <h2 className="sr-only text-lg font-extrabold leading-tight text-slate-900">Stok Gudang</h2>
             <p className="text-xs text-slate-600">Penyimpanan stok berlebih. Barang diambil ke toko, stok toko di Daftar Sparepart langsung bertambah.</p>
           </div>
         </div>

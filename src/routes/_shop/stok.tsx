@@ -6,6 +6,7 @@ import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist
 import { toast } from "sonner";
 import { SortPicker, hideCategoryHeaders, groupsByMerek, DEFAULT_SORTS, sortLabel } from "@/components/shop/sort-picker";
 import { inputClass, Panel } from "@/components/shop/shell";
+import { NumberPager, SearchField } from "@/components/shop/page-ui";
 import { MultiFilter } from "@/components/shop/multi-filter";
 import { StockTable } from "@/components/shop/stock-table";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
@@ -70,7 +71,6 @@ function StokPage() {
     if (data.adaTanpaMerek) ada.add("tanpa merek");
     setMerek((prev) => { const next = prev.filter((m) => ada.has(m.toLowerCase())); return next.length === prev.length ? prev : next; });
   }, [data?.mereks, data?.adaTanpaMerek]);
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.perPage ?? 15)));
   const goPage = (next: number) => {
     setPage(next);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
@@ -78,11 +78,11 @@ function StokPage() {
   return (
     <Panel>
       <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
-        <input className={inputClass} placeholder="Cari nama, part number, merek, atau kategori" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
-        <label className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3 text-sm font-semibold" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
-        <input className={`${inputClass} md:w-44`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
+        <div className="w-full"><SearchField placeholder="Cari nama barang, part number, merek, atau kategori..." value={q} onChange={(v) => { setPage(1); setQ(v); }} /></div>
+        <label className="pill-ctl cursor-pointer" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
+        <input className={`${inputClass} !rounded-[0.875rem] md:w-52`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
         <details className="relative min-w-[240px]" id="kategori-dropdown">
-          <summary className="flex h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-sm">
+          <summary className="pill-ctl w-full cursor-pointer list-none justify-between">
             <span className="truncate">
               {kategori.length === 0
                 ? "Semua Kategori"
@@ -90,7 +90,7 @@ function StokPage() {
                   ? kategori.join(", ")
                   : `${kategori.length} kategori dipilih`}
             </span>
-            <span className="shrink-0 text-slate-600">▾</span>
+            <span className="shrink-0 text-slate-500">▾</span>
           </summary>
           <div className="absolute left-0 top-12 z-20 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
             <div className="space-y-2 border-b border-line bg-white p-3">
@@ -192,7 +192,7 @@ function StokPage() {
           </div>
         </details>
         <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
-        <select className={inputClass} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
+        <select className={`${inputClass} !rounded-[0.875rem] md:w-44`} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
           <option value="">Semua Status</option>
           <option value="Aman">Aman</option>
           <option value="Menipis">Menipis</option>
@@ -204,7 +204,8 @@ function StokPage() {
         <ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => setPrintOpen(true)} />
         </ExpandGroup>
       </div>
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-4 mb-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} /></div>
+      <div className="overflow-x-auto">
         {loadError ? <p className="mb-3 text-sm text-danger">{loadError}</p> : null}
         <StockTable
           variant="stok"
@@ -222,14 +223,7 @@ function StokPage() {
           )}
         />
       </div>
-      <div className="mt-3 flex items-center justify-between text-sm">
-        <span className="text-slate-600">Menampilkan {data?.items.length ?? 0} dari {data?.total ?? 0} barang</span>
-        <div className="flex items-center gap-2">
-          <button className="h-11 rounded-lg border border-line px-3" disabled={page <= 1} onClick={() => goPage(page - 1)}>Sebelumnya</button>
-          <span>Hal: {page}/{pages}</span>
-          <button className="h-11 rounded-lg border border-line px-3" disabled={page >= pages} onClick={() => goPage(page + 1)}>Berikutnya</button>
-        </div>
-      </div>
+      <div className="mt-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} /></div>
       {printOpen ? <PrintColumnsDialog selected={printCols} mereks={data?.mereks ?? []} adaTanpaMerek={data?.adaTanpaMerek ?? false} selectedMerek={merek} onCancel={() => setPrintOpen(false)} onConfirm={(keys, printMerek) => { setPrintCols(keys); setPrintOpen(false); cetakStok(keys, printMerek); }} /> : null}
       {detail ? <StockDetail item={detail} onClose={() => setDetail(null)} /> : null}
     </Panel>

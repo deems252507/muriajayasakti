@@ -1,4 +1,5 @@
 import { clearPersistedState } from "@/lib/persist";
+import { PageHeader } from "@/components/shop/page-ui";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { iconAnim } from "@/components/shop/nav-icon";
 import { WhatsappLineIcon } from "@/components/shop/whatsapp-icon";
@@ -541,6 +542,12 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   useQuickKeys((to) => { void navRef.current({ to } as never); }, groups.flatMap((group) => group.items.map((item) => item.to as string)), () => setQuickOpen((v) => !v));
   const navPath = PATH_ALIAS[path] ?? path;
   const current = path === "/retur-pemasok" ? "Pembelian · Retur" : path === "/pemasok" ? "Pembelian · Faktur" : groups.flatMap((group) => [...group.items]).find((item) => navPath === item.to)?.label ?? brand;
+  const currentEntry = groups
+    .flatMap((group) => (group.items as readonly { to: string; label: string; icon: unknown }[]).map((item) => ({ ...item, group: group.label })))
+    .find((item) => navPath === item.to);
+  const noPageHeader = ["/dashboard", "/chat", "/kasir"].includes(navPath);
+  const headerTitle = path === "/retur-pemasok" ? "Retur Pembelian" : path === "/pemasok" ? "Pembelian (Faktur)" : currentEntry?.label ?? current;
+  const headerBadge = ["/barang", "/gudang", "/stok"].includes(navPath) ? "Inventory Real-Time" : undefined;
   const printable = ["/laporan-kas", "/stok", "/pajak", "/riwayat", "/bon", "/kas", "/laporan-gudang"].includes(path);
   useEffect(() => {
     function apply(profile: { nama?: string; alamat?: string; telepon?: string; tagline?: string; logo?: string; icon?: string }) {
@@ -676,7 +683,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
             </button>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{me.role}</p>
-              <h1 className="truncate text-base font-bold sm:text-lg">{current}</h1>
+              <h1 className="truncate text-base font-bold sm:text-lg md:hidden">{current}</h1>
             </div>
             <div className="ml-auto flex items-center gap-2">
               {printable ? (
@@ -736,6 +743,14 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
           {me.role === "Admin" && ["/barang", "/stok", "/riwayat", "/bon", "/mitra", "/pemasok", "/retur-pemasok", "/retur", "/kas"].includes(path) ? (
             <p className="no-print mb-3 text-[11px] text-slate-500">💬 Mau memberi catatan atau men-tag Admin lain? Klik kanan baris (di HP: tekan lama baris), lalu pilih Komentar.</p>
           ) : null}
+          {noPageHeader ? null : (
+            <PageHeader
+              crumbs={[currentEntry?.group ?? "Menu", headerTitle]}
+              title={headerTitle}
+              icon={currentEntry?.icon as React.ComponentType<{ className?: string }> | undefined}
+              badge={headerBadge}
+            />
+          )}
           {children}
         </main>
       </div>
@@ -744,7 +759,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
 }
 
 export function Panel({ children, className = "", id }: { children: React.ReactNode; className?: string; id?: string }) {
-  return <section id={id} className={`rounded-2xl border border-white/80 bg-panel p-4 shadow-[0_8px_30px_rgba(15,23,42,0.05)] ${className}`}>{children}</section>;
+  return <section id={id} className={`rounded-2xl border border-slate-200/70 bg-panel p-4 shadow-[0_8px_30px_rgba(15,23,42,0.05)] sm:p-5 ${className}`}>{children}</section>;
 }
 
 export function Field({

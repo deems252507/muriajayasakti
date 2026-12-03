@@ -140,7 +140,7 @@ function AlokasiPage() {
             <ClipboardCheck className="size-7" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold leading-tight text-slate-900">Alokasi Faktur</h2>
+            <h2 className="sr-only text-lg font-extrabold leading-tight text-slate-900">Alokasi Faktur</h2>
             <p className="text-xs text-slate-600">Atur berapa barang dari tiap faktur yang masuk ke gudang. Sisanya otomatis tetap di toko.</p>
           </div>
         </div>

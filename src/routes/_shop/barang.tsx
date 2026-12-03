@@ -1,7 +1,7 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { StockTable } from "@/components/shop/stock-table";
-import { Barcode, Download, Eye, History, Pencil, Plus, RotateCcw, Trash2, Truck, Upload, X } from "lucide-react";
+import { Barcode, Download, Eye, History, Pencil, Plus, RefreshCw, RotateCcw, Trash2, Truck, Upload, X } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { MultiFilter } from "@/components/shop/multi-filter";
 import { SortPicker, hideCategoryHeaders, groupsByMerek, DEFAULT_SORTS } from "@/components/shop/sort-picker";
 import { Field, inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
+import { InfoBanner, NumberPager, SearchField } from "@/components/shop/page-ui";
 import { deleteProduct, exportProducts, getLabelBarcode, importProducts, listPriceHistory, listProductSuppliers, listProducts, saveProduct } from "@/lib/shop/api";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { digits, grouped, packFromName, rupiah } from "@/lib/shop/format";
@@ -145,7 +146,6 @@ function BarangPage() {
     setMerek((prev) => { const next = prev.filter((m) => ada.has(m.toLowerCase())); return next.length === prev.length ? prev : next; });
   }, [data?.mereks, data?.adaTanpaMerek]);
 
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.perPage ?? 15)));
   const goPage = (next: number) => {
     setPage(next);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
@@ -156,7 +156,7 @@ function BarangPage() {
       <Panel>
         <div className="flex flex-col gap-3">
           <ExpandGroup align="start" className="self-start">
-            {canEdit ? <ExpandButton size="md" variant="primary" label="Tambah" icon={<Plus />} onClick={() => { setForm(empty); setUseDus(false); setOpen(true); }} /> : null}
+            {canEdit ? <ExpandButton size="md" variant="primary" label="Tambah Barang" icon={<Plus />} onClick={() => { setForm(empty); setUseDus(false); setOpen(true); }} /> : null}
             {canEdit ? (
               <>
                 <ExpandButton size="md" label="Import CSV" icon={<Upload />} disabled={importing} onClick={() => fileInputRef.current?.click()} />
@@ -217,7 +217,7 @@ function BarangPage() {
             /> : null}
             {!isStaf ? (
               <>
-                <ExpandButton size="md" label="Cocokkan dengan sheet" icon={<Download />} onClick={() => sheetInputRef.current?.click()} />
+                <ExpandButton size="md" label="Cocokkan dengan Sheet" icon={<RefreshCw />} onClick={() => sheetInputRef.current?.click()} />
                 <input
                   ref={sheetInputRef}
                   className="hidden"
@@ -238,15 +238,15 @@ function BarangPage() {
             ) : null}
           </ExpandGroup>
           {sheetChanges ? <SheetSyncDialog data={sheetChanges} onClose={() => setSheetChanges(null)} /> : null}
-          <input className={`${inputClass} w-full`} placeholder="Cari nama, part, atau kategori (oli)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <SearchField placeholder="Cari nama barang, part number, atau kategori..." value={q} onChange={(v) => { setPage(1); setQ(v); }} />
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
-            <label className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3 text-sm font-semibold" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
+            <label className="pill-ctl cursor-pointer" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
             <div className="relative">
-              <input className={`${inputClass} w-full pr-8 md:w-44`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
+              <input className={`${inputClass} w-full !h-11 !rounded-[0.875rem] pr-8 md:w-52`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
               {harga ? <button type="button" aria-label="Hapus filter harga" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800" onClick={() => { setPage(1); setHarga(""); }}><X size={16} /></button> : null}
             </div>
             <details className="relative min-w-[240px]" id="kategori-barang-dropdown">
-              <summary className="flex h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-sm">
+              <summary className="pill-ctl w-full cursor-pointer list-none justify-between">
                 <span className="truncate">
                   {kategori.length === 0
                     ? "Semua Kategori"
@@ -254,7 +254,7 @@ function BarangPage() {
                       ? kategori.join(", ")
                       : `${kategori.length} kategori dipilih`}
                 </span>
-                <span className="shrink-0 text-slate-600">▾</span>
+                <span className="shrink-0 text-slate-500">▾</span>
               </summary>
               <div className="absolute left-0 top-12 z-20 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
                 <div className="space-y-2 border-b border-line bg-white p-3">
@@ -364,17 +364,24 @@ function BarangPage() {
           </div>
         </div>
         {canEdit ? (
-          <label className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" checked={replaceStock} onChange={(e) => setReplaceStock(e.target.checked)} />
-            Saat impor, timpa stok dengan angka STOK di file
-          </label>
+          <div className="mt-3">
+            <InfoBanner>
+              <label className="flex cursor-pointer items-center gap-2 font-medium">
+                <input type="checkbox" checked={replaceStock} onChange={(e) => setReplaceStock(e.target.checked)} />
+                Saat impor, pastikan stok dengan angka STOK di file (timpa stok toko)
+              </label>
+              <details className="mt-1 text-xs text-blue-900/80">
+                <summary className="cursor-pointer font-semibold">Format file Google Sheet</summary>
+                <p className="mt-1">
+                  Kolom: KODE SPAREPART, NAMA SPAREPART, JENIS BARANG, STOK, HARGA. Contoh nama `101486 / ACTUATOR IDLE SPEED AVANZA, XENIA - DAIHATSU (G)` dibaca sebagai kode pajak 101486, nama barang, merek DAIHATSU (G). Part number tetap 89690-BZ010-001. Kode SP- untuk barcode dibuat otomatis.
+                </p>
+              </details>
+            </InfoBanner>
+          </div>
         ) : null}
-        {canEdit ? <p className="mt-2 text-xs text-slate-600">
-          File Google Sheet: kolom KODE SPAREPART, NAMA SPAREPART, JENIS BARANG, STOK, HARGA.
-          Contoh nama `101486 / ACTUATOR IDLE SPEED AVANZA, XENIA - DAIHATSU (G)` dibaca sebagai kode pajak 101486, nama barang, merek DAIHATSU (G). Part number tetap 89690-BZ010-001. Kode SP- untuk barcode dibuat otomatis.
-        </p> : null}
       </Panel>
       <Panel className="overflow-x-auto">
+        <div className="mb-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} /></div>
         {loadError ? <p className="mb-3 text-sm text-danger">{loadError}</p> : null}
         <StockTable
           variant="barang"
@@ -405,14 +412,7 @@ function BarangPage() {
             </ExpandGroup>
           )}
         />
-        <div className="mt-3 flex items-center justify-between text-sm">
-          <span className="text-slate-600">Menampilkan {data?.items.length ?? 0} dari {data?.total ?? 0} barang</span>
-          <div className="flex items-center gap-2">
-            <button className="h-11 rounded-lg border border-line px-3" disabled={page <= 1} onClick={() => goPage(page - 1)}>Sebelumnya</button>
-            <span className="grid place-items-center text-sm">Hal {page} / {pages}</span>
-            <button className="h-11 rounded-lg border border-line px-3" disabled={page >= pages} onClick={() => goPage(page + 1)}>Berikutnya</button>
-          </div>
-        </div>
+        <div className="mt-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} /></div>
       </Panel>
       {open ? (
         <div className="fixed inset-0 z-50 grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-4">
@@ -590,7 +590,7 @@ function PriceHistoryModal({ item, rows, showBeli, showSumber, onGoInvoice, onCl
                                 <span role="link" tabIndex={0} className="cursor-pointer font-mono font-bold text-accent underline" title="Buka data penerimaan pemasok ini" onClick={() => onGoInvoice(row.sumber!.invoiceNo)} onKeyDown={(e) => { if (e.key === "Enter") onGoInvoice(row.sumber!.invoiceNo); }}>{row.sumber.invoiceNo}</span>
                               ) : <span className="font-mono font-bold">{row.sumber.invoiceNo}</span>}
                             </span>
-                            {!row.sumber.tersedia ? <span className="block text-[10px] text-muted">(penerimaan sudah dihapus)</span> : null}
+                            {!row.sumber.tersedia ? <span className="block text-xs font-semibold text-slate-600">(penerimaan sudah dihapus)</span> : null}
                           </>
                         ) : row.sumber?.tipe === "manual" ? <span className="text-muted">Perubahan manual</span> : <span className="text-muted">-</span>}
                       </td>

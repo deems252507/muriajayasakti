@@ -77,9 +77,9 @@ export function SortPicker({ value, onChange }: { value: string[]; onChange: (ne
         setAlignLeft(r.left + 320 <= window.innerWidth);
       }}
     >
-      <summary className="flex h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 text-sm">
+      <summary className="pill-ctl w-full cursor-pointer list-none justify-between">
         <span className="truncate">{label}</span>
-        <span className="shrink-0 text-slate-600">▾</span>
+        <span className="shrink-0 text-slate-500">▾</span>
       </summary>
       <div className={`absolute ${alignLeft ? "left-0" : "right-0"} top-12 z-20 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl`}>
         <p className="border-b border-line bg-blue-50/60 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-blue-700">

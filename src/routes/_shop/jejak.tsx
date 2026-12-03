@@ -220,7 +220,7 @@ function JejakPage() {
     <Panel className="mx-auto max-w-4xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold">Riwayat Aktivitas</h2>
+          <h2 className="sr-only text-lg font-extrabold">Riwayat Aktivitas</h2>
           <p className="mt-1 text-xs text-muted">Pantau perubahan penting: transaksi, stok, harga, kas, dan shift.</p>
         </div>
         <ExpandGroup align="end">
@@ -338,7 +338,7 @@ function JejakPage() {
                     </button>
 
                     {isOpen ? (
-                      <dl className="mx-1 mb-3 ml-12 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 rounded-lg bg-slate-50 p-3 text-xs">
+                      <dl className="mx-1 mb-3 ml-12 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 rounded-2xl border border-slate-200/70 bg-slate-50 p-4 text-xs">
                         <dt className="text-muted">Waktu</dt>
                         <dd>{fullTime(it.first.ts)} <span className="text-muted">({agoLabel(it.first.ts)})</span></dd>
                         <dt className="text-muted">Pengguna</dt>

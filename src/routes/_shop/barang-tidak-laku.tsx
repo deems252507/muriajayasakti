@@ -112,7 +112,7 @@ function BarangTidakLakuPage() {
   return (
     <div className="space-y-4">
       <Panel>
-        <h2 className="text-lg font-extrabold">Barang Tidak Laku</h2>
+        <h2 className="sr-only text-lg font-extrabold">Barang Tidak Laku</h2>
         <p className="text-xs text-muted">Barang yang stok tokonya masih ada, tetapi tidak ada transaksi sama sekali (terjual, masuk, atau dipindah dari gudang) selama periode yang dipilih. Ini penanda untuk dicek: barangnya memang sepi, atau stok di sistem tidak sesuai kenyataan.</p>
         <div className="mt-3 grid gap-2 md:grid-cols-4">
           <select className={inputClass} aria-label="Tidak ada transaksi selama" value={hari} onChange={(e) => setHari(Number(e.target.value))}>
@@ -128,9 +128,9 @@ function BarangTidakLakuPage() {
           </select>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-          <div className="rounded-lg bg-rose-50 p-3"><p className="text-[10px] text-muted">Barang Tidak Laku</p><p className="num font-black text-rose-700">{data ? grouped(data.jumlah) : "-"}</p></div>
-          <div className="rounded-lg bg-amber-50 p-3"><p className="text-[10px] text-muted">Modal Tertahan</p><p className="num font-black text-amber-700">{data ? rupiah(data.modal) : "-"}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Mulai dipantau sejak</p><p className="font-black">{data?.dataSejak ? tgl(data.dataSejak) : "-"}{data?.dataSejak ? <span className="ml-1 text-[11px] font-semibold text-muted">({hariPantau} hari)</span> : null}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-rose-50 p-4"><p className="text-xs font-semibold text-slate-600">Barang Tidak Laku</p><p className="num font-black text-rose-700">{data ? grouped(data.jumlah) : "-"}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-amber-50 p-4"><p className="text-xs font-semibold text-slate-600">Modal Tertahan</p><p className="num font-black text-amber-700">{data ? rupiah(data.modal) : "-"}</p></div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Mulai dipantau sejak</p><p className="font-black">{data?.dataSejak ? tgl(data.dataSejak) : "-"}{data?.dataSejak ? <span className="ml-1 text-[11px] font-semibold text-muted">({hariPantau} hari)</span> : null}</p></div>
           <div className="flex items-center">
             <ExpandGroup align="start" className="self-start">
               <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={exportCsv} disabled={!sorted.length} />

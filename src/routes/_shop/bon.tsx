@@ -72,7 +72,7 @@ function BonPage() {
       <Panel>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-extrabold">Bon / Piutang Pelanggan</h2>
+            <h2 className="sr-only text-lg font-extrabold">Bon / Piutang Pelanggan</h2>
             <p className="mt-1 max-w-xl text-xs text-muted">Nota yang belum dibayar. Tekan <b>Lunasi</b> saat pelanggan membayar, uangnya otomatis tercatat sebagai kas masuk.</p>
           </div>
           <ExpandGroup align="end" className="self-start"><ExpandButton label="Cetak Laporan" icon={<Printer />} onClick={() => {

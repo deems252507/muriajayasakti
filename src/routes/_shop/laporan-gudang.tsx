@@ -34,9 +34,8 @@ function LaporanGudangPage() {
       <Panel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted">Keuangan & Laporan</p>
-            <h2 className="text-xl font-extrabold">Laporan Nilai Stok Toko dan Gudang</h2>
-            <p className="mt-1 text-sm text-muted">Nilai dihitung dari stok x harga beli satuan dasar barang. Toko dan gudang dipisah, tidak dijumlahkan di stok.</p>
+            <h2 className="sr-only">Laporan Nilai Stok Toko dan Gudang</h2>
+            <p className="text-sm text-slate-600">Nilai dihitung dari stok x harga beli satuan dasar barang. Toko dan gudang dipisah, tidak dijumlahkan di stok.</p>
           </div>
           <label className="no-print text-sm font-semibold">
             Barang gudang tidak bergerak lebih dari
@@ -54,17 +53,17 @@ function LaporanGudangPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <Panel>
-              <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-800"><Store className="size-4" />Nilai stok toko</p>
+              <p className="flex items-center gap-2 text-sm font-bold text-blue-800"><span className="grid size-8 place-items-center rounded-xl bg-blue-50"><Store className="size-4" /></span>Nilai stok toko</p>
               <p className="num mt-1 text-2xl font-extrabold text-slate-900">{rupiah(data.nilaiToko)}</p>
               <p className="text-xs text-slate-600">{data.itemToko} barang ada stok</p>
             </Panel>
             <Panel>
-              <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-emerald-800"><Warehouse className="size-4" />Nilai stok gudang</p>
+              <p className="flex items-center gap-2 text-sm font-bold text-emerald-800"><span className="grid size-8 place-items-center rounded-xl bg-emerald-50"><Warehouse className="size-4" /></span>Nilai stok gudang</p>
               <p className="num mt-1 text-2xl font-extrabold text-slate-900">{rupiah(data.nilaiGudang)}</p>
               <p className="text-xs text-slate-600">{data.itemGudang} barang ada stok</p>
             </Panel>
             <Panel>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-700">Total nilai persediaan</p>
+              <p className="text-sm font-bold text-slate-700">Total nilai persediaan</p>
               <p className="num mt-1 text-2xl font-extrabold text-slate-900">{rupiah(total)}</p>
               <p className="text-xs text-slate-600">Gudang {total > 0 ? Math.round((data.nilaiGudang / total) * 100) : 0}% dari total</p>
             </Panel>
@@ -73,7 +72,7 @@ function LaporanGudangPage() {
           <Panel className="overflow-x-auto">
             <h3 className="text-base font-extrabold">Per kategori</h3>
             <table className="mt-2 w-full min-w-[480px] text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
+              <thead className="bg-slate-50 text-xs text-slate-700">
                 <tr><th className="px-2 py-2">Kategori</th><th className="px-2 py-2 text-right">Toko</th><th className="px-2 py-2 text-right">Gudang</th><th className="px-2 py-2 text-right">Total</th></tr>
               </thead>
               <tbody>
@@ -97,7 +96,7 @@ function LaporanGudangPage() {
             </div>
             <p className="mt-0.5 text-xs text-slate-600">Bergerak berarti ada tambah stok, ambil ke toko, atau koreksi di gudang. Opname tidak dihitung. Urut dari nilai terbesar.{data.diam.length < data.diamJumlah ? ` Menampilkan ${data.diam.length} teratas.` : ""}</p>
             <table className="mt-2 w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
+              <thead className="bg-slate-50 text-xs text-slate-700">
                 <tr><th className="px-2 py-2">Barang</th><th className="px-2 py-2 text-right">Stok gudang</th><th className="px-2 py-2 text-right">Nilai</th><th className="px-2 py-2">Terakhir bergerak</th><th className="px-2 py-2 text-right">Diam</th></tr>
               </thead>
               <tbody>
