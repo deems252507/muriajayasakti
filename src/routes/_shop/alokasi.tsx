@@ -3,7 +3,7 @@ import { Check, ClipboardCheck, FileText, Pencil, Search, Store, Trash2, Undo2, 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readPersisted, removePersisted, useClampPage, usePersistedPage, usePersistedState, writePersisted } from "@/lib/persist";
 import { toast } from "sonner";
-import { PageBar } from "@/components/shop/page-bar";
+import { PageBarClassic as PageBar } from "@/components/shop/page-bar";
 import { StatusBadge } from "@/components/shop/alokasi-badge";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
@@ -140,7 +140,7 @@ function AlokasiPage() {
             <ClipboardCheck className="size-7" />
           </span>
           <div className="min-w-0">
-            <h2 className="sr-only text-lg font-extrabold leading-tight text-slate-900">Alokasi Faktur</h2>
+            <h2 className="text-lg font-extrabold leading-tight text-slate-900">Alokasi Faktur</h2>
             <p className="text-xs text-slate-600">Atur berapa barang dari tiap faktur yang masuk ke gudang. Sisanya otomatis tetap di toko.</p>
           </div>
         </div>

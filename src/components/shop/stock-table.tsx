@@ -80,7 +80,7 @@ export function StockTable({
                 ) : null}
                 <tr {...rowProps?.(item)} className={`bg-white transition-colors ${onOpen ? "cursor-pointer" : ""}`} onClick={onOpen ? () => onOpen(item) : undefined}>
                   <td className={`${td} min-w-[240px] max-w-[340px]`}>
-                    <div className="font-extrabold leading-snug text-blue-900">
+                    <div className="font-extrabold leading-snug text-blue-950">
                       <Mark text={item.nama} q={q} />
                     </div>
                     {item.merek || item.kodePajak ? (

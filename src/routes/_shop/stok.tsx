@@ -9,9 +9,9 @@ import { inputClass, Panel } from "@/components/shop/shell";
 import { NumberPager, SearchField } from "@/components/shop/page-ui";
 import { MultiFilter } from "@/components/shop/multi-filter";
 import { StockTable } from "@/components/shop/stock-table";
+import { ProductDetailModal } from "@/components/shop/product-detail";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { listProducts } from "@/lib/shop/api";
-import { rupiah } from "@/lib/shop/format";
 import { DEFAULT_STOCK_COLUMNS, printStockReport } from "@/lib/shop/print";
 import { PrintColumnsDialog } from "@/components/shop/print-columns-dialog";
 import type { Product } from "@/lib/shop/types";
@@ -225,70 +225,7 @@ function StokPage() {
       </div>
       <div className="mt-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} /></div>
       {printOpen ? <PrintColumnsDialog selected={printCols} mereks={data?.mereks ?? []} adaTanpaMerek={data?.adaTanpaMerek ?? false} selectedMerek={merek} onCancel={() => setPrintOpen(false)} onConfirm={(keys, printMerek) => { setPrintCols(keys); setPrintOpen(false); cetakStok(keys, printMerek); }} /> : null}
-      {detail ? <StockDetail item={detail} onClose={() => setDetail(null)} /> : null}
+      {detail ? <ProductDetailModal item={detail} showHargaBeli onClose={() => setDetail(null)} /> : null}
     </Panel>
-  );
-}
-
-function stockLabel(item: Product) {
-  if (item.stok <= 0) return "HABIS";
-  if (item.stokMin > 0 && item.stok <= item.stokMin) return "MENIPIS";
-  return "AMAN";
-}
-
-function StockDetail({ item, onClose }: { item: Product; onClose: () => void }) {
-  const label = stockLabel(item);
-  const dus = item.satuanAlt && item.isiSatuanAlt > 0 ? Math.floor(item.stok / item.isiSatuanAlt) : 0;
-  const sisa = item.satuanAlt && item.isiSatuanAlt > 0 ? item.stok % item.isiSatuanAlt : 0;
-  const tone = label === "HABIS" ? "bg-red-100 text-red-700" : label === "MENIPIS" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800";
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
-      <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-4 sm:max-w-xl sm:rounded-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Detail sparepart</h2>
-            <p className="text-sm text-slate-600">Informasi barang dan kondisi stok laporan</p>
-          </div>
-          <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${tone}`}>{label}</span>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Info label="Nama barang" value={item.nama} />
-          <Info label="Kategori" value={item.kategori || "-"} />
-          <Info label="Merek" value={item.merek || "-"} />
-          <Info label="Part number" value={item.partNumber || "-"} />
-          <Info label="Part number alt" value={item.partNumbersAlt || "-"} />
-          <Info label="Kode pajak" value={item.kodePajak || "-"} />
-          <Info label="Status pajak" value={item.pajakStatus || "-"} />
-          <Info label="Status stok" value={label} />
-          <Info label="Stok akhir" value={`${item.stok} ${item.satuan || "Pcs"}`} />
-          <Info label="Stok minimum" value={`${item.stokMin} ${item.satuan || "Pcs"}`} />
-          <Info label={`Konversi ${item.satuanAlt || "satuan kedua"}`} value={item.satuanAlt && item.isiSatuanAlt > 0 ? `${dus} ${item.satuanAlt}${sisa ? ` + ${sisa} ${item.satuan}` : ""} · 1 ${item.satuanAlt} = ${item.isiSatuanAlt} ${item.satuan}` : "-"} />
-          <Info label="Harga jual" value={rupiah(item.hargaJual)} />
-          <Info label={`Harga jual ${item.satuanAlt || "satuan kedua"}`} value={item.hargaJualAlt ? rupiah(item.hargaJualAlt) : "-"} />
-          <Info label="Harga beli" value={rupiah(item.hargaBeli)} />
-        </div>
-        <div className="mt-4 rounded-xl border border-line bg-slate-50 p-3 text-sm">
-          <p className="font-semibold">Status di laporan ini</p>
-          <ul className="mt-2 space-y-1 text-slate-600">
-            <li className={label === "HABIS" ? "font-bold text-red-700" : ""}>Habis — stok akhir 0</li>
-            <li className={label === "MENIPIS" ? "font-bold text-amber-700" : ""}>Menipis — stok akhir menyentuh atau di bawah stok minimum</li>
-            <li className={label === "AMAN" ? "font-bold text-emerald-700" : ""}>Aman — stok akhir di atas stok minimum</li>
-          </ul>
-        </div>
-        {item.keterangan ? <p className="mt-3 text-sm text-slate-600">{item.keterangan}</p> : null}
-        <div className="mt-4 flex justify-end">
-          <button type="button" className="h-11 rounded-lg border border-line px-4 text-sm font-semibold" onClick={onClose}>Tutup</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-line px-3 py-2">
-      <div className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{label}</div>
-      <div className="mt-1 text-sm font-medium">{value}</div>
-    </div>
   );
 }

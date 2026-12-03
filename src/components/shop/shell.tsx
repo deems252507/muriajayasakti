@@ -545,9 +545,9 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   const currentEntry = groups
     .flatMap((group) => (group.items as readonly { to: string; label: string; icon: unknown }[]).map((item) => ({ ...item, group: group.label })))
     .find((item) => navPath === item.to);
-  const noPageHeader = ["/dashboard", "/chat", "/kasir"].includes(navPath);
+  const noPageHeader = ["/dashboard", "/chat", "/kasir", "/gudang", "/alokasi", "/opname"].includes(navPath);
   const headerTitle = path === "/retur-pemasok" ? "Retur Pembelian" : path === "/pemasok" ? "Pembelian (Faktur)" : currentEntry?.label ?? current;
-  const headerBadge = ["/barang", "/gudang", "/stok"].includes(navPath) ? "Inventory Real-Time" : undefined;
+  const headerBadge = ["/barang", "/stok"].includes(navPath) ? "Inventory Real-Time" : undefined;
   const printable = ["/laporan-kas", "/stok", "/pajak", "/riwayat", "/bon", "/kas", "/laporan-gudang"].includes(path);
   useEffect(() => {
     function apply(profile: { nama?: string; alamat?: string; telepon?: string; tagline?: string; logo?: string; icon?: string }) {
@@ -683,7 +683,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
             </button>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{me.role}</p>
-              <h1 className="truncate text-base font-bold sm:text-lg md:hidden">{current}</h1>
+              <h1 className={`truncate text-base font-bold sm:text-lg ${noPageHeader ? "" : "md:hidden"}`}>{current}</h1>
             </div>
             <div className="ml-auto flex items-center gap-2">
               {printable ? (

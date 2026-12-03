@@ -1,9 +1,10 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { StockTable } from "@/components/shop/stock-table";
+import { ProductDetailModal } from "@/components/shop/product-detail";
 import { Barcode, Download, Eye, History, Pencil, Plus, RefreshCw, RotateCcw, Trash2, Truck, Upload, X } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { MultiFilter } from "@/components/shop/multi-filter";
@@ -16,7 +17,6 @@ import { digits, grouped, packFromName, rupiah } from "@/lib/shop/format";
 import { buildSheetChanges, type SheetChanges } from "@/lib/shop/sheet-export";
 import { SheetSyncDialog } from "@/components/shop/sheet-sync-dialog";
 import { LABEL_DEFAULTS, cleanLabelOptions, labelAdaIsi, type LabelFields, type LabelOptions } from "@/lib/shop/label-settings";
-import { stockLevel } from "@/components/shop/stock-table";
 import { shopBrand } from "@/lib/shop/print";
 import type { Product } from "@/lib/shop/types";
 
@@ -889,77 +889,6 @@ function OriginModal({ item, data, onClose, onGoInvoice }: { item: Product; data
             </>
           ) : null}
           <p className="mt-3 text-xs text-muted">Data diambil dari menu Barang Masuk Pemasok. Barang yang masuk sebelum dicatat di menu itu tidak muncul di sini.</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-
-/** Rincian satu barang, hanya baca. Dipakai akun Staf; harga beli sengaja tidak ditampilkan. */
-function ProductDetailModal({ item, onClose }: { item: Product; onClose: () => void }) {
-  const level = stockLevel(item);
-  const dus = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);
-  const dusQty = dus ? Math.floor(item.stok / item.isiSatuanAlt) : 0;
-  const sisa = dus ? item.stok % item.isiSatuanAlt : 0;
-  const rows: Array<[string, ReactNode]> = [
-    ["Kode barang", item.kode || "-"],
-    ["Part number", item.partNumber || "-"],
-    ["Part number lain", item.partNumbersAlt || "-"],
-    ["Kategori", item.kategori || "-"],
-    ["Merek", item.merek || "-"],
-    ["Satuan", item.satuan || "-"],
-    ["Stok minimum", `${item.stokMin} ${item.satuan}`],
-    ["Harga jual", `${rupiah(item.hargaJual)} / ${item.satuan}`],
-    ...(dus ? ([[`Isi 1 ${item.satuanAlt}`, `${item.isiSatuanAlt} ${item.satuan}`], [`Harga jual 1 ${item.satuanAlt}`, rupiah(item.hargaJualAlt)]] as Array<[string, ReactNode]>) : []),
-    ["Status pajak", item.pajakStatus === "Pajak" ? `Pajak${item.kodePajak ? ` · ${item.kodePajak}` : ""}` : "Non Pajak"],
-    ["Keterangan", item.keterangan || "-"],
-  ];
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
-      <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-4 sm:max-w-lg sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold leading-snug">{item.nama}</h2>
-            {item.merek ? <span className="mt-1 inline-block rounded bg-blue-100 px-1.5 py-px text-[11px] font-bold text-blue-800">{item.merek}</span> : null}
-          </div>
-          <button type="button" className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white" onClick={onClose} aria-label="Tutup"><X className="size-4" /></button>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-violet-200 bg-violet-50 p-3 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-violet-800">Stok Gudang</p>
-            {item.stokGudang != null && item.stokGudang > 0 ? (
-              <>
-                <p className="num text-2xl font-extrabold text-violet-900">{item.stokGudang.toLocaleString("id-ID")} {item.satuan}</p>
-                {dus && item.stokGudang >= item.isiSatuanAlt ? (
-                  <p className="text-xs font-medium text-violet-700">= {Math.floor(item.stokGudang / item.isiSatuanAlt)} {item.satuanAlt}{item.stokGudang % item.isiSatuanAlt ? ` + ${item.stokGudang % item.isiSatuanAlt} ${item.satuan}` : ""}</p>
-                ) : null}
-              </>
-            ) : (
-              <p className="num text-2xl font-extrabold text-slate-300">0 {item.satuan}</p>
-            )}
-            <p className="mt-1 text-[10px] font-medium text-violet-700">Tidak dijual langsung</p>
-          </div>
-          <div className="rounded-xl border border-line bg-white p-3 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Stok Toko</p>
-            <p className={`num text-2xl font-extrabold ${level === "HABIS" ? "text-red-700" : level === "MENIPIS" ? "text-amber-700" : "text-slate-900"}`}>{item.stok.toLocaleString("id-ID")} {item.satuan}</p>
-            {dus ? <p className="text-xs font-medium text-blue-700">= {dusQty} {item.satuanAlt}{sisa ? ` + ${sisa} ${item.satuan}` : ""}</p> : null}
-            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${level === "HABIS" ? "bg-red-100 text-red-700" : level === "MENIPIS" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{level === "MENIPIS" ? "KRITIS" : level}</span>
-          </div>
-        </div>
-        {level !== "AMAN" && (item.stokGudang ?? 0) > 0 ? (
-          <p className="mt-2 rounded-lg bg-violet-100 px-3 py-1.5 text-center text-xs font-bold text-violet-900">Stok toko {level === "HABIS" ? "habis" : "menipis"}, masih ada di gudang. Minta dipindahkan ke toko.</p>
-        ) : null}
-        <dl className="mt-3 divide-y divide-line text-sm">
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-4 py-2">
-              <dt className="text-slate-600">{label}</dt>
-              <dd className="break-words text-right font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-4 flex justify-end">
-          <button type="button" className="h-11 rounded-xl border border-line bg-white px-4 text-sm font-semibold" onClick={onClose}>Tutup</button>
         </div>
       </div>
     </div>
