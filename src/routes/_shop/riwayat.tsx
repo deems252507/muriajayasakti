@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { useEffect, useRef, useState } from "react";
-import { usePersistedState } from "@/lib/persist";
+import { useClampPage, usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { inputClass, MarkWords, Panel } from "@/components/shop/shell";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
@@ -32,6 +32,7 @@ function RiwayatPage() {
   const [end, setEnd] = usePersistedState("riwayat:end", "");
   const [page, setPage] = usePersistedState("riwayat:page", 1);
   const [data, setData] = useState<{ total: number; perPage: number; items: Array<Record<string, unknown>> } | null>(null);
+  useClampPage(page, setPage, data?.total, data?.perPage);
   const [open, setOpen] = useState("");
   const [detail, setDetail] = useState<{ invoice: Record<string, unknown>; lines: Array<Record<string, unknown>> } | null>(null);
   const [banks, setBanks] = useState<string[]>([]);

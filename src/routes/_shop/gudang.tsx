@@ -8,7 +8,7 @@ import { PageBar } from "@/components/shop/page-bar";
 import { Pager } from "@/components/shop/opname-ui";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
-import { usePersistedState } from "@/lib/persist";
+import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { gudangCek, gudangHapusItem, gudangHapusLog, gudangList, gudangLogs, gudangPerluDiambil } from "@/lib/shop/api";
 import { printSuratMutasi } from "@/lib/shop/print";
 import { formatQtyPack, when } from "@/lib/shop/format";
@@ -94,7 +94,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
   const [q, setQ] = usePersistedState("gudang:q", "");
   const [kategori, setKategori] = usePersistedState("gudang:kategori", "");
   const [hanyaStok, setHanyaStok] = usePersistedState("gudang:hanyaStok", false);
-  const [page, setPage] = useState(1);
+  const [page, setPage, pageReady] = usePersistedPage("gudang:page", [q, kategori, hanyaStok]);
   const [data, setData] = useState<ListData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -103,7 +103,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
   const [focusId, setFocusId] = useState<number | null>(null);
   const dq = useDebounced(q.trim());
 
-  useEffect(() => setPage(1), [dq, kategori, hanyaStok]);
+  useClampPage(page, setPage, data?.total, data?.perPage);
 
   // Barang yang dipilih di "Tambah barang ke gudang" tetapi sudah ada di gudang: tampilkan kartunya dan sorot sebentar.
   function goToExisting(row: { productId: number; nama: string; satuan: string; satuanAlt: string; isiSatuanAlt: number; stokGudang?: number | null }) {
@@ -118,6 +118,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
   const load = useCallback(() => setTick((n) => n + 1), []);
 
   useEffect(() => {
+    if (!pageReady) return;
     let alive = true;
     setLoading(true);
     void gudangList({ data: { q: dq, kategori, hanyaStok, page } })
@@ -131,7 +132,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
     return () => {
       alive = false;
     };
-  }, [dq, kategori, hanyaStok, page, tick]);
+  }, [pageReady, dq, kategori, hanyaStok, page, tick]);
 
   const done = () => {
     setDialog(null);
@@ -327,7 +328,7 @@ function RiwayatTab({ hid, onClearHid }: { hid?: number; onClearHid: () => void 
   const [q, setQ] = usePersistedState("gudang:rq", "");
   const [tipe, setTipe] = usePersistedState("gudang:rtipe", "");
   const [belumDicek, setBelumDicek] = usePersistedState("gudang:rbelum", false);
-  const [page, setPage] = useState(1);
+  const [page, setPage, pageReady] = usePersistedPage("gudang:rpage", [q, tipe, belumDicek, hid ?? null]);
   const [data, setData] = useState<LogData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -335,11 +336,12 @@ function RiwayatTab({ hid, onClearHid }: { hid?: number; onClearHid: () => void 
   const [edit, setEdit] = useState<GudangLog | null>(null);
   const dq = useDebounced(q.trim());
 
-  useEffect(() => setPage(1), [dq, tipe, belumDicek, hid]);
+  useClampPage(page, setPage, data?.total, data?.perPage);
 
   const load = useCallback(() => setTick((n) => n + 1), []);
 
   useEffect(() => {
+    if (!pageReady) return;
     let alive = true;
     setLoading(true);
     void gudangLogs({ data: { q: dq, tipe, belumDicek, productId: hid ?? null, page } })
@@ -353,7 +355,7 @@ function RiwayatTab({ hid, onClearHid }: { hid?: number; onClearHid: () => void 
     return () => {
       alive = false;
     };
-  }, [dq, tipe, belumDicek, hid, page, tick]);
+  }, [pageReady, dq, tipe, belumDicek, hid, page, tick]);
 
   async function cek(ids: number[], nilai: boolean) {
     try {

@@ -12,7 +12,7 @@ import { OpnameRows } from "@/components/shop/opname-rows";
 import { FILTER_OPTIONS, Pager, TONE, type OpnameFilterKey, type OpnameTone } from "@/components/shop/opname-ui";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
-import { usePersistedState } from "@/lib/persist";
+import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { listKategoriBarang, opnameList, opnameReset, opnameResetInfo, opnameResetUndo, opnameSaveSettings, opnameSettings, opnameSummary } from "@/lib/shop/api";
 import type { OpnameItem, OpnameSummary } from "@/lib/shop/types";
 
@@ -204,10 +204,11 @@ function Daftar({
   onOpen: (id: number) => void;
   onHistory: (id: number) => void;
 }) {
-  const [page, setPage] = useState(1);
+  const [page, setPage, pageReady] = usePersistedPage("opname:page", [q, kategori, filter]);
   const [summary, setSummary] = useState<OpnameSummary | null>(null);
   const [data, setData] = useState<{ total: number; perPage: number; items: OpnameItem[] } | null>(null);
   const [error, setError] = useState("");
+  useClampPage(page, setPage, data?.total, data?.perPage);
   const dq = useDebounced(q.trim());
   const [reloadTick, setReloadTick] = useState(0);
   const refresh = () => setReloadTick((n) => n + 1);
@@ -238,6 +239,7 @@ function Daftar({
   }, [kategori, summaryTick, reloadTick]);
 
   useEffect(() => {
+    if (!pageReady) return;
     let alive = true;
     void opnameList({ data: { q: dq, kategori: kategori, filter, page } })
       .then((res) => {
@@ -252,7 +254,7 @@ function Daftar({
     return () => {
       alive = false;
     };
-  }, [dq, kategori, filter, page, reloadTick]);
+  }, [pageReady, dq, kategori, filter, page, reloadTick]);
 
   const changePage = (next: number) => {
     setPage(next);

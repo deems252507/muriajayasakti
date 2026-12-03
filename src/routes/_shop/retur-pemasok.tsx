@@ -1,7 +1,7 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { usePersistedState } from "@/lib/persist";
+import { useClampPage, usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { Check, Plus, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -177,6 +177,7 @@ function ReturPemasokPage() {
   const [page, setPage] = usePersistedState("retur:page", 1);
   const [total, setTotal] = useState(0);
   const [perPage, setPerPage] = useState(15);
+  useClampPage(page, setPage, total, perPage);
   const [viewing, setViewing] = useState<SupplierReturn | null>(null);
   const [open, setOpen] = usePersistedState("retur:form:open", false);
   const [busy, setBusy] = useState(false);

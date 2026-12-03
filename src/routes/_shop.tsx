@@ -1,11 +1,13 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { Shell } from "@/components/shop/shell";
 import { getMe } from "@/lib/shop/api";
+import { setPersistUser } from "@/lib/persist";
 
 export const Route = createFileRoute("/_shop")({
   beforeLoad: async ({ location }: { location: { pathname: string } }) => {
     const me = await getMe();
     if (!me) throw redirect({ to: "/" });
+    setPersistUser(me.username);
     // Staf (pengecek barang) hanya boleh Daftar Sparepart, Stok Gudang (lihat saja kecuali diberi izin), Chat Staff, dan Alokasi Faktur (hanya yang diberi izin Stok Gudang).
     if (me.role === "Staf") {
       const path = location.pathname.replace(/\/+$/, "") || "/";
@@ -23,6 +25,9 @@ export const Route = createFileRoute("/_shop")({
 
 function ShopLayout() {
   const { me } = Route.useRouteContext();
+  // Dipasang saat render (bukan hanya di beforeLoad): saat aplikasi dibuka ulang, beforeLoad bisa tidak berjalan di browser,
+  // padahal nama akun harus sudah diketahui sebelum halaman membaca draf tersimpan.
+  setPersistUser(me.username);
   return (
     <Shell me={me}>
       <Outlet />

@@ -179,7 +179,8 @@ async function readStaff(): Promise<Staff | null> {
   if (!token) return null;
   const db = await sql();
   const rows = await db.query<StaffRow>(
-    `select s.username, s.role, s.name, s.shift, s.status, s.photo, s.password_hash, s.can_manage_staff, s.can_gudang
+    `select s.username, s.role, s.name, s.shift, s.status, s.photo, s.password_hash, s.can_manage_staff, s.can_gudang,
+            e.expires_at < now() + interval '13 hours' as perlu_segar
      from sessions e
      join staff s on s.username = e.username
      where e.token = $1 and e.expires_at > now() and s.status = 'Aktif'`,
@@ -187,6 +188,14 @@ async function readStaff(): Promise<Staff | null> {
   );
   const row = rows[0];
   if (!row) return null;
+  // Sesi bergulir: selama dipakai, masa berlakunya diperpanjang lagi 14 jam (paling sering sekali per jam, supaya ringan).
+  // Jadi pengguna hanya keluar sendiri kalau 14 jam penuh tidak dipakai, bukan 14 jam sejak login.
+  if ((row as unknown as { perlu_segar?: boolean }).perlu_segar) {
+    try {
+      await db.query(`update sessions set expires_at = now() + interval '14 hours' where token = $1`, [token]);
+      setCookie(COOKIE, token, { path: "/", httpOnly: true, sameSite: "lax", secure: false, maxAge: 60 * 60 * 14 });
+    } catch { /* gagal menyegarkan tidak boleh menggagalkan permintaan */ }
+  }
   return {
     username: row.username,
     role: row.role,

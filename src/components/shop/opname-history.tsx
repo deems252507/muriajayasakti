@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { HasilBadge, ItemTitle, draftEntryText, MetaLine, Pager, StatusBadge, TONE, hasilTone, selisihClass, selisihText, waktuText } from "@/components/shop/opname-ui";
 import { confirmDialog } from "@/lib/confirm";
+import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { MarkWords, inputClass } from "@/components/shop/shell";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
 import { opnameApply, opnameDelete, opnameGetItem, opnameHistory } from "@/lib/shop/api";
@@ -45,24 +46,26 @@ export function OpnameHistory({
   /** Admin: boleh menghapus catatan riwayat. */
   canDelete: boolean;
 }) {
-  const [q, setQ] = useState("");
-  const [kategori, setKategori] = useState<string[]>([]);
+  const [q, setQ] = usePersistedState("opname:h:q", "");
+  const [kategori, setKategori] = usePersistedState<string[]>("opname:h:kategori", []);
   const [reload, setReload] = useState(0);
   const [del, setDel] = useState<OpnameLog | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [belumDiterapkan, setBelumDiterapkan] = useState(false);
+  const [belumDiterapkan, setBelumDiterapkan] = usePersistedState("opname:h:belum", false);
   const [selected, setSelected] = useState<number[]>([]);
   const [applying, setApplying] = useState(false);
   const [itemInfo, setItemInfo] = useState<OpnameItem | null>(null);
-  const [onlyDiff, setOnlyDiff] = useState(false);
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [page, setPage] = useState(1);
+  const [onlyDiff, setOnlyDiff] = usePersistedState("opname:h:diff", false);
+  const [dateFrom, setDateFrom] = usePersistedState("opname:h:dateFrom", "");
+  const [dateTo, setDateTo] = usePersistedState("opname:h:dateTo", "");
+  const [page, setPage, pageReady] = usePersistedPage("opname:h:page", [q, kategori, productId ?? null, onlyDiff, belumDiterapkan, dateFrom, dateTo]);
   const [data, setData] = useState<{ total: number; perPage: number; items: OpnameLog[] } | null>(null);
+  useClampPage(page, setPage, data?.total, data?.perPage);
   const [error, setError] = useState("");
   const dq = useDebounced(q.trim());
 
   useEffect(() => {
+    if (!pageReady) return;
     let alive = true;
     void opnameHistory({ data: { q: dq, kategori, productId, onlyDiff, belumDiterapkan, dateFrom, dateTo, page } })
       .then((res) => {
@@ -78,7 +81,7 @@ export function OpnameHistory({
     return () => {
       alive = false;
     };
-  }, [dq, kategori, productId, onlyDiff, belumDiterapkan, dateFrom, dateTo, page, reload]);
+  }, [pageReady, dq, kategori, productId, onlyDiff, belumDiterapkan, dateFrom, dateTo, page, reload]);
 
   // Riwayat satu barang: tampilkan juga data barangnya dari Master Data.
   useEffect(() => {

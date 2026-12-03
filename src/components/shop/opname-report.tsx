@@ -2,6 +2,7 @@ import { Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
+import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { OpnameRows } from "@/components/shop/opname-rows";
 import { Pager, filterLabel, type OpnameFilterKey } from "@/components/shop/opname-ui";
 import { inputClass } from "@/components/shop/shell";
@@ -20,18 +21,20 @@ const JENIS: Array<{ key: OpnameFilterKey; label: string }> = [
 ];
 
 export function OpnameReport({ categories }: { categories: string[] }) {
-  const [jenis, setJenis] = useState<OpnameFilterKey>("semua");
-  const [kategori, setKategori] = useState<string[]>([]);
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [page, setPage] = useState(1);
+  const [jenis, setJenis] = usePersistedState<OpnameFilterKey>("opname:r:jenis", "semua");
+  const [kategori, setKategori] = usePersistedState<string[]>("opname:r:kategori", []);
+  const [dateFrom, setDateFrom] = usePersistedState("opname:r:dateFrom", "");
+  const [dateTo, setDateTo] = usePersistedState("opname:r:dateTo", "");
+  const [page, setPage, pageReady] = usePersistedPage("opname:r:page", [jenis, kategori, dateFrom, dateTo]);
   const [data, setData] = useState<{ total: number; perPage: number; items: OpnameItem[] } | null>(null);
+  useClampPage(page, setPage, data?.total, data?.perPage);
   const [error, setError] = useState("");
   const [printing, setPrinting] = useState(false);
 
   const query = { filter: jenis, kategori, dateFrom, dateTo };
 
   useEffect(() => {
+    if (!pageReady) return;
     let alive = true;
     void opnameList({ data: { ...query, page } })
       .then((res) => {
@@ -46,7 +49,7 @@ export function OpnameReport({ categories }: { categories: string[] }) {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jenis, kategori, dateFrom, dateTo, page]);
+  }, [pageReady, jenis, kategori, dateFrom, dateTo, page]);
 
   async function cetak() {
     if (printing) return;

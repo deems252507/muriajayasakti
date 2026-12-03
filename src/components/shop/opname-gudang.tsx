@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { GudangHitungDialog } from "@/components/shop/gudang-hitung";
 import { Pager, QtyDus, StatusBadge, TONE, selisihClass, waktuText, type OpnameTone } from "@/components/shop/opname-ui";
 import { MarkWords, Panel, inputClass } from "@/components/shop/shell";
-import { usePersistedState } from "@/lib/persist";
+import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { gudangOpnameList } from "@/lib/shop/api";
 import type { GudangOpnameItem } from "@/lib/shop/types";
 
@@ -46,14 +46,16 @@ export function OpnameGudang({ canSave }: { canSave: boolean }) {
   const [q, setQ] = usePersistedState("opname:g:q", "");
   const [kategori, setKategori] = usePersistedState("opname:g:kategori", "");
   const [filter, setFilter] = usePersistedState<GFilter>("opname:g:filter", "semua");
-  const [page, setPage] = useState(1);
+  const [page, setPage, pageReady] = usePersistedPage("opname:g:page", [q, kategori, filter]);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState<GudangOpnameItem | null>(null);
   const dq = useDebounced(q.trim());
+  useClampPage(page, setPage, data?.total, data?.perPage);
 
   useEffect(() => {
+    if (!pageReady) return;
     let alive = true;
     void gudangOpnameList({ data: { q: dq, kategori, filter, page } })
       .then((res) => {
@@ -65,7 +67,7 @@ export function OpnameGudang({ canSave }: { canSave: boolean }) {
     return () => {
       alive = false;
     };
-  }, [dq, kategori, filter, page, tick]);
+  }, [pageReady, dq, kategori, filter, page, tick]);
 
   const reload = () => setTick((n) => n + 1);
   const pick = (key: GFilter) => {

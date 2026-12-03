@@ -1,7 +1,7 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePersistedState } from "@/lib/persist";
+import { useClampPage, usePersistedState } from "@/lib/persist";
 import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { toast } from "sonner";
 import { Pencil, Plus, Printer, RotateCcw, Trash2, Undo2 } from "lucide-react";
@@ -208,6 +208,7 @@ function PemasokPage() {
   const [page, setPage] = usePersistedState("pemasok:page", 1);
   const [total, setTotal] = useState(0);
   const [perPage, setPerPage] = useState(15);
+  useClampPage(page, setPage, total, perPage);
   const [open, setOpen] = usePersistedState("pemasok:form:open", false);
   const [viewing, setViewing] = useState<SupplierReceipt | null>(null);
   const [editingId, setEditingId] = usePersistedState<number | null>("pemasok:form:editingId", null);

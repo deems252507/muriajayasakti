@@ -2,6 +2,7 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
+import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { HASIL_LABEL, HasilBadge, ItemTitle, MetaLine, Pager, TONE, hasilTone, hitungHasil, newToken, selisihClass, selisihText, umurHari, waktuText } from "@/components/shop/opname-ui";
 import { inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
@@ -19,10 +20,10 @@ function useDebounced<T>(value: T, ms = 300) {
 
 /** Tab "Hitungan Sementara": semua barang yang sedang dihitung di beberapa lokasi, dikelompokkan per lokasi. */
 export function OpnameDraft({ categories, canSave, onOpen, onChanged }: { categories: string[]; canSave: boolean; onOpen: (id: number) => void; onChanged: () => void }) {
-  const [lokasi, setLokasi] = useState("");
-  const [q, setQ] = useState("");
-  const [kategori, setKategori] = useState<string[]>([]);
-  const [page, setPage] = useState(1);
+  const [lokasi, setLokasi] = usePersistedState("opname:d:lokasi", "");
+  const [q, setQ] = usePersistedState("opname:d:q", "");
+  const [kategori, setKategori] = usePersistedState<string[]>("opname:d:kategori", []);
+  const [page, setPage, pageReady] = usePersistedPage("opname:d:page", [lokasi, q, kategori]);
   const [reload, setReload] = useState(0);
   const [data, setData] = useState<{ total: number; perPage: number; lokasi: Array<{ lokasi: string; n: number }>; items: OpnameDraftItem[] } | null>(null);
   const [error, setError] = useState("");
@@ -30,8 +31,10 @@ export function OpnameDraft({ categories, canSave, onOpen, onChanged }: { catego
   const [busy, setBusy] = useState(false);
   const tokens = useRef(new Map<string, string>());
   const dq = useDebounced(q.trim());
+  useClampPage(page, setPage, data?.total, data?.perPage);
 
   useEffect(() => {
+    if (!pageReady) return;
     let alive = true;
     void opnameDraftList({ data: { lokasi, q: dq, kategori, page } })
       .then((res) => {
@@ -45,7 +48,7 @@ export function OpnameDraft({ categories, canSave, onOpen, onChanged }: { catego
     return () => {
       alive = false;
     };
-  }, [lokasi, dq, kategori, page, reload]);
+  }, [pageReady, lokasi, dq, kategori, page, reload]);
 
   useEffect(() => {
     setSelected([]);

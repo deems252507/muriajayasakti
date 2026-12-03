@@ -4,7 +4,7 @@ import { StockTable } from "@/components/shop/stock-table";
 import { Barcode, Download, Eye, History, Pencil, Plus, RotateCcw, Trash2, Truck, Upload, X } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePersistedState } from "@/lib/persist";
+import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { MultiFilter } from "@/components/shop/multi-filter";
 import { SortPicker, hideCategoryHeaders, groupsByMerek, DEFAULT_SORTS } from "@/components/shop/sort-picker";
@@ -80,8 +80,8 @@ function BarangPage() {
   const [merek, setMerek] = usePersistedState<string[]>("barang:merek", []);
   const [harga, setHarga] = usePersistedState("barang:harga", "");
   const [kategoriQ, setKategoriQ] = useState("");
-  const [page, setPage] = useState(1);
   const [sorts, setSorts] = usePersistedState<string[]>("barang:sorts", DEFAULT_SORTS);
+  const [page, setPage, pageReady] = usePersistedPage("barang:page", [q, dupOnly, sorts, kategori, merek, harga]);
   const [data, setData] = useState<{ total: number; items: Product[]; perPage: number; categories: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loadError, setLoadError] = useState("");
   // Form Tambah/Ubah ikut diingat selama tab terbuka, supaya isian tidak hilang kalau pindah menu.
@@ -96,6 +96,7 @@ function BarangPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const sheetInputRef = useRef<HTMLInputElement>(null);
   const [sheetChanges, setSheetChanges] = useState<SheetChanges | null>(null);
+  useClampPage(page, setPage, data?.total, data?.perPage);
   const comments = useComments("barang", (data?.items ?? []).map((i) => i.id));
   // Dari tag komentar: barang yang tidak tampil di halaman awal dicari lewat namanya, filter dikosongkan.
   useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setPage(1); setQ(t.label); });
@@ -125,6 +126,7 @@ function BarangPage() {
       .catch((error: Error) => { if (seq !== loadSeq.current) return; setLoadError(error.message || "Gagal memuat daftar barang."); });
   }
   useEffect(() => {
+    if (!pageReady) return;
     load(page);
     // Segarkan otomatis tiap 20 detik, hanya saat tab terlihat. Saat tab kembali dibuka, langsung disegarkan (onFocus).
     const timer = setInterval(() => { if (!importingRef.current && !document.hidden) load(page); }, 20000);
@@ -134,7 +136,7 @@ function BarangPage() {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [q, dupOnly, page, sorts, kategori, merek, harga]);
+  }, [pageReady, q, dupOnly, page, sorts, kategori, merek, harga]);
   // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
   useEffect(() => {
     if (!data?.mereks) return;

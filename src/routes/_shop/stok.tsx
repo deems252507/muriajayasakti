@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { useEffect, useState } from "react";
-import { usePersistedState } from "@/lib/persist";
+import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { SortPicker, hideCategoryHeaders, groupsByMerek, DEFAULT_SORTS, sortLabel } from "@/components/shop/sort-picker";
 import { inputClass, Panel } from "@/components/shop/shell";
@@ -26,12 +26,13 @@ function StokPage() {
   const [harga, setHarga] = usePersistedState("stok:harga", "");
   const [kategoriQ, setKategoriQ] = useState("");
   const [status, setStatus] = usePersistedState("stok:status", "");
-  const [page, setPage] = useState(1);
+  const [page, setPage, pageReady] = usePersistedPage("stok:page", [q, dupOnly, sorts, kategori, merek, harga, status]);
   const [data, setData] = useState<{ total: number; perPage: number; items: Product[]; categories: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [detail, setDetail] = useState<Product | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const [printCols, setPrintCols] = usePersistedState<string[]>("stok:printCols", [...DEFAULT_STOCK_COLUMNS]);
+  useClampPage(page, setPage, data?.total, data?.perPage);
   const comments = useComments("barang", (data?.items ?? []).map((i) => i.id));
   useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setStatus(""); setPage(1); setQ(t.label); });
 
@@ -55,10 +56,13 @@ function StokPage() {
       .catch((error: Error) => toast.error(error.message));
   }
   useEffect(() => {
+    if (!pageReady) return;
+    let alive = true;
     void listProducts({ data: { q, dupOnly, sorts, page, kategori, merek, status, harga } })
-      .then((res) => { setLoadError(""); setData(res); })
-      .catch((error: Error) => setLoadError(error.message || "Gagal memuat laporan stok."));
-  }, [q, dupOnly, sorts, page, kategori, merek, status, harga]);
+      .then((res) => { if (!alive) return; setLoadError(""); setData(res); })
+      .catch((error: Error) => { if (alive) setLoadError(error.message || "Gagal memuat laporan stok."); });
+    return () => { alive = false; };
+  }, [pageReady, q, dupOnly, sorts, page, kategori, merek, status, harga]);
   // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
   useEffect(() => {
     if (!data?.mereks) return;

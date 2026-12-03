@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, ClipboardCheck, FileText, Pencil, Search, Store, Trash2, Undo2, Warehouse, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readPersisted, removePersisted, usePersistedState, writePersisted } from "@/lib/persist";
+import { readPersisted, removePersisted, useClampPage, usePersistedPage, usePersistedState, writePersisted } from "@/lib/persist";
 import { toast } from "sonner";
 import { PageBar } from "@/components/shop/page-bar";
 import { StatusBadge } from "@/components/shop/alokasi-badge";
@@ -74,7 +74,7 @@ function AlokasiPage() {
   const [supplierId, setSupplierId] = usePersistedState("alokasi:supplierId", "");
   const [start, setStart] = usePersistedState("alokasi:start", "");
   const [end, setEnd] = usePersistedState("alokasi:end", "");
-  const [page, setPage] = useState(1);
+  const [page, setPage, pageReady] = usePersistedPage("alokasi:page", [q, filter, supplierId, start, end]);
   const [data, setData] = useState<ListData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -84,14 +84,14 @@ function AlokasiPage() {
   const rangeSalah = Boolean(start && end && start > end);
   const filterAktif = Boolean(dq || supplierId || start || end);
 
-  useEffect(() => setPage(1), [dq, filter, supplierId, start, end]);
+  useClampPage(page, setPage, data?.total, data?.perPage);
   // Notifikasi diklik saat halaman ini sudah terbuka: buka faktur yang dimaksud.
   useEffect(() => { if (faktur) setOpenId(faktur); }, [faktur]);
   // ?filter=... dari tautan menang atas pilihan tab yang diingat.
   useEffect(() => { if (filterParam) setFilter(filterParam); }, [filterParam]);
 
   useEffect(() => {
-    if (rangeSalah || !persistReady) return;
+    if (rangeSalah || !persistReady || !pageReady) return;
     let alive = true;
     setLoading(true);
     void alokasiList({ data: { filter, q: dq, page, supplierId: supplierId ? Number(supplierId) : 0, start, end } })
@@ -99,7 +99,7 @@ function AlokasiPage() {
       .catch((err: Error) => alive && setError(err.message))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [filter, dq, page, supplierId, start, end, rangeSalah, tick, persistReady]);
+  }, [filter, dq, page, supplierId, start, end, rangeSalah, tick, persistReady, pageReady]);
 
   // Daftar ikut segar saat ada perubahan dari notifikasi / perangkat lain (lencana menu memicu ini).
   useEffect(() => {

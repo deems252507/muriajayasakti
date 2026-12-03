@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { usePersistedState } from "@/lib/persist";
+import { usePersistedPage, usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -34,8 +34,7 @@ function PajakPage() {
 
   // Tampilan dibagi per halaman (per nota). Kartu total, Cetak PDF Semua Nota, dan Export CSV tetap mencakup SEMUA data periode.
   const PER_PAGE = 20;
-  const [page, setPage] = useState(1);
-  useEffect(() => { setPage(1); }, [start, end, jenis, kategori]);
+  const [page, setPage] = usePersistedPage("pajak:page", [start, end, jenis, kategori]);
 
   const dpp = rows.reduce((sum, row) => sum + Number(row.dpp), 0);
   const ppn = rows.reduce((sum, row) => sum + Number(row.nilai_pajak), 0);
