@@ -80,20 +80,20 @@ export function StockTable({
                 ) : null}
                 <tr {...rowProps?.(item)} className={`border-b border-slate-100 bg-white transition-colors hover:bg-blue-50/70 ${onOpen ? "cursor-pointer" : ""}`} onClick={onOpen ? () => onOpen(item) : undefined}>
                   <td className={`${td} min-w-[220px] max-w-[320px]`}>
-                    <div className="font-semibold leading-snug text-slate-900">
+                    <div className="text-base font-bold leading-snug text-slate-900">
                       <Mark text={item.nama} q={q} />
                     </div>
                     {item.merek || item.kodePajak ? (
                       <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                        {item.merek ? <span className="inline-block rounded bg-blue-100 px-1.5 py-px text-[11px] font-bold text-blue-800"><Mark text={item.merek} q={q} /></span> : null}
-                        {item.kodePajak ? <span className="inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[<Mark text={item.kodePajak} q={q} />]</span> : null}
+                        {item.merek ? <span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"><Mark text={item.merek} q={q} /></span> : null}
+                        {item.kodePajak ? <span className="inline-block rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-bold text-white">[<Mark text={item.kodePajak} q={q} />]</span> : null}
                       </div>
                     ) : null}
                   </td>
                   <td className={`${td} text-xs font-semibold text-slate-700`}><Mark text={item.kategori || "-"} q={q} /></td>
                   <td className={`${td} min-w-[150px]`}>
-                    <div className="whitespace-nowrap font-mono text-xs"><Mark text={item.partNumber || item.kode || "-"} q={q} /></div>
-                    {item.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-[11px] text-slate-500">Alt: <Mark text={item.partNumbersAlt} q={q} /></div> : null}
+                    <div className="whitespace-nowrap font-mono text-xs text-slate-700"><Mark text={item.partNumber || item.kode || "-"} q={q} /></div>
+                    {item.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-xs text-slate-600">Alt: <Mark text={item.partNumbersAlt} q={q} /></div> : null}
                   </td>
                   <td className={`${td} whitespace-nowrap bg-violet-50/40 text-center`} title="Stok di gudang (info, tidak ikut dijual lewat Kasir)">
                     {item.stokGudang != null ? (
