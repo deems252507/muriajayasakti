@@ -1,3 +1,4 @@
+import { EmptyState, SkeletonBlock } from "@/components/shop/states";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -148,10 +149,10 @@ function BarangTidakLakuPage() {
 
       <Panel>
         {error ? <p className="text-danger">{error}</p> : null}
-        {loading && !data ? <p className="py-8 text-center text-muted">Memuat…</p> : null}
+        {loading && !data ? <SkeletonBlock rows={7} /> : null}
         {data && !error ? (
           sorted.length === 0 ? (
-            <p className="py-10 text-center text-muted">{q ? "Tidak ada barang yang cocok dengan pencarian ini." : (sisaHari > 0 ? `Belum ada barang yang bisa dinilai untuk periode ${hari} hari. Cek lagi mulai ${tglSiap}.` : `Tidak ada barang yang tanpa transaksi selama ${hari} hari. Semua barang berstok masih bergerak.`)}</p>
+            <EmptyState title={q ? "Tidak ada barang yang cocok dengan pencarian ini." : (sisaHari > 0 ? `Belum ada barang yang bisa dinilai untuk periode ${hari} hari. Cek lagi mulai ${tglSiap}.` : `Tidak ada barang yang tanpa transaksi selama ${hari} hari. Semua barang berstok masih bergerak.`)} hint="Daftar ini terisi otomatis saat ada barang yang lama tidak bergerak." />
           ) : (
             <div className={loading ? "opacity-60 transition-opacity" : ""}>
               <div className="table-scroll">

@@ -1,3 +1,4 @@
+import { EmptyState, SkeletonBlock } from "@/components/shop/states";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -201,6 +202,7 @@ function PemasokPage() {
   const wide = useIsWide();
   const [suppliers, setSuppliers] = useState<Partner[]>([]);
   const [rows, setRows] = useState<SupplierReceipt[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [q, setQ, persistReady] = usePersistedState("pemasok:q", inv ?? "");
   const [supplierIds, setSupplierIds] = usePersistedState<number[]>("pemasok:supplierIds", []);
   const [start, setStart] = usePersistedState("pemasok:start", "");
@@ -233,7 +235,7 @@ function PemasokPage() {
 
   function load(nextPage = page) {
     void listSupplierReceipts({ data: { q, supplierIds, start, end, page: nextPage } })
-      .then((res) => { setRows(res.items as SupplierReceipt[]); setTotal(res.total); setPerPage(res.perPage); })
+      .then((res) => { setRows(res.items as SupplierReceipt[]); setTotal(res.total); setPerPage(res.perPage); setLoaded(true); })
       .catch((error: Error) => toast.error(error.message));
   }
 
@@ -431,7 +433,7 @@ function PemasokPage() {
       </Panel>
 
       <Panel className="overflow-x-auto">
-        {rows.length === 0 ? <p className="py-8 text-center text-sm text-muted">Belum ada barang masuk pemasok sesuai filter.</p> : null}
+        {!loaded ? <SkeletonBlock rows={7} /> : rows.length === 0 ? <EmptyState title="Belum ada faktur pembelian" hint={q || supplierIds.length || start || end ? "Tidak ada faktur yang cocok. Coba ubah filter atau tanggal." : "Klik Barang Masuk untuk mencatat penerimaan barang dari pemasok."} /> : null}
         {rows.length > 0 && !wide ? <div className="space-y-3">
             {rows.map((row) => (
               <div
@@ -467,6 +469,7 @@ function PemasokPage() {
               </div>
             ))}
           </div> : null}
+        {rows.length > 0 && wide ? <p className="mb-2 text-xs text-slate-600">Klik baris untuk melihat faktur.</p> : null}
         {rows.length > 0 && wide ? <div className="table-scroll"><table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
             <tr><th className="px-2 py-3">Tanggal</th><th className="px-2 py-3">Pemasok</th><th className="px-2 py-3">No. Invoice</th><th className="px-2 py-3">Barang</th><th className="px-2 py-3 text-center">Item</th><th className="px-2 py-3 text-center">Qty</th><th className="px-2 py-3 text-right">Nilai</th><th className="px-2 py-3">Alokasi</th><th className="px-2 py-3">Dicatat Oleh</th><th className="px-2 py-3">Aksi</th></tr>
@@ -477,7 +480,6 @@ function PemasokPage() {
                 key={row.id}
                 {...comments.row(row.id, `Barang masuk ${row.invoiceNo} · ${row.supplierName}`)}
                 className="cursor-pointer border-t border-line align-top"
-                title="Klik baris untuk melihat faktur"
                 onClick={() => { if (!window.getSelection()?.toString()) setViewing(row); }}
               >
                 <td className="px-2 py-3 whitespace-nowrap">{tglPendek(row.receivedAt)}</td>

@@ -78,7 +78,7 @@ export function StockTable({
                     <td colSpan={8} className="border-y border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-extrabold tracking-wide text-blue-900">{category.toUpperCase()}</td>
                   </tr>
                 ) : null}
-                <tr {...rowProps?.(item)} className={`border-b border-slate-100 bg-white transition-colors hover:bg-blue-50/70 ${onOpen ? "cursor-pointer" : ""}`} title={onOpen ? "Klik baris untuk melihat detail" : undefined} onClick={onOpen ? () => onOpen(item) : undefined}>
+                <tr {...rowProps?.(item)} className={`border-b border-slate-100 bg-white transition-colors hover:bg-blue-50/70 ${onOpen ? "cursor-pointer" : ""}`} onClick={onOpen ? () => onOpen(item) : undefined}>
                   <td className={`${td} min-w-[220px] max-w-[320px]`}>
                     <div className="font-semibold leading-snug text-slate-900">
                       <Mark text={item.nama} q={q} />

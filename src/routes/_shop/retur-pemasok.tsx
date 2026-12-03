@@ -438,7 +438,7 @@ function ReturPemasokPage() {
               {rows.map((row) => {
                 const invoices = [...new Set(row.items.map((item) => item.invoiceNo))];
                 return (
-                  <tr key={row.id} className="cursor-pointer border-t border-line align-top" title="Klik baris untuk melihat surat retur" onClick={() => { if (!window.getSelection()?.toString()) setViewing(row); }}>
+                  <tr key={row.id} className="cursor-pointer border-t border-line align-top" onClick={() => { if (!window.getSelection()?.toString()) setViewing(row); }}>
                     <td className="px-2 py-3 whitespace-nowrap">{tglPendek(row.returnedAt)}</td>
                     <td className="px-2 py-3 font-semibold">{row.supplierName}</td>
                     <td className="px-2 py-3 font-mono text-xs font-bold">{row.returNo}</td>

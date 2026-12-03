@@ -1,3 +1,4 @@
+import { EmptyState, TableSkeleton } from "@/components/shop/states";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
@@ -295,7 +296,7 @@ function RiwayatPage() {
                 </tr>
                 );
               })}
-              {items.length === 0 ? <tr><td colSpan={8} className="py-8 text-center text-sm text-muted">Tidak ada barang ditemukan. Coba kata lain, kurangi filter, atau ubah tanggal.</td></tr> : null}
+              {data === null ? <TableSkeleton rows={6} cols={8} /> : items.length === 0 ? <tr><td colSpan={8}><EmptyState title="Belum ada barang yang cocok" hint="Coba kata lain, kurangi filter, atau ubah tanggal." /></td></tr> : null}
             </tbody>
           </table>
         </div>
@@ -320,7 +321,7 @@ function RiwayatPage() {
                 const nomor = String(inv.nomor);
                 const src = String(inv.source);
                 return (
-                  <tr key={nomor} {...comments.row(nomor, `Nota ${nomor}`)} title="Klik untuk melihat isi nota" onClick={() => bukaDetail(nomor)} className="cursor-pointer border-t border-line align-top transition-colors hover:bg-blue-50">
+                  <tr key={nomor} {...comments.row(nomor, `Nota ${nomor}`)} onClick={() => bukaDetail(nomor)} className="cursor-pointer border-t border-line align-top transition-colors hover:bg-blue-50">
                     <td className="px-3 py-3">
                       <span className={`mr-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${src === "Manual" ? "bg-amber-100 text-amber-800" : src === "Retur" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{src || "Kasir"}</span>
                       <span className="font-bold"><MarkWords text={nomor} q={q} /></span>
@@ -358,7 +359,7 @@ function RiwayatPage() {
                   </tr>
                 );
               })}
-              {items.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-sm text-muted">Tidak ada transaksi ditemukan. Coba ubah kata pencarian atau filter tanggal.</td></tr> : null}
+              {data === null ? <TableSkeleton rows={6} cols={7} /> : items.length === 0 ? <tr><td colSpan={7}><EmptyState title="Belum ada transaksi yang cocok" hint="Coba ubah kata pencarian atau filter tanggal." /></td></tr> : null}
             </tbody>
           </table>
         </div>
@@ -431,7 +432,7 @@ function RiwayatPage() {
                 ) : null}
                 {me.role === "Admin" ? (
                   <ExpandGroup align="start" className="mt-2"><ExpandButton variant="danger" label="Hapus Transaksi" icon={<Trash2 />} onClick={async () => {
-                    if (!(await confirmDialog(String(inv.source) === "Kasir" ? "Hapus nota ini beserta retur yang terkait? Stok dan uang laci dikembalikan." : "Hapus transaksi ini dan kembalikan stok?", { title: "Hapus transaksi?", danger: true }))) return;
+                    if (!(await confirmDialog(String(inv.source) === "Kasir" ? `Hapus nota ${String(inv.nomor)} beserta retur yang terkait? Stok dan uang laci dikembalikan.` : `Hapus transaksi ${String(inv.nomor)} dan kembalikan stok?`, { title: "Hapus transaksi?", danger: true }))) return;
                     void removeInvoice({ data: { nomor: String(inv.nomor) } }).then(() => { toast.success(`Nota ${String(inv.nomor)} berhasil dihapus`, { description: "Stok dan kas yang terkait sudah dikembalikan." }); setOpen(""); load(); }).catch((error: Error) => toast.error(error.message));
                   }} /></ExpandGroup>
                 ) : null}
