@@ -55,8 +55,10 @@ export const getDashboard = createServerFn({ method: "GET" })
   });
 
 export const searchProducts = createServerFn({ method: "GET" })
-  .validator((input: { q: string; limit?: number; offset?: number }) => ({
+  .validator((input: { q: string; limit?: number; offset?: number; kategori?: string[]; merek?: string[] }) => ({
     q: String(input?.q ?? "").trim(),
+    kategori: Array.isArray(input?.kategori) ? input.kategori.map((v) => String(v)) : [],
+    merek: Array.isArray(input?.merek) ? input.merek.map((v) => String(v)) : [],
     // Hasil dimuat per potongan (default 50) dan sisanya diambil lewat offset saat daftar digulir; jumlah total ikut dikirim.
     limit: Math.min(Math.max(Number(input?.limit ?? 50) || 50, 1), 200),
     offset: Math.max(Number(input?.offset ?? 0) || 0, 0),
@@ -146,6 +148,13 @@ export const listMasters = createServerFn({ method: "GET" })
   .handler(async () => {
     const { listMasters: run } = await import("./logic.server");
     return run();
+  });
+
+export const listFilterBarang = createServerFn({ method: "GET" })
+  .validator((input: { kategori?: string[] }) => ({ kategori: Array.isArray(input?.kategori) ? input.kategori.map((v) => String(v)) : [] }))
+  .handler(async ({ data }) => {
+    const { listFilterBarang: run } = await import("./logic.server");
+    return run(data);
   });
 
 export const listKategoriBarang = createServerFn({ method: "GET" })

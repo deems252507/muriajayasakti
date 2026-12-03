@@ -655,23 +655,41 @@ export async function searchProducts(data: any) {
         total: rows.length,
       };
     }
-    if (data.q.length < 1) return { unit: null, exact: false, items: [] as Product[], total: 0 };
+    // Filter kategori / merek (boleh lebih dari satu, sama seperti Daftar Sparepart). "Tanpa Merek" = kolom merek kosong.
+    const katFilter: string[] = Array.isArray(data.kategori) ? data.kategori.map((v: unknown) => String(v).trim().toLowerCase()).filter(Boolean) : [];
+    const merekFilter: string[] = Array.isArray(data.merek) ? data.merek.map((v: unknown) => String(v).trim().toLowerCase()).filter(Boolean) : [];
+    const hasFilter = katFilter.length > 0 || merekFilter.length > 0;
+    if (data.q.length < 1 && !hasFilter) return { unit: null, exact: false, items: [] as Product[], total: 0 };
     // Kata dipisah spasi: "aki ns40z" cocok dengan "Aki FB BIASA - NS40Z ..." (tiap kata boleh ada di kolom mana saja).
     const tokens = String(data.q).split(/\s+/).filter(Boolean);
-    const cond = tokens
-      .map((_, i) => {
-        const n = i + 2;
-        return `(nama ilike $${n} or part_number ilike $${n} or part_numbers_alt ilike $${n} or kode ilike $${n} or merek ilike $${n} or kode_pajak ilike $${n} or kategori ilike $${n})`;
-      })
-      .join(" and ");
-    // $1 = limit, $2.. = kata, lalu offset, lalu parameter urutan relevansi. Semua parameter wajib terpakai di query.
+    const conds = tokens.map((_, i) => {
+      const n = i + 2;
+      return `(nama ilike $${n} or part_number ilike $${n} or part_numbers_alt ilike $${n} or kode ilike $${n} or merek ilike $${n} or kode_pajak ilike $${n} or kategori ilike $${n})`;
+    });
+    // $1 = limit, $2.. = kata, lalu offset, lalu parameter filter, lalu parameter urutan relevansi. Semua parameter wajib terpakai di query.
     const params: unknown[] = [data.limit, ...tokens.map((t) => `%${t}%`), data.offset ?? 0];
     const offsetN = params.length;
+    if (katFilter.length) {
+      params.push(katFilter);
+      conds.push(`lower(btrim(kategori)) = any($${params.length}::text[])`);
+    }
+    if (merekFilter.length) {
+      const named = merekFilter.filter((v) => v !== "tanpa merek");
+      const ors: string[] = [];
+      if (named.length) {
+        params.push(named);
+        ors.push(`lower(btrim(merek)) = any($${params.length}::text[])`);
+      }
+      if (merekFilter.includes("tanpa merek")) ors.push(`btrim(coalesce(merek, '')) = ''`);
+      conds.push(`(${ors.join(" or ")})`);
+    }
+    const cond = conds.length ? conds.join(" and ") : "true";
     const rank = relevanceCase(data.q, params);
+    const orderBy = tokens.length ? `${rank}, nama, id` : `lower(btrim(kategori)), nama, id`;
     const rows = await db.query(
       `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang, count(*) over() as total_count from products
        where ${cond}
-       order by ${rank}, nama, id
+       order by ${orderBy}
        limit $1 offset $${offsetN}`,
       params,
     );
@@ -1172,6 +1190,31 @@ export async function listMasters() {
 }
 
 /** Kategori barang yang dipakai di Daftar Sparepart: Pengaturan memakainya untuk menunjukkan kategori yang belum punya persentase pajak sendiri. */
+/** Pilihan filter Kategori & Merek untuk pencarian barang (mis. Transaksi Manual). Pilihan merek mengikuti kategori yang dipilih. */
+export async function listFilterBarang(data: any) {
+  await requireStaff();
+  const db = await sql();
+  const categories: string[] = Array.isArray(data?.kategori) ? data.kategori.map((v: unknown) => String(v).trim().toLowerCase()).filter(Boolean) : [];
+  const cats = await db.query<{ kategori: string }>(
+    `select distinct btrim(kategori) as kategori from products where btrim(coalesce(kategori, '')) <> '' order by 1`,
+  );
+  const katParams: unknown[] = [];
+  const katWhere = categories.length ? (katParams.push(categories), `and lower(btrim(kategori)) = any($1::text[])`) : "";
+  const mereksAll = await db.query<{ merek: string }>(
+    `select merek from (select distinct btrim(merek) as merek from products where btrim(coalesce(merek, '')) <> '' ${katWhere}) m order by lower(merek)`,
+    katParams,
+  );
+  const [tanpa] = await db.query<{ n: number }>(
+    `select count(*)::int as n from products where btrim(coalesce(merek, '')) = '' ${katWhere}`,
+    katParams,
+  );
+  return {
+    categories: cats.map((row) => String(row.kategori ?? "")).filter(Boolean),
+    mereks: mereksAll.map((row) => row.merek),
+    adaTanpaMerek: Number(tanpa?.n ?? 0) > 0,
+  };
+}
+
 export async function listKategoriBarang() {
   await requireStaff();
   const db = await sql();

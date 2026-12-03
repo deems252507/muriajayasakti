@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
-import { listPartners, manualNota, searchProducts } from "@/lib/shop/api";
+import { listFilterBarang, listPartners, manualNota, searchProducts } from "@/lib/shop/api";
+import { MultiFilter } from "@/components/shop/multi-filter";
 import { digits, grouped, rupiah, todayInput } from "@/lib/shop/format";
 import { PartnerPicker } from "@/components/shop/partner-picker";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
@@ -34,7 +35,11 @@ function ManualPage() {
   const me = Route.useRouteContext().me;
   const [q, setQ] = usePersistedState("manual:q", "");
   const [hits, setHits] = useState<Product[]>([]);
-  const paging = useSearchPaging(q, hits, setHits);
+  const [kategori, setKategori] = usePersistedState<string[]>("manual:kategori", []);
+  const [merek, setMerek] = usePersistedState<string[]>("manual:merek", []);
+  const [opsi, setOpsi] = useState<{ categories: string[]; mereks: string[]; adaTanpaMerek: boolean }>({ categories: [], mereks: [], adaTanpaMerek: false });
+  const adaFilter = kategori.length > 0 || merek.length > 0;
+  const paging = useSearchPaging(q, hits, setHits, { kategori, merek });
   const [activeHit, setActiveHit] = useState(0);
   const [items, setItems] = usePersistedState<Draft[]>("manual:items", []);
   const [tanggal, setTanggal] = usePersistedState("manual:tanggal", todayInput());
@@ -51,10 +56,14 @@ function ManualPage() {
   const qtyRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
-    if (q.trim().length < 1) return setHits([]);
-    const timer = setTimeout(() => void searchProducts({ data: { q } }).then((res) => { setHits(res.items); paging.setTotal(res.total); }).catch((error: Error) => toast.error(error.message)), 160);
+    if (q.trim().length < 1 && !adaFilter) { setHits([]); paging.setTotal(0); return; }
+    const timer = setTimeout(() => void searchProducts({ data: { q, kategori, merek } }).then((res) => { setHits(res.items); paging.setTotal(res.total); }).catch((error: Error) => toast.error(error.message)), 160);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, kategori, merek]);
+  // Pilihan merek mengikuti kategori yang dipilih (kategori OLI -> hanya merek yang ada di OLI).
+  useEffect(() => {
+    void listFilterBarang({ data: { kategori } }).then(setOpsi).catch(() => undefined);
+  }, [kategori]);
   useEffect(() => { setActiveHit(0); }, [hits]);
   useEffect(() => {
     if (me.role === "Owner" || me.role === "Kasir") return;
@@ -208,7 +217,7 @@ function ManualPage() {
           <input
             ref={searchRef}
             className="mt-3 h-14 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-lg font-semibold outline-none focus:border-blue-600"
-            placeholder="Cari nama / part number, lalu Enter"
+            placeholder={adaFilter ? "Persempit dengan nama / part number (boleh kosong)" : "Cari nama / part number, lalu Enter"}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
@@ -217,10 +226,15 @@ function ManualPage() {
               else if (e.key === "Enter" && hits[activeHit]) { e.preventDefault(); addItem(hits[activeHit], e.shiftKey); }
             }}
           />
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1"><MultiFilter allLabel="Semua Kategori" noun="kategori" options={opsi.categories} value={kategori} onChange={(next) => { setKategori(next); setMerek([]); }} /></div>
+            <div className="min-w-0 flex-1"><MultiFilter allLabel="Semua Merek" noun="merek" options={opsi.mereks} extraOption={opsi.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={setMerek} /></div>
+            {adaFilter ? <button type="button" className="h-11 shrink-0 rounded-lg border border-line bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => { setKategori([]); setMerek([]); }}>Reset filter</button> : null}
+          </div>
           <p className="mt-1 text-xs text-slate-600">Enter = tambah per {hits[activeHit]?.satuan || "satuan dasar"} · Shift+Enter = tambah per {hits[activeHit]?.satuanAlt || "satuan kedua"}.</p>
           <div className="mt-3 max-h-[72vh] min-h-[40vh] overflow-y-auto rounded-lg border-2 border-slate-300 bg-white">
-            {!q.trim() ? <p className="px-3 py-6 text-center text-sm text-slate-600">Hasil pencarian muncul di sini.</p> : null}
-            {q.trim() && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-slate-600">Barang tidak ditemukan.</p> : null}
+            {!q.trim() && !adaFilter ? <p className="px-3 py-6 text-center text-sm text-slate-600">Hasil pencarian muncul di sini. Pilih kategori / merek di atas untuk menyaring daftar.</p> : null}
+            {(q.trim() || adaFilter) && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-slate-600">Barang tidak ditemukan.</p> : null}
             {hits.length > 0 ? <p className="sticky top-0 z-10 border-b border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">{paging.total || hits.length} barang ditemukan</p> : null}
             {hits.map((item, index) => {
               const dusOk = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);

@@ -7,23 +7,26 @@ import type { Product } from "@/lib/shop/types";
  * Semua barang yang cocok tetap bisa dijangkau; hanya cara memuatnya yang bertahap supaya ringan.
  * Halaman memanggil setTotal(res.total) setiap kali hasil pertama tiba.
  */
-export function useSearchPaging(q: string, hits: Product[], setHits: Dispatch<SetStateAction<Product[]>>) {
+export function useSearchPaging(q: string, hits: Product[], setHits: Dispatch<SetStateAction<Product[]>>, filter?: { kategori?: string[]; merek?: string[] }) {
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
-  const live = useRef({ q, count: hits.length, total: 0 });
+  const live = useRef({ q, count: hits.length, total: 0, kategori: filter?.kategori ?? [], merek: filter?.merek ?? [] });
+  live.current.kategori = filter?.kategori ?? [];
+  live.current.merek = filter?.merek ?? [];
   live.current.q = q;
   live.current.count = hits.length;
   live.current.total = total;
   const busy = useRef(false);
 
   const loadMore = useCallback(async () => {
-    const { q: asked, count, total: all } = live.current;
-    if (busy.current || !asked.trim() || count >= all) return;
+    const { q: asked, count, total: all, kategori, merek } = live.current;
+    const key = JSON.stringify([asked, kategori, merek]);
+    if (busy.current || (!asked.trim() && !kategori.length && !merek.length) || count >= all) return;
     busy.current = true;
     setLoadingMore(true);
     try {
-      const res = await searchProducts({ data: { q: asked, offset: count } });
-      if (live.current.q !== asked) return; // kata kunci sudah berganti: buang hasil lama
+      const res = await searchProducts({ data: { q: asked, offset: count, kategori, merek } });
+      if (JSON.stringify([live.current.q, live.current.kategori, live.current.merek]) !== key) return; // kata kunci sudah berganti: buang hasil lama
       setHits((prev) => {
         const seen = new Set(prev.map((p) => p.id));
         return [...prev, ...res.items.filter((p) => !seen.has(p.id))];
