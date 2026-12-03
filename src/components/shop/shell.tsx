@@ -608,9 +608,11 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
                             aria-expanded={!collapsed}
                             disabled={mini}
                             tabIndex={mini ? -1 : 0}
-                            className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[10px] font-semibold tracking-[0.18em] whitespace-nowrap text-white/45 uppercase transition-colors hover:bg-white/10 hover:text-white/80"
+                            className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[11px] font-bold tracking-[0.14em] whitespace-nowrap uppercase transition-colors ${collapsed ? "text-white/40 hover:bg-white/10 hover:text-white/80" : "bg-white/[0.07] text-white/90 hover:bg-white/10"}`}
                           >
+                            {hasActive ? <span className="size-1.5 shrink-0 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.9)]" aria-hidden /> : null}
                             <span className="flex-1">{group.label}</span>
+                            {collapsed ? <span className="text-[10px] font-semibold tracking-normal text-white/35">{group.items.length}</span> : null}
                             {collapsed && groupBadge > 0 ? <span className="grid min-w-5 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold tracking-normal text-white">{groupBadge > 99 ? "99+" : groupBadge}</span> : null}
                             <ChevronDown className={`size-3.5 shrink-0 transition-transform ${collapsed ? "-rotate-90" : ""}`} />
                           </button>
@@ -618,7 +620,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
                       </div>
                     </div>
                     {showItems ? (
-                      <div className="flex flex-col gap-0.5">
+                      <div className={`flex flex-col gap-0.5 ${!single && !mini ? "mt-1 mb-2 ml-[18px] border-l-2 border-white/15 pl-2" : ""}`}>
                         {group.items.map((item) => {
                           const Icon = item.icon;
                           const active = navPath === item.to;
