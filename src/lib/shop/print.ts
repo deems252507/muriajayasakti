@@ -744,6 +744,43 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   );
 }
 
+export function printBarangTidakLaku(
+  items: Array<{ nama: string; kode?: string; partNumber?: string; partNumbersAlt?: string; kodePajak?: string; merek?: string; kategori?: string; stok: number; satuan: string; modal: number; terakhirKeluar: string; terakhirMasuk: string; hariDiam: number | null }>,
+  info: { periode: string; urutan: string; dataSejak?: string; jumlah: number; modal: number; terpotong?: boolean; q?: string },
+) {
+  if (!items.length) throw new Error("Tidak ada data laporan untuk dicetak.");
+  const tgl = (iso: string) => (iso ? new Date(iso).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Makassar" }) : "-");
+  const rp = (value: unknown) => `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
+  const rows = items
+    .map((item, index) => {
+      const chips = [
+        item.merek ? `<span class="chip">${esc(item.merek)}</span>` : "",
+        item.kodePajak ? `<span class="mono">[${esc(item.kodePajak)}]</span>` : "",
+      ].filter(Boolean).join(" ");
+      return `<tr>
+        <td class="c">${index + 1}</td>
+        <td><b>${esc(item.nama)}</b>${chips ? `<span class="sub">${chips}</span>` : ""}</td>
+        <td>${esc(item.kategori || "-")}</td>
+        <td class="mono">${esc(item.partNumber || item.kode || "-")}${item.partNumbersAlt ? `<span class="sub muted">Alt: ${esc(item.partNumbersAlt)}</span>` : ""}</td>
+        <td class="r b">${Number(item.stok).toLocaleString("id-ID")} ${esc(item.satuan)}</td>
+        <td class="r">${rp(item.modal)}</td>
+        <td>${item.terakhirKeluar ? esc(tgl(item.terakhirKeluar)) : '<span class="muted">Belum ada</span>'}</td>
+        <td>${item.terakhirMasuk ? esc(tgl(item.terakhirMasuk)) : '<span class="muted">-</span>'}</td>
+        <td class="c b neg">${item.hariDiam == null ? "-" : `${Number(item.hariDiam).toLocaleString("id-ID")} hari`}</td>
+      </tr>`;
+    })
+    .join("");
+  const judul = `BARANG TIDAK LAKU - TANPA TRANSAKSI ${info.periode.toUpperCase()}`;
+  openPrint(
+    judul,
+    `<style>table { font-size: 10.5px; } td, th { overflow-wrap: break-word; }</style>
+    <div class="doc-title"><div><h2>${esc(judul)}</h2><p>Urutan: ${esc(info.urutan)}${info.q ? ` · Pencarian: ${esc(info.q)}` : ""} · Dipantau sejak: ${esc(info.dataSejak ? tgl(info.dataSejak) : "-")}${info.terpotong ? ` · Hanya ${items.length.toLocaleString("id-ID")} barang pertama dicetak` : ""}</p></div></div>
+    <div class="stats"><div><span>Barang Tidak Laku</span><b>${Number(info.jumlah).toLocaleString("id-ID")}</b></div><div><span>Modal Tertahan</span><b>${rp(info.modal)}</b></div><div><span>Periode</span><b>${esc(info.periode)}</b></div></div>
+    <table><thead><tr><th class="c">No</th><th>Barang</th><th>Kategori</th><th>Part Number</th><th class="r">Stok</th><th class="r">Modal Tertahan</th><th>Terakhir Terjual</th><th>Terakhir Masuk</th><th class="c">Tanpa Transaksi</th></tr></thead><tbody>${rows}</tbody></table>`,
+    true,
+  );
+}
+
 export function printDebtReport(rows: Array<Record<string, unknown>>, start: string, end: string, status = "Semua") {
   if (!rows.length) throw new Error("Tidak ada data bon untuk dicetak.");
   const groups = new Map<string, Array<Record<string, unknown>>>();

@@ -1,19 +1,27 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Download } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { PageBar } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { listBarangTidakLaku, type BarangTidakLaku } from "@/lib/shop/api";
 import { grouped, rupiah } from "@/lib/shop/format";
+import { printBarangTidakLaku } from "@/lib/shop/print";
 
 export const Route = createFileRoute("/_shop/barang-tidak-laku")({ component: BarangTidakLakuPage });
 
 const PER_PAGE = 25;
-const PERIODE = [30, 60, 90, 120, 180, 365];
-type Urut = "lama" | "modal" | "nama";
+const PERIODE: { hari: number; label: string }[] = [
+  { hari: 14, label: "2 minggu (14 hari)" },
+  { hari: 30, label: "1 bulan (30 hari)" },
+  { hari: 60, label: "2 bulan (60 hari)" },
+  { hari: 90, label: "3 bulan (90 hari)" },
+];
+type Urut = "lama" | "stok_tinggi" | "stok_rendah" | "modal" | "nama";
+const DAY = 86400000;
+const URUTAN_LABEL: Record<Urut, string> = { lama: "Paling lama tidak laku", stok_tinggi: "Stok terbanyak", stok_rendah: "Stok tersedikit", modal: "Modal tertahan terbesar", nama: "Nama A-Z" };
 
 const tgl = (iso: string) => (iso ? new Date(iso).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Makassar" }) : "");
 
@@ -26,7 +34,7 @@ function hariClass(hari: number | null, batas: number) {
 
 function BarangTidakLakuPage() {
   const navigate = useNavigate();
-  const [hari, setHari] = usePersistedState("tl:hari", 90);
+  const [hari, setHari] = usePersistedState("tl:hari", 14);
   const [q, setQ] = usePersistedState("tl:q", "");
   const [urut, setUrut] = usePersistedState<Urut>("tl:urut", "lama");
   const [page, setPage, pageReady] = usePersistedPage("tl:page", [hari, q, urut]);
@@ -40,31 +48,27 @@ function BarangTidakLakuPage() {
     let alive = true;
     setLoading(true);
     const timer = setTimeout(() => {
-      void listBarangTidakLaku({ data: { hari, q } })
+      void listBarangTidakLaku({ data: { hari, q, urut } })
         .then((res) => { if (alive) { setData(res); setError(""); } })
         .catch((err: Error) => { if (alive) setError(err.message || "Gagal memuat laporan."); })
         .finally(() => { if (alive) setLoading(false); });
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
-  }, [pageReady, hari, q]);
+  }, [pageReady, hari, q, urut]);
 
-  const sorted = useMemo(() => {
-    const items = [...(data?.items ?? [])];
-    if (urut === "modal") items.sort((a, b) => b.modal - a.modal || a.nama.localeCompare(b.nama));
-    else if (urut === "nama") items.sort((a, b) => a.nama.localeCompare(b.nama, "id"));
-    // "lama": server sudah mengurutkan dari yang paling lama tidak ada transaksi (belum ada catatan di paling atas).
-    return items;
-  }, [data, urut]);
+  // Urutan sudah dikerjakan server (lihat listBarangTidakLaku), jadi di sini tinggal dipakai.
+  const sorted = useMemo(() => data?.items ?? [], [data]);
 
   useClampPage(page, setPage, data ? sorted.length : undefined, PER_PAGE);
   const current = Math.min(page, Math.max(1, Math.ceil(sorted.length / PER_PAGE)));
   const rows = sorted.slice((current - 1) * PER_PAGE, current * PER_PAGE);
 
-  // Data transaksi tercatat lebih pendek dari periode: sistem belum cukup lama untuk menilai.
-  const dataPendek = useMemo(() => {
-    if (!data?.dataSejak) return true;
-    return Date.now() - new Date(data.dataSejak).getTime() < hari * 86400000;
-  }, [data, hari]);
+  // Sistem dianggap "memantau" sejak transaksi pertama tercatat. Barang yang belum pernah bertransaksi dihitung diam sejak saat itu,
+  // jadi daftar baru terisi setelah masa pantau genap sesuai periode yang dipilih.
+  const mulai = data?.dataSejak ? new Date(data.dataSejak).getTime() : 0;
+  const hariPantau = mulai ? Math.max(0, Math.floor((Date.now() - mulai) / DAY)) : 0;
+  const sisaHari = mulai ? Math.max(0, hari - hariPantau) : 0;
+  const tglSiap = mulai ? tgl(new Date(mulai + hari * DAY).toISOString()) : "";
 
   function lihatBarang(nama: string) {
     try { sessionStorage.setItem("mjs-find", nama); } catch { /* abaikan */ }
@@ -74,8 +78,8 @@ function BarangTidakLakuPage() {
   function exportCsv() {
     if (!sorted.length) return;
     const lines = [
-      ["No", "Nama Barang", "Part Number", "Merek", "Kategori", "Stok", "Satuan", "Harga Beli", "Modal Tertahan", "Terakhir Terjual", "Terakhir Masuk", "Hari Tanpa Transaksi"],
-      ...sorted.map((r, i) => [i + 1, r.nama, r.partNumber, r.merek, r.kategori, r.stok, r.satuan, r.hargaBeli, r.modal, tgl(r.terakhirKeluar), tgl(r.terakhirMasuk), r.hariDiam ?? "belum ada catatan"]),
+      ["No", "Nama Barang", "Kode Pajak", "Part Number", "Part Number Alt", "Merek", "Kategori", "Stok", "Satuan", "Harga Beli", "Modal Tertahan", "Terakhir Terjual", "Terakhir Masuk", "Hari Tanpa Transaksi"],
+      ...sorted.map((r, i) => [i + 1, r.nama, r.kodePajak, r.partNumber || r.kode, r.partNumbersAlt, r.merek, r.kategori, r.stok, r.satuan, r.hargaBeli, r.modal, tgl(r.terakhirKeluar), tgl(r.terakhirMasuk), r.hariDiam ?? "belum ada catatan"]),
     ];
     const csv = lines.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
@@ -87,6 +91,23 @@ function BarangTidakLakuPage() {
     toast.success("File Excel (CSV) diunduh.");
   }
 
+  function cetak() {
+    if (!data) return;
+    try {
+      printBarangTidakLaku(sorted, {
+        periode: PERIODE.find((d) => d.hari === hari)?.label ?? `${hari} hari`,
+        urutan: URUTAN_LABEL[urut],
+        dataSejak: data.dataSejak,
+        jumlah: data.jumlah,
+        modal: data.modal,
+        terpotong: data.terpotong,
+        q: q.trim(),
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal mencetak");
+    }
+  }
+
   return (
     <div className="space-y-4">
       <Panel>
@@ -94,11 +115,13 @@ function BarangTidakLakuPage() {
         <p className="text-xs text-muted">Barang yang stok tokonya masih ada, tetapi tidak ada transaksi sama sekali (terjual, masuk, atau dipindah dari gudang) selama periode yang dipilih. Ini penanda untuk dicek: barangnya memang sepi, atau stok di sistem tidak sesuai kenyataan.</p>
         <div className="mt-3 grid gap-2 md:grid-cols-4">
           <select className={inputClass} aria-label="Tidak ada transaksi selama" value={hari} onChange={(e) => setHari(Number(e.target.value))}>
-            {PERIODE.map((d) => <option key={d} value={d}>Tanpa transaksi {d} hari</option>)}
+            {PERIODE.map((d) => <option key={d.hari} value={d.hari}>Tanpa transaksi {d.label}</option>)}
           </select>
-          <input className={`${inputClass} md:col-span-2`} placeholder="Cari nama, part number, merek, atau kategori" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className={`${inputClass} md:col-span-2`} placeholder="Cari nama, part number, alt, kode pajak, merek, atau kategori" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className={inputClass} aria-label="Urutan" value={urut} onChange={(e) => setUrut(e.target.value as Urut)}>
             <option value="lama">Paling lama tidak laku</option>
+            <option value="stok_tinggi">Stok terbanyak</option>
+            <option value="stok_rendah">Stok tersedikit</option>
             <option value="modal">Modal tertahan terbesar</option>
             <option value="nama">Nama A-Z</option>
           </select>
@@ -106,15 +129,19 @@ function BarangTidakLakuPage() {
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
           <div className="rounded-lg bg-rose-50 p-3"><p className="text-[10px] text-muted">Barang Tidak Laku</p><p className="num font-black text-rose-700">{data ? grouped(data.jumlah) : "-"}</p></div>
           <div className="rounded-lg bg-amber-50 p-3"><p className="text-[10px] text-muted">Modal Tertahan</p><p className="num font-black text-amber-700">{data ? rupiah(data.modal) : "-"}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Data transaksi tercatat sejak</p><p className="font-black">{data?.dataSejak ? tgl(data.dataSejak) : "-"}</p></div>
+          <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] text-muted">Mulai dipantau sejak</p><p className="font-black">{data?.dataSejak ? tgl(data.dataSejak) : "-"}{data?.dataSejak ? <span className="ml-1 text-[11px] font-semibold text-muted">({hariPantau} hari)</span> : null}</p></div>
           <div className="flex items-center">
             <ExpandGroup align="start" className="self-start">
               <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={exportCsv} disabled={!sorted.length} />
+              <ExpandButton size="md" label="Cetak / Simpan PDF" icon={<Printer />} onClick={cetak} disabled={!sorted.length} />
             </ExpandGroup>
           </div>
         </div>
-        {data && dataPendek ? (
-          <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Catatan transaksi di sistem baru ada sejak {data.dataSejak ? tgl(data.dataSejak) : "-"}, lebih singkat dari {hari} hari. Barang yang belum pernah tercatat bertransaksi bisa saja laku sebelum sistem dipakai, jadi baca daftar ini sebagai penanda untuk dicek, bukan kesimpulan.</p>
+        {data && !data.dataSejak ? (
+          <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Belum ada transaksi tercatat di sistem, jadi belum ada yang bisa dinilai.</p>
+        ) : null}
+        {data && data.dataSejak && sisaHari > 0 ? (
+          <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Sistem baru memantau {hariPantau} hari (sejak {tgl(data.dataSejak)}). Barang yang belum pernah bertransaksi baru bisa dinilai tidak laku {hari} hari setelah itu, yaitu mulai {tglSiap} ({sisaHari} hari lagi). Sebelum tanggal itu, daftar hanya berisi barang yang pernah bertransaksi lalu berhenti.</p>
         ) : null}
         {data?.terpotong ? <p className="mt-2 text-xs font-semibold text-amber-800">Hanya 3.000 barang pertama yang ditampilkan. Persempit dengan pencarian.</p> : null}
       </Panel>
@@ -124,14 +151,16 @@ function BarangTidakLakuPage() {
         {loading && !data ? <p className="py-8 text-center text-muted">Memuat…</p> : null}
         {data && !error ? (
           sorted.length === 0 ? (
-            <p className="py-10 text-center text-muted">{q ? "Tidak ada barang yang cocok dengan pencarian ini." : `Tidak ada barang yang tanpa transaksi selama ${hari} hari. Semua barang berstok masih bergerak.`}</p>
+            <p className="py-10 text-center text-muted">{q ? "Tidak ada barang yang cocok dengan pencarian ini." : (sisaHari > 0 ? `Belum ada barang yang bisa dinilai untuk periode ${hari} hari. Cek lagi mulai ${tglSiap}.` : `Tidak ada barang yang tanpa transaksi selama ${hari} hari. Semua barang berstok masih bergerak.`)}</p>
           ) : (
             <div className={loading ? "opacity-60 transition-opacity" : ""}>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-sm">
+                <table className="w-full min-w-[1000px] text-sm">
                   <thead className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">
                     <tr>
                       <th className="px-2 py-2">Barang</th>
+                      <th className="px-2 py-2">Kategori</th>
+                      <th className="px-2 py-2">Part Number</th>
                       <th className="px-2 py-2 text-right">Stok</th>
                       <th className="px-2 py-2 text-right">Modal Tertahan</th>
                       <th className="px-2 py-2">Terakhir Terjual</th>
@@ -143,13 +172,23 @@ function BarangTidakLakuPage() {
                   <tbody>
                     {rows.map((r) => (
                       <tr key={r.id} className="border-t border-line align-middle">
-                        <td className="px-2 py-2.5">
-                          <p className="font-bold">{r.nama}</p>
-                          <p className="text-[11px] text-muted">{[r.merek, r.partNumber, r.kategori].filter(Boolean).join(" · ")}</p>
+                        <td className="min-w-[220px] max-w-[320px] px-2 py-2.5">
+                          <div className="font-semibold leading-snug text-slate-900">{r.nama}</div>
+                          {r.merek || r.kodePajak ? (
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                              {r.merek ? <span className="inline-block rounded bg-blue-100 px-1.5 py-px text-[11px] font-bold text-blue-800">{r.merek}</span> : null}
+                              {r.kodePajak ? <span className="inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[{r.kodePajak}]</span> : null}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="px-2 py-2.5 text-xs font-semibold text-slate-700">{r.kategori || "-"}</td>
+                        <td className="min-w-[150px] px-2 py-2.5">
+                          <div className="whitespace-nowrap font-mono text-xs">{r.partNumber || r.kode || "-"}</div>
+                          {r.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-[11px] text-slate-500">Alt: {r.partNumbersAlt}</div> : null}
                         </td>
                         <td className="num px-2 py-2.5 text-right font-bold">{grouped(r.stok)} <span className="text-[11px] font-normal text-muted">{r.satuan}</span></td>
                         <td className="num px-2 py-2.5 text-right">{rupiah(r.modal)}</td>
-                        <td className="px-2 py-2.5">{r.terakhirKeluar ? tgl(r.terakhirKeluar) : <span className="text-muted">Belum pernah tercatat</span>}</td>
+                        <td className="px-2 py-2.5">{r.terakhirKeluar ? tgl(r.terakhirKeluar) : <span className="text-muted">Belum ada sejak dipantau</span>}</td>
                         <td className="px-2 py-2.5">{r.terakhirMasuk ? tgl(r.terakhirMasuk) : <span className="text-muted">-</span>}</td>
                         <td className="px-2 py-2.5 text-center">
                           <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold ${hariClass(r.hariDiam, hari)}`}>{r.hariDiam == null ? "Tidak diketahui" : `${grouped(r.hariDiam)} hari`}</span>

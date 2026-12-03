@@ -1392,12 +1392,12 @@ export const laporanGudang = createServerFn({ method: "GET" })
   });
 
 export type BarangTidakLaku = {
-  id: number; nama: string; partNumber: string; merek: string; kategori: string; satuan: string;
+  id: number; nama: string; kode: string; partNumber: string; partNumbersAlt: string; kodePajak: string; merek: string; kategori: string; satuan: string;
   stok: number; hargaBeli: number; modal: number; terakhirKeluar: string; terakhirMasuk: string; hariDiam: number | null;
 };
 
 export const listBarangTidakLaku = createServerFn({ method: "GET" })
-  .validator((input: { hari?: number; q?: string }) => ({ hari: Number(input?.hari ?? 90), q: String(input?.q ?? "") }))
+  .validator((input: { hari?: number; q?: string; urut?: string }) => ({ hari: Number(input?.hari ?? 90), q: String(input?.q ?? ""), urut: String(input?.urut ?? "lama") }))
   .handler(async ({ data }) => {
     const { listBarangTidakLaku: run } = await import("./logic.server");
     return run(data) as Promise<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak: string; terpotong: boolean }>;

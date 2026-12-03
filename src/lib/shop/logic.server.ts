@@ -6316,11 +6316,15 @@ export async function laporanGudang(data: { hari?: number }) {
 /**
  * Barang Tidak Laku: barang yang stok tokonya masih ada tetapi tidak ada transaksi sama sekali dalam N hari.
  * "Transaksi" = penjualan/barang keluar, barang masuk (manual atau faktur pemasok), dan pemindahan gudang ke toko.
- * Tanggal acuan = yang paling baru di antara semua itu dan tanggal barang dibuat, jadi barang yang baru masuk tidak ikut terdaftar.
+ * Tanggal acuan = yang paling baru di antara semua itu, tanggal barang dibuat, dan tanggal sistem mulai mencatat transaksi.
+ * Jadi barang yang belum pernah bertransaksi dihitung diam sejak sistem mulai dipakai (bukan dianggap diam selamanya),
+ * dan baru masuk daftar setelah masa pantaunya genap N hari.
  * Dihitung di database dalam satu query; angka untuk Dashboard hanya menghitung jumlahnya.
  */
 const TIDAK_LAKU_CTE = `
-  with keluar as (
+  with base as (
+    select least((select min(tanggal) from invoices), (select min(received_at) from supplier_receipts)) as t
+  ), keluar as (
     select l.product_id, max(i.tanggal) as t
     from invoice_lines l join invoices i on i.id = l.invoice_id
     where l.jenis = 'KELUAR' and l.product_id is not null
@@ -6337,9 +6341,9 @@ const TIDAK_LAKU_CTE = `
       select g.product_id, g.tanggal as t from gudang_log g where g.tipe = 'PINDAH'
     ) x group by x.product_id
   ), dasar as (
-    select p.id, p.nama, p.part_number, p.merek, p.kategori, p.satuan, p.stok, p.harga_beli,
+    select p.id, p.nama, p.kode, p.part_number, p.part_numbers_alt, p.kode_pajak, p.merek, p.kategori, p.satuan, p.stok, p.harga_beli,
            k.t as terakhir_keluar, m.t as terakhir_masuk, p.dibuat_pada,
-           greatest(k.t, m.t, p.dibuat_pada) as acuan
+           greatest(k.t, m.t, p.dibuat_pada, (select t from base)) as acuan
     from products p
     left join keluar k on k.product_id = p.id
     left join masuk m on m.product_id = p.id
@@ -6348,7 +6352,7 @@ const TIDAK_LAKU_CTE = `
 
 function cleanHari(value: unknown) {
   const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(730, Math.max(7, n)) : 90;
+  return Number.isFinite(n) ? Math.min(730, Math.max(14, n)) : 90;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -6358,30 +6362,46 @@ export async function listBarangTidakLaku(data: any) {
   const db = await sql();
   const hari = cleanHari(data?.hari);
   const params: unknown[] = [hari];
-  const where = [`(acuan is null or acuan < now() - make_interval(days => $1::int))`];
+  const where = [`acuan < now() - make_interval(days => $1::int)`];
   const q = String(data?.q ?? "").trim();
   if (q) {
-    const kata = kataClause(q, params, (n) => `(nama ilike $${n} or part_number ilike $${n} or merek ilike $${n} or kategori ilike $${n})`);
+    const kata = kataClause(q, params, (n) => `(nama ilike $${n} or part_number ilike $${n} or part_numbers_alt ilike $${n} or kode ilike $${n} or kode_pajak ilike $${n} or merek ilike $${n} or kategori ilike $${n})`);
     if (kata) where.push(kata);
   }
+  // Urutan dipilih di server (bukan di browser) supaya "stok tertinggi/terkecil" benar di seluruh barang, bukan hanya 3.000 yang tampil.
+  const ORDER: Record<string, string> = {
+    lama: "acuan asc, lower(nama)",
+    stok_tinggi: "stok desc, lower(nama)",
+    stok_rendah: "stok asc, lower(nama)",
+    modal: "modal desc, lower(nama)",
+    nama: "lower(nama)",
+  };
+  const urut = ORDER[String(data?.urut ?? "")] ? String(data.urut) : "lama";
   const rows = await db.query<Record<string, unknown>>(
     `${TIDAK_LAKU_CTE}
-     select id, nama, part_number, merek, kategori, satuan, stok, harga_beli,
-            (stok::numeric * harga_beli::numeric) as modal,
-            terakhir_keluar, terakhir_masuk, acuan,
-            case when acuan is null then null else floor(extract(epoch from (now() - acuan)) / 86400)::int end as hari_diam
-     from dasar
-     where ${where.join(" and ")}
-     order by acuan asc nulls first, lower(nama)
+     select * from (
+       select id, nama, kode, part_number, part_numbers_alt, kode_pajak, merek, kategori, satuan, stok, harga_beli,
+              (stok::numeric * harga_beli::numeric) as modal,
+              terakhir_keluar, terakhir_masuk, acuan,
+              floor(extract(epoch from (now() - acuan)) / 86400)::int as hari_diam,
+              count(*) over() as total_semua,
+              sum(stok::numeric * harga_beli::numeric) over() as modal_semua
+       from dasar
+       where ${where.join(" and ")}
+     ) t
+     order by ${ORDER[urut]}
      limit 3000`,
     params,
   );
-  const [info] = await db.query<{ sejak: unknown }>(`select min(tanggal) as sejak from invoices`);
+  const [info] = await db.query<{ sejak: unknown }>(`select least((select min(tanggal) from invoices), (select min(received_at) from supplier_receipts)) as sejak`);
   const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : "");
   const items = rows.map((r) => ({
     id: Number(r.id),
     nama: String(r.nama ?? ""),
+    kode: String(r.kode ?? ""),
     partNumber: String(r.part_number ?? ""),
+    partNumbersAlt: String(r.part_numbers_alt ?? ""),
+    kodePajak: String(r.kode_pajak ?? ""),
     merek: String(r.merek ?? ""),
     kategori: String(r.kategori ?? ""),
     satuan: String(r.satuan ?? ""),
@@ -6395,11 +6415,12 @@ export async function listBarangTidakLaku(data: any) {
   return {
     hari,
     items,
-    jumlah: items.length,
-    modal: items.reduce((sum, row) => sum + row.modal, 0),
+    // Jumlah dan modal dihitung dari SEMUA barang yang cocok, bukan hanya yang tampil (maks. 3.000).
+    jumlah: rows.length ? Number(rows[0].total_semua ?? 0) : 0,
+    modal: rows.length ? Number(rows[0].modal_semua ?? 0) : 0,
     // Awal data transaksi yang tercatat: kalau lebih pendek dari periode, hasilnya perlu dibaca hati-hati.
     dataSejak: iso(info?.sejak),
-    terpotong: rows.length >= 3000,
+    terpotong: rows.length > 0 && Number(rows[0].total_semua ?? 0) > rows.length,
   };
 }
 
@@ -6413,7 +6434,7 @@ export async function countBarangTidakLaku(data: { hari?: number } | undefined) 
     `${TIDAK_LAKU_CTE}
      select count(*)::int as jumlah, coalesce(sum(stok::numeric * harga_beli::numeric), 0) as modal
      from dasar
-     where acuan is null or acuan < now() - make_interval(days => $1::int)`,
+     where acuan < now() - make_interval(days => $1::int)`,
     [hari],
   );
   return { hari, jumlah: Number(row?.jumlah ?? 0), modal: Number(row?.modal ?? 0) };
