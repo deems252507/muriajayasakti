@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { countBarangTidakLaku, getDashboard } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
-import { CountUp, Donut, MiniBars, Sparkline, StoreIllustration, TrendChart } from "@/components/shop/dash-widgets";
+import { CountUp, Donut, MiniBars, pctText, Sparkline, TrendChart } from "@/components/shop/dash-widgets";
 
 export const Route = createFileRoute("/_shop/dashboard")({ component: DashboardPage });
 
@@ -205,6 +205,7 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
     return () => { alive = false; };
   }, []);
 
+  const [activeSlice, setActiveSlice] = useState<number | null>(null);
   const weekTotals = data.week.map((day) => day.total);
   const yesterday = data.week.length > 1 ? data.week[data.week.length - 2].total : 0;
   const masukSeries = [...data.recentIn].reverse().slice(-7).map((item) => item.qty);
@@ -220,7 +221,10 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
 
   return (
     <div className="space-y-4">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-900 via-blue-700 to-blue-600 p-5 text-white shadow-[0_14px_40px_rgba(29,78,216,0.28)] md:px-7 md:py-6">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-950 via-blue-700 to-sky-500 p-5 text-white shadow-[0_14px_40px_rgba(29,78,216,0.28)] md:px-7 md:py-6">
+        <div className="pointer-events-none absolute -top-24 right-1/4 size-72 rounded-full bg-sky-300/30 blur-3xl" aria-hidden />
+        <div className="pointer-events-none absolute -right-16 -bottom-28 size-80 rounded-full bg-indigo-400/40 blur-3xl" aria-hidden />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_20%,rgba(255,255,255,0.18),transparent_45%)]" aria-hidden />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center">
           <div className="flex min-w-0 items-center gap-4 lg:gap-5">
             <span className="hidden size-20 shrink-0 place-items-center rounded-2xl bg-white/15 sm:grid"><TrendingUp className="size-10" aria-hidden /></span>
@@ -230,7 +234,6 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
               <p className="mt-1 text-sm text-blue-100">Pantau penjualan, stok, kasir, dan kinerja operasional toko Anda.</p>
             </div>
           </div>
-          <StoreIllustration className="pointer-events-none -my-4 ml-auto hidden h-40 shrink-0 xl:block" />
           {readOnly ? <p className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-blue-50 lg:ml-auto">Mode Owner: lihat laporan saja, tanpa tambah, simpan, atau hapus.</p> : (
             <div className="flex flex-wrap gap-2.5 lg:ml-auto">
               <Link to="/kasir" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-blue-800 shadow-sm hover:bg-blue-50"><ShoppingCart className="size-4" aria-hidden />Transaksi Penjualan</Link>
@@ -285,14 +288,20 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
           <SectionHeader icon={Package} title="Ringkasan Stok" hint="Kondisi persediaan saat ini" />
           <div className="p-5">
             <div className="flex flex-col items-center gap-5 sm:flex-row">
-              <Donut slices={slices} total={data.products} centerLabel="Total Item" />
+              <Donut slices={slices} total={data.products} centerLabel="Total Item" active={activeSlice} onActive={setActiveSlice} />
               <ul className="w-full space-y-3 text-sm">
-                {slices.map((slice) => (
-                  <li key={slice.label} className="flex items-center gap-2.5">
+                {slices.map((slice, i) => (
+                  <li
+                    key={slice.label}
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 transition ${activeSlice === i ? "bg-slate-100" : ""}`}
+                    onMouseEnter={() => setActiveSlice(i)}
+                    onMouseLeave={() => setActiveSlice(null)}
+                    onClick={() => setActiveSlice(activeSlice === i ? null : i)}
+                  >
                     <span className="size-3 shrink-0 rounded-full" style={{ background: slice.color }} aria-hidden />
                     <span className="min-w-0 flex-1 text-slate-700">{slice.label}</span>
                     <b className="num text-slate-900">{slice.value.toLocaleString("id-ID")}</b>
-                    <span className="num w-12 text-right text-xs text-slate-600">({pctOf(slice.value)}%)</span>
+                    <span className="num w-16 text-right text-xs text-slate-600">({pctText(slice.value, data.products)})</span>
                   </li>
                 ))}
               </ul>
@@ -391,32 +400,31 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
         </section>
       </div>
 
-      <section className={`p-5 ${CARD}`}>
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="font-extrabold text-slate-900">Stok Menipis & Perlu Perhatian</h3>
-            <p className="mt-1 text-xs text-slate-600">Barang yang sebaiknya segera diperiksa / dibeli</p>
-          </div>
-          <Link to="/barang" className="text-xs font-bold text-accent">Lihat Stok</Link>
-        </div>
-        {data.low.length === 0 ? <p className="py-6 text-center text-xs font-semibold text-emerald-600">Semua stok dalam kondisi aman.</p> : (
-          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {data.low.map((item) => {
+      <section className={`overflow-hidden ${CARD}`}>
+        <SectionHeader
+          icon={TriangleAlert}
+          title="Stok Menipis & Perlu Perhatian"
+          hint="Barang yang sebaiknya segera diperiksa / dibeli"
+          right={<Link to="/barang" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-blue-900 hover:bg-blue-50">Lihat Stok <ArrowRight className="size-3.5" aria-hidden /></Link>}
+        />
+        {data.low.length === 0 ? <p className="py-8 text-center text-sm font-semibold text-emerald-600">Semua stok dalam kondisi aman.</p> : (
+          <ul className="grid divide-slate-100 md:grid-cols-2 md:divide-x">
+            {data.low.map((item, index) => {
               const habis = item.stok <= 0;
+              const pn = item.partNumber && item.partNumber !== item.nama ? item.partNumber : "";
               return (
-                <div key={item.id} className={`flex items-center justify-between gap-3 rounded-xl border border-l-4 p-3 ${habis ? "border-red-200 border-l-red-600 bg-red-50" : "border-amber-200 border-l-amber-500 bg-amber-50"}`}>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold">{item.nama}</p>
-                    <p className="truncate font-mono text-xs font-semibold text-slate-600">{item.partNumber || "-"}</p>
+                <li key={item.id} className="flex items-center gap-3 border-b border-slate-100 px-5 py-3 hover:bg-slate-50">
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${habis ? "bg-red-100 text-red-600" : "bg-amber-100 text-amber-600"}`}>{index + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-slate-900">{item.nama}</p>
+                    {pn ? <p className="truncate font-mono text-xs text-slate-600">{pn}</p> : null}
                   </div>
-                  <div className="text-right">
-                    <p className={`text-sm font-black ${habis ? "text-danger" : "text-orange-500"}`}>{item.stok} {item.satuan}</p>
-                    <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-extrabold ${habis ? "bg-red-600 text-white" : "bg-amber-500 text-white"}`}>{habis ? "HABIS" : "KRITIS"}</span>
-                  </div>
-                </div>
+                  <span className={`num shrink-0 text-sm font-black ${habis ? "text-red-600" : "text-orange-500"}`}>{item.stok} {item.satuan}</span>
+                  <span className={`w-16 shrink-0 rounded-full py-1 text-center text-[11px] font-extrabold ${habis ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>{habis ? "HABIS" : "KRITIS"}</span>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </section>
     </div>

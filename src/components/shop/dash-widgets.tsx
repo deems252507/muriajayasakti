@@ -60,9 +60,10 @@ function smoothPath(pts: Array<{ x: number; y: number }>) {
 }
 
 function compact(n: number) {
-  if (n >= 1_000_000_000) return `${+(n / 1_000_000_000).toFixed(1)}M`;
-  if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1).replace(".", ",")}jt`;
-  if (n >= 1_000) return `${+(n / 1_000).toFixed(0)}rb`;
+  const trim = (v: number) => v.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+  if (n >= 1_000_000_000) return `${trim(n / 1_000_000_000)}M`;
+  if (n >= 1_000_000) return `${trim(n / 1_000_000)}jt`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}rb`;
   return String(Math.round(n));
 }
 
@@ -185,8 +186,13 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
 
 export type DonutSlice = { label: string; value: number; color: string };
 
-/** Diagram lingkaran (donut) stok; potongan tumbuh halus saat dashboard dibuka. */
-export function Donut({ slices, total, centerLabel }: { slices: DonutSlice[]; total: number; centerLabel: string }) {
+/** Persen dengan satu desimal, format Indonesia (33,2%). */
+export function pctText(value: number, total: number) {
+  return `${(total > 0 ? (value / total) * 100 : 0).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+}
+
+/** Diagram lingkaran (donut) stok; potongan tumbuh halus saat dashboard dibuka. Sentuh/arahkan ke warna untuk melihat jumlah dan persennya di tengah. */
+export function Donut({ slices, total, centerLabel, active, onActive }: { slices: DonutSlice[]; total: number; centerLabel: string; active: number | null; onActive: (index: number | null) => void }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const raf = requestAnimationFrame(() => setReady(true));
@@ -195,16 +201,19 @@ export function Donut({ slices, total, centerLabel }: { slices: DonutSlice[]; to
   const r = 70;
   const c = 2 * Math.PI * r;
   const sum = slices.reduce((s, x) => s + x.value, 0);
+  const visible = slices.filter((x) => x.value > 0).length;
   let offset = 0;
   const count = useCountUp(total);
+  const on = active !== null ? slices[active] : null;
   return (
-    <div className="relative size-44 shrink-0 sm:size-48">
-      <svg viewBox="0 0 180 180" className="size-full -rotate-90" aria-hidden>
+    <div className="relative size-44 shrink-0 sm:size-48" onMouseLeave={() => onActive(null)}>
+      <svg viewBox="0 0 180 180" className="size-full -rotate-90" role="img" aria-label="Diagram kondisi stok">
         <circle cx="90" cy="90" r={r} fill="none" stroke="#e2e8f0" strokeWidth="22" />
-        {sum > 0 ? slices.map((s) => {
+        {sum > 0 ? slices.map((s, i) => {
           const len = (s.value / sum) * c;
-          const gap = s.value > 0 && slices.filter((x) => x.value > 0).length > 1 ? 3 : 0;
-          const el = (
+          const gap = s.value > 0 && visible > 1 ? 3 : 0;
+          const isOn = active === i;
+          const el = s.value > 0 ? (
             <circle
               key={s.label}
               cx="90"
@@ -212,55 +221,33 @@ export function Donut({ slices, total, centerLabel }: { slices: DonutSlice[]; to
               r={r}
               fill="none"
               stroke={s.color}
-              strokeWidth="22"
+              strokeWidth={isOn ? 28 : 22}
+              opacity={active !== null && !isOn ? 0.45 : 1}
               strokeDasharray={`${ready ? Math.max(0, len - gap) : 0} ${c}`}
               strokeDashoffset={-offset}
-              style={{ transition: "stroke-dasharray 1.1s cubic-bezier(0.2, 0.7, 0.2, 1)" }}
+              style={{ transition: "stroke-dasharray 1.1s cubic-bezier(0.2, 0.7, 0.2, 1), stroke-width 0.2s, opacity 0.2s", cursor: "pointer" }}
+              onMouseEnter={() => onActive(i)}
+              onClick={() => onActive(active === i ? null : i)}
             />
-          );
+          ) : null;
           offset += len;
           return el;
         }) : null}
       </svg>
-      <div className="absolute inset-0 grid place-content-center text-center">
-        <p className="num text-3xl font-black text-slate-900">{Math.round(count).toLocaleString("id-ID")}</p>
-        <p className="text-sm font-semibold text-slate-600">{centerLabel}</p>
+      <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+        {on ? (
+          <>
+            <p className="text-xs font-bold" style={{ color: on.color }}>{on.label}</p>
+            <p className="num text-3xl font-black text-slate-900">{pctText(on.value, total)}</p>
+            <p className="num text-sm font-semibold text-slate-600">{on.value.toLocaleString("id-ID")} item</p>
+          </>
+        ) : (
+          <>
+            <p className="num text-3xl font-black text-slate-900">{Math.round(count).toLocaleString("id-ID")}</p>
+            <p className="text-sm font-semibold text-slate-600">{centerLabel}</p>
+          </>
+        )}
       </div>
     </div>
-  );
-}
-
-/** Ilustrasi toko untuk banner Dashboard. */
-export function StoreIllustration({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 320 170" className={className} aria-hidden>
-      <ellipse cx="160" cy="160" rx="150" ry="9" fill="#0b2a7a" opacity="0.35" />
-      {/* awan */}
-      <g fill="#fff" opacity="0.9">
-        <ellipse cx="62" cy="40" rx="26" ry="11" /><ellipse cx="80" cy="34" rx="18" ry="11" /><ellipse cx="48" cy="38" rx="14" ry="9" />
-        <ellipse cx="268" cy="30" rx="22" ry="9" /><ellipse cx="282" cy="26" rx="14" ry="9" />
-      </g>
-      {/* pohon */}
-      <rect x="26" y="112" width="6" height="40" rx="2" fill="#7c4a1e" />
-      <circle cx="29" cy="100" r="22" fill="#22a05a" /><circle cx="18" cy="112" r="14" fill="#2db56a" /><circle cx="40" cy="110" r="14" fill="#1c8c4c" />
-      <rect x="290" y="118" width="6" height="34" rx="2" fill="#7c4a1e" />
-      <circle cx="293" cy="108" r="18" fill="#22a05a" /><circle cx="283" cy="118" r="11" fill="#2db56a" />
-      {/* gedung */}
-      <rect x="82" y="62" width="156" height="92" rx="6" fill="#dbe9ff" />
-      <rect x="82" y="62" width="156" height="92" rx="6" fill="none" stroke="#fff" strokeWidth="2" />
-      {/* tenda belang */}
-      <path d="M74 66 L96 22 H224 L246 66 Z" fill="#fff" />
-      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-        <path key={i} d={`M${74 + i * 21.5} 66 L${96 + i * 16} 22 H${112 + i * 16} L${95.5 + i * 21.5} 66 Z`} fill={i % 2 === 0 ? "#1d4ed8" : "#fff"} opacity={i % 2 === 0 ? 1 : 0} />
-      ))}
-      <path d="M74 66 Q85 78 96 66 Q107 78 118 66 Q129 78 140 66 Q151 78 162 66 Q173 78 184 66 Q195 78 206 66 Q217 78 228 66 Q239 78 246 66" fill="#fff" stroke="#c7d7f5" strokeWidth="1" />
-      {/* jendela & pintu */}
-      <rect x="98" y="90" width="42" height="40" rx="4" fill="#3b82f6" /><rect x="98" y="90" width="42" height="40" rx="4" fill="none" stroke="#fff" strokeWidth="3" />
-      <path d="M119 90 V130 M98 110 H140" stroke="#fff" strokeWidth="2" />
-      <rect x="180" y="90" width="42" height="40" rx="4" fill="#3b82f6" /><rect x="180" y="90" width="42" height="40" rx="4" fill="none" stroke="#fff" strokeWidth="3" />
-      <path d="M201 90 V130 M180 110 H222" stroke="#fff" strokeWidth="2" />
-      <rect x="148" y="94" width="24" height="60" rx="3" fill="#1e40af" /><circle cx="166" cy="126" r="1.8" fill="#fff" />
-      <rect x="82" y="150" width="156" height="6" rx="3" fill="#b9cdf2" />
-    </svg>
   );
 }

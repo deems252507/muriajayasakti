@@ -393,7 +393,7 @@ function KasirPage() {
             : "Shift belum terhubung. Admin harus membuka shift untuk akun kasir ini dulu."}</span>
         </p>
         <div className="mt-4 flex items-center justify-between">
-          <h3 className="text-lg font-extrabold text-blue-950">Keranjang Belanja</h3>
+          <h3 className="flex items-center gap-2 text-lg font-extrabold text-blue-950">Keranjang Belanja{cart.length > 0 ? <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-sm font-extrabold text-blue-700">{cart.length} item</span> : null}</h3>
           <button className="rounded-xl border border-blue-900 bg-white px-4 text-sm! font-bold text-blue-950 hover:bg-slate-50" onClick={() => setCart([])}>Kosongkan</button>
         </div>
         <div className="mt-3">
@@ -416,10 +416,11 @@ function KasirPage() {
         </div>
         <ul className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 xl:max-h-[26rem]">
           {cart.length === 0 ? <li className="p-5 text-center text-sm text-slate-500">Keranjang kosong</li> : null}
-          {cart.map((line) => (
+          {cart.map((line, lineNo) => (
             <li key={line.key} className="row-hover-flat border-b border-slate-200 bg-white p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+              <div className="flex items-start justify-between gap-2.5">
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-blue-600 text-sm font-black text-white" aria-label={`Item nomor ${lineNo + 1}`}>{lineNo + 1}</span>
+                <div className="min-w-0 flex-1">
                   <p className="text-base leading-snug font-bold text-slate-900">{line.nama}</p>
                   {line.kodePajak ? <span className="mt-1 inline-block rounded bg-slate-200 px-2 py-0.5 font-mono text-xs font-bold text-slate-800">[{line.kodePajak}]</span> : null}
                   {!line.custom && line.satuanAlt && !line.locked ? (
