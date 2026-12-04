@@ -19,6 +19,12 @@ import type { OpnameItem } from "@/lib/shop/types";
 const th = "whitespace-nowrap px-3 py-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-600";
 const td = "px-3 py-2.5 align-middle";
 
+/** Stok sistem sudah disamakan dengan hasil fisik (Sesuaikan otomatis aktif): kolom Fisik tidak perlu mengulang angka yang sama. */
+const samaSistem = (item: OpnameItem) => item.stokFisik != null && item.stokFisik === item.stok;
+const FisikSama = () => <span className="text-xs font-semibold text-emerald-700">✓ Sama dengan sistem</span>;
+const SelisihLama = ({ item }: { item: OpnameItem }) =>
+  samaSistem(item) && item.selisih && item.stokSebelum != null ? <span className="block text-[11px] font-medium text-slate-500">sebelumnya {item.stokSebelum.toLocaleString("id-ID")} {item.satuan || "Pcs"}</span> : null;
+
 function actionLabel(item: OpnameItem, canSave: boolean) {
   if (!canSave) return "Lihat Detail";
   if (item.statusCek === "BELUM_DICEK") return "Cek Barang";
@@ -89,8 +95,8 @@ export function OpnameRows({
               <DraftTag item={item} />
               <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
                 <Cell label="Stok Sistem" node={<QtyDus item={item} value={item.stok} className="!items-center text-sm font-extrabold" />} />
-                <Cell label="Stok Fisik" node={checked ? <QtyDus item={item} value={item.stokFisik ?? 0} className="text-sm font-extrabold" /> : <span className="text-sm font-extrabold text-slate-900">-</span>} dim={stale} />
-                <Cell label="Selisih" node={checked ? <QtyDus item={item} value={item.selisih ?? 0} signed showUnit={false} valueClass={`text-sm font-extrabold ${selisihClass(item.selisih)}`} /> : <span className="text-sm font-extrabold text-slate-900">-</span>} dim={stale} />
+                <Cell label="Stok Fisik" node={checked ? (samaSistem(item) ? <FisikSama /> : <QtyDus item={item} value={item.stokFisik ?? 0} className="text-sm font-extrabold" />) : <span className="text-sm font-extrabold text-slate-900">-</span>} dim={stale} />
+                <Cell label="Selisih" node={checked ? <><QtyDus item={item} value={item.selisih ?? 0} signed showUnit={false} valueClass={`text-sm font-extrabold ${selisihClass(item.selisih)}`} /><SelisihLama item={item} /></> : <span className="text-sm font-extrabold text-slate-900">-</span>} dim={stale} />
               </div>
               <GudangInfo item={item} onGo={onGoGudang} className="mt-2" />
               <div className="mt-2 flex items-center justify-between gap-2">
@@ -167,8 +173,8 @@ export function OpnameRows({
                     {item.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-[11px] text-slate-500">Alt: <MarkWords text={item.partNumbersAlt} q={q} /></div> : null}
                   </td>
                   <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center`}><QtyDus item={item} value={item.stok} /></td>
-                  <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.stokFisik ?? 0} /> : "-"}</td>
-                  <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.selisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.selisih)} /> : "-"}</td>
+                  <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? (samaSistem(item) ? <FisikSama /> : <QtyDus item={item} value={item.stokFisik ?? 0} />) : "-"}</td>
+                  <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <><QtyDus item={item} value={item.selisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.selisih)} /><SelisihLama item={item} /></> : "-"}</td>
                   <td className={`${td} whitespace-nowrap bg-amber-50 text-center`} onClick={(e) => e.stopPropagation()}><GudangInfo item={item} onGo={onGoGudang} compact /></td>
                   <td className={`${td} text-center`}><StatusBadge status={item.statusCek} /></td>
                   <td className={`${td} text-center`}><HasilBadge hasil={item.hasil} stale={stale} /></td>
