@@ -93,6 +93,7 @@ button:not([aria-label]):not(.size-5):not(.btn-inline):not(.qty-btn):not(.btn-ti
       [role="tab"],
       [role="menuitem"],
       summary[class*="rounded"],
+      summary.pill-ctl,
       a[href][class*="rounded"],
       label[class*="cursor-pointer"][class*="rounded"],
       div[class*="cursor-pointer"][class*="rounded-lg"]
@@ -120,7 +121,7 @@ button:not([aria-label]):not(.size-5):not(.btn-inline):not(.qty-btn):not(.btn-ti
 /* Tombol teks (tanpa kotak): garis bawah + warna, bukan cincin */
 @media (hover: hover) {
   button.btn-inline:not(:disabled):hover,
-  :where(label, summary)[class*="cursor-pointer"]:not([class*="rounded"]):hover {
+  :where(label, summary)[class*="cursor-pointer"]:not([class*="rounded"]):not(.pill-ctl):hover {
     box-shadow: none;
     transform: none;
     text-decoration: underline;
@@ -812,6 +813,18 @@ td {
 }
 .pill-ctl:hover {
   border-color: #cbd5e1;
+}
+/* Sama seperti tombol Reset: cincin biru + terangkat saat disentuh (menimpa shadow bawaan pill) */
+@media (hover: hover) {
+  summary.pill-ctl:hover,
+  button.pill-ctl:not(:disabled):hover {
+    box-shadow:
+      inset 0 0 0 999px rgba(15, 23, 42, 0.14),
+      0 0 0 1px #fff,
+      0 0 0 3px var(--color-accent, #1d4ed8),
+      0 6px 14px rgba(15, 23, 42, 0.22);
+    transform: translateY(-1px);
+  }
 }
 .stat-pill {
   display: inline-flex;
