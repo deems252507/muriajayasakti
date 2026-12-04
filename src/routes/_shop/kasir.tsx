@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { Plus, RotateCcw, Trash2 } from "lucide-react";
-import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
+import { BadgePercent, CheckCircle2, Info, Plus, RotateCcw, ScanBarcode, Search, Store, Trash2, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
@@ -282,8 +281,10 @@ function KasirPage() {
   return (
     <div className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:pb-0 xl:grid-cols-[minmax(0,1fr)_440px]">
       <Panel className="min-w-0">
+        <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-700" aria-hidden />
         <input
-          className={`${inputClass} h-14! rounded-2xl! border-2! border-slate-300! text-base! shadow-sm`}
+          className={`${inputClass} h-14! rounded-2xl! border! border-slate-200! pl-12! text-base! shadow-sm`}
           placeholder="Ketik nama, part, kategori (oli), atau scan barcode..."
           value={q}
           onChange={(e) => onSearchChange(e.target.value)}
@@ -307,19 +308,20 @@ function KasirPage() {
             }).catch((err: Error) => toast.error(err.message));
           }}
         />
+        </div>
         {camera ? (
           <div className="relative mt-3 overflow-hidden rounded-lg bg-slate-900">
             <div id="kasir-qr" className="min-h-48 w-full" />
             <button className="absolute top-2 right-2 rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white" onClick={() => setCamera(false)}>Tutup Kamera</button>
           </div>
         ) : null}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
           {me.role !== "Kasir" ? (
-            <button className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50" onClick={() => setProductOpen(true)}>+ Tambah Baru</button>
+            <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm! font-bold text-blue-800 shadow-sm hover:bg-blue-100" onClick={() => setProductOpen(true)}><Plus className="size-5" aria-hidden />Tambah Baru</button>
           ) : null}
-          <button className="inline-flex h-10 items-center justify-center rounded-xl border border-purple-200 bg-purple-50 px-3 text-xs font-bold text-purple-700 hover:bg-purple-100" onClick={() => setCustomOpen(true)}>Jasa / Item Custom</button>
-          {!camera ? <button className="inline-flex h-10 items-center justify-center rounded-xl border border-green-200 bg-green-50 px-3 text-xs font-bold text-green-700 hover:bg-green-100" onClick={() => setCamera(true)}>Scan Barcode (Kamera)</button> : null}
-          <Link to="/retur" className="ml-auto inline-flex h-10 items-center justify-center rounded-xl bg-red-100 px-3 text-xs font-bold text-red-600">Proses Retur/Tukar</Link>
+          <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-4 text-sm! font-bold text-purple-700 shadow-sm hover:bg-purple-100" onClick={() => setCustomOpen(true)}><Wrench className="size-5" aria-hidden />Jasa / Item Custom</button>
+          {!camera ? <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 text-sm! font-bold text-green-700 shadow-sm hover:bg-green-100" onClick={() => setCamera(true)}><ScanBarcode className="size-5" aria-hidden />Scan Barcode (Kamera)</button> : null}
+          <Link to="/retur" className="ml-auto inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-600 shadow-sm hover:bg-red-100"><RotateCcw className="size-5" aria-hidden />Proses Retur/Tukar</Link>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {hits.map((item) => {
@@ -366,27 +368,33 @@ function KasirPage() {
           <MoreHits paging={paging} count={hits.length} className="col-span-full" />
         </div>
       </Panel>
-      <Panel className={`${cartOpen ? "fixed inset-x-0 bottom-0 z-40 flex max-h-[90dvh] overflow-y-auto rounded-b-none! rounded-t-3xl!" : "hidden"} flex-col lg:sticky lg:inset-x-auto lg:top-24 lg:bottom-auto lg:z-auto lg:flex lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:rounded-2xl! ${metode === "Bon" ? "ring-2 ring-red-500" : ""}`}>
+      <Panel className={`${cartOpen ? "fixed inset-x-0 bottom-0 z-40 flex max-h-[90dvh] overflow-y-auto rounded-b-none! rounded-t-3xl!" : "hidden"} flex-col lg:sticky lg:inset-x-auto lg:top-24 lg:bottom-auto lg:z-auto lg:flex lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:rounded-2xl! overflow-x-hidden p-0! sm:p-0! ${metode === "Bon" ? "ring-2 ring-red-500" : ""}`}>
+        <div className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-r from-blue-700 to-blue-600 px-5 py-3.5 text-white">
+          <span className="flex items-center gap-3 text-base font-extrabold tracking-wide"><span className="grid size-9 place-items-center rounded-xl bg-white/15"><Store className="size-5" aria-hidden /></span>KASIR (SHIFT)</span>
+          <span className={`size-3 rounded-full ring-4 ring-white/25 ${shiftId ? "bg-green-400" : "bg-slate-300"}`} aria-hidden />
+        </div>
+        <div className="px-4 pt-4 pb-4 sm:px-5">
         <div className="mb-3 flex items-center justify-between lg:hidden">
           <span className="text-base font-extrabold">Keranjang &amp; Pembayaran</span>
           <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold" onClick={() => setCartOpen(false)}>Tutup</button>
         </div>
-        <Field label="Kasir (Shift)">
-          <select className={`${inputClass} font-bold text-blue-600`} value={shiftId} onChange={(e) => setShiftId(e.target.value)} disabled={me.role === "Kasir"}>
+        <label className="block">
+          <select className={`${inputClass} h-12! font-bold text-blue-700`} value={shiftId} onChange={(e) => setShiftId(e.target.value)} disabled={me.role === "Kasir"}>
             {shifts.length === 0 ? <option value="">Tidak ada shift aktif</option> : null}
             {shifts.map((shift) => (
               <option key={shift.id} value={shift.id}>{shift.shift} · {shift.cashierName}</option>
             ))}
           </select>
-        </Field>
-        <p className={`mt-2 rounded-lg px-3 py-2 text-xs ${shiftId ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
-          {shiftId
+        </label>
+        <p className={`mt-3 flex items-start gap-3 rounded-xl border px-3 py-2.5 text-xs leading-snug ${shiftId ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+          <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-white ${shiftId ? "bg-emerald-500" : "bg-amber-500"}`}><Info className="size-4" aria-hidden /></span>
+          <span>{shiftId
             ? `Terhubung ke laci ${shifts.find((s) => s.id === shiftId)?.shift || "shift"}. Penjualan ${me.role === "Kasir" ? "kasir" : "admin"} masuk ke kas shift ini. Kas laci ${rupiah(drawers[shiftId] ?? 0)}.`
-            : "Shift belum terhubung. Admin harus membuka shift untuk akun kasir ini dulu."}
+            : "Shift belum terhubung. Admin harus membuka shift untuk akun kasir ini dulu."}</span>
         </p>
-        <div className="mt-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Keranjang Belanja</h3>
-          <button className="text-[10px] text-red-500" onClick={() => setCart([])}>Kosongkan</button>
+        <div className="mt-4 flex items-center justify-between">
+          <h3 className="text-lg font-extrabold text-blue-950">Keranjang Belanja</h3>
+          <button className="rounded-xl border border-blue-900 bg-white px-4 text-sm! font-bold text-blue-950 hover:bg-slate-50" onClick={() => setCart([])}>Kosongkan</button>
         </div>
         <div className="mt-3">
           <Field label="Pelanggan">
@@ -406,7 +414,7 @@ function KasirPage() {
             </select>
           </Field>
         </div>
-        <ul className="mt-3 max-h-56 overflow-y-auto xl:max-h-80 rounded-lg border border-slate-100">
+        <ul className="mt-3 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 xl:max-h-80">
           {cart.length === 0 ? <li className="p-4 text-center text-xs text-slate-400">Keranjang kosong</li> : null}
           {cart.map((line) => (
             <li key={line.key} className="row-hover-flat border-b border-slate-100 p-2">
@@ -476,19 +484,19 @@ function KasirPage() {
           ))}
         </ul>
         <div className="mt-3 space-y-3 border-t border-slate-200 pt-2">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Metode Pembayaran</p>
-              <ExpandGroup align="end"><ExpandButton icon={<RotateCcw />} label="Reset" onClick={() => { setMetode("Tunai"); setBayar(""); setBank(""); setDiskon(""); }} /></ExpandGroup>
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase">Metode Pembayaran</p>
+              <button type="button" className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-sm! font-bold text-slate-800 shadow-sm hover:bg-slate-50" onClick={() => { setMetode("Tunai"); setBayar(""); setBank(""); setDiskon(""); }}><RotateCcw className="size-4" aria-hidden />Reset</button>
             </div>
-            <div className="mb-3 grid grid-cols-4 gap-1.5">
+            <div className="mb-3 grid grid-cols-4 gap-2">
               {([
-                ["Tunai", "bg-green-500"],
+                ["Tunai", "bg-green-600"],
                 ["Transfer", "bg-blue-500"],
                 ["Split", "bg-indigo-500"],
                 ["Bon", "bg-red-500"],
               ] as const).map(([item, color]) => (
-                <button key={item} className={`rounded-md py-3 text-xs font-bold lg:py-2 ${metode === item ? `${color} text-white` : "border border-slate-200 bg-white text-slate-600"}`} onClick={() => setMetode(item)}>{item}</button>
+                <button key={item} className={`rounded-xl py-3 text-sm! font-bold ${metode === item ? `${color} text-white shadow-md` : "border border-slate-200 bg-white text-slate-700 shadow-sm"}`} onClick={() => setMetode(item)}>{item}</button>
               ))}
             </div>
             {metode === "Tunai" ? (
@@ -496,13 +504,13 @@ function KasirPage() {
                 <Field label="Uang Diterima (Tunai)">
                   <input className={`${inputClass} num text-right font-bold text-green-600`} inputMode="numeric" value={bayar} onChange={(e) => setBayar(grouped(digits(e.target.value)))} />
                 </Field>
-                <div className="flex gap-1.5">
-                  <button type="button" className="flex-1 rounded-md bg-slate-200 py-2.5 text-xs font-bold lg:py-1.5" onClick={() => setBayar(grouped(total))}>Uang Pas</button>
+                <div className="flex gap-2">
+                  <button type="button" className="flex-1 rounded-xl bg-slate-200/80 py-3 text-sm! font-bold text-slate-800 hover:bg-slate-200" onClick={() => setBayar(grouped(total))}>Uang Pas</button>
                   {[50000, 100000, 200000].map((nominal) => (
-                    <button key={nominal} type="button" className="flex-1 rounded-md bg-slate-200 py-2.5 text-xs font-bold lg:py-1.5" onClick={() => setBayar(grouped(nominal))}>{nominal / 1000}K</button>
+                    <button key={nominal} type="button" className="flex-1 rounded-xl bg-slate-200/80 py-3 text-sm! font-bold text-slate-800 hover:bg-slate-200" onClick={() => setBayar(grouped(nominal))}>{nominal / 1000}K</button>
                   ))}
                 </div>
-                <div className="flex justify-between rounded-lg border border-green-100 bg-green-50 p-2 text-sm">
+                <div className="flex justify-between rounded-xl border border-green-100 bg-green-50 px-3 py-2.5 text-sm">
                   <span className="font-medium text-green-600">Kembalian:</span>
                   <span className="num font-bold text-green-700">{rupiah(Math.max(kembalian, 0))}</span>
                 </div>
@@ -538,29 +546,27 @@ function KasirPage() {
             ) : null}
             {metode === "Bon" ? <div className="rounded-lg border border-red-100 bg-red-50 p-3 text-center text-xs font-medium text-red-700">Transaksi ini akan tercatat sebagai HUTANG (Bon).</div> : null}
           </div>
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2">
               <span className="text-slate-500">Total Item: <b className="text-slate-800">{cart.reduce((sum, line) => sum + line.qty, 0)}</b></span>
               <span>Subtotal: <b className="num">{rupiah(subtotal)}</b></span>
             </div>
-            <label className="flex items-center justify-between rounded-lg border border-orange-200 bg-white p-3">
-              <span className="font-medium text-orange-600">Diskon (Rp):</span>
-              <input className="num w-28 border-b border-orange-300 bg-transparent text-right font-bold text-red-600 outline-none" inputMode="numeric" value={diskon} onChange={(e) => setDiskon(grouped(digits(e.target.value)))} />
+            <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+              <BadgePercent className="size-5 shrink-0 text-slate-500" aria-hidden />
+              <span className="shrink-0 font-medium text-slate-600">Diskon (Rp)</span>
+              <input className="num min-w-0 flex-1 bg-transparent text-right font-bold text-red-600 outline-none" inputMode="numeric" value={diskon} onChange={(e) => setDiskon(grouped(digits(e.target.value)))} />
             </label>
-            <div className="flex items-center justify-between">
-              <span className="font-semibold">Total Bayar:</span>
-              <span className="num text-2xl font-extrabold text-red-600">{rupiah(total)}</span>
-            </div>
           </div>
-          <div className="sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-4 backdrop-blur">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-600">Total Bayar</span>
-              <span className="num text-xl font-extrabold text-red-600">{rupiah(total)}</span>
+          <div className="sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-4 backdrop-blur sm:-mx-5 sm:-mb-4 sm:px-5">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-base font-extrabold text-blue-950">Total Bayar</span>
+              <span className="num text-3xl font-extrabold text-red-600">{rupiah(total)}</span>
             </div>
-            <button className="w-full rounded-xl bg-green-600 p-4 text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" disabled={busy || !shiftId || cart.length === 0 || (metode === "Tunai" && bayarNum < total) || (metode === "Split" && (bayarNum <= 0 || bayarNum >= total || !bank)) || (metode === "Transfer" && !bank) || (metode === "Bon" && customer === "Umum")} onClick={() => void pay()}>
-            {busy ? "Menyimpan..." : metode === "Bon" ? "Simpan Bon (Hutang)" : "Proses Bayar & Simpan"}
+            <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-500 p-4 text-base! font-bold text-white shadow-md hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy || !shiftId || cart.length === 0 || (metode === "Tunai" && bayarNum < total) || (metode === "Split" && (bayarNum <= 0 || bayarNum >= total || !bank)) || (metode === "Transfer" && !bank) || (metode === "Bon" && customer === "Umum")} onClick={() => void pay()}>
+            <CheckCircle2 className="size-5" aria-hidden />{busy ? "Menyimpan..." : metode === "Bon" ? "Simpan Bon (Hutang)" : "Proses Bayar & Simpan"}
           </button>
           </div>
+        </div>
         </div>
       </Panel>
       {cartOpen ? <div className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden" onClick={() => setCartOpen(false)} /> : null}

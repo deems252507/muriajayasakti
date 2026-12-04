@@ -917,3 +917,35 @@ td {
     font-size: 0.78rem;
   }
 }
+
+/* ==========================================================================
+   Tab / pilihan segmen (Stok Gudang, Stok Opname, Alokasi Faktur, Mitra, Riwayat, dll):
+   tab yang sedang dibuka berwarna biru penuh, tab lain polos tanpa garis,
+   supaya langsung kelihatan sedang berada di tab yang mana.
+   ========================================================================== */
+[class*="bg-slate-100"][class*=" p-1"]:not(.chat-scope *) {
+  border: 1px solid #d3dce8;
+  background: #eef2f7;
+}
+[class*="bg-slate-100"][class*=" p-1"]:not(.chat-scope *) > button {
+  border: 0 !important;
+  background: transparent !important;
+  color: #334155 !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+[class*="bg-slate-100"][class*=" p-1"]:not(.chat-scope *) > button[aria-selected="true"],
+[class*="bg-slate-100"][class*=" p-1"]:not(.chat-scope *) > button[aria-pressed="true"],
+[class*="bg-slate-100"][class*=" p-1"]:not(.chat-scope *) > button[class*="bg-white"] {
+  background: var(--color-accent, #1d4ed8) !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.35) !important;
+}
+@media (hover: hover) {
+  [class*="bg-slate-100"][class*=" p-1"]:not(.chat-scope *) > button:not([aria-selected="true"]):not([aria-pressed="true"]):not([class*="bg-white"]):not(:disabled):hover {
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+}
