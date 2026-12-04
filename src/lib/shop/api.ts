@@ -54,6 +54,13 @@ export const getDashboard = createServerFn({ method: "GET" })
     return run();
   });
 
+export const getSalesTrend = createServerFn({ method: "GET" })
+  .validator((input: { days?: number }) => ({ days: Number(input?.days ?? 7) }))
+  .handler(async ({ data }) => {
+    const { getSalesTrend: run } = await import("./logic.server");
+    return run(data);
+  });
+
 export const searchProducts = createServerFn({ method: "GET" })
   .validator((input: { q: string; limit?: number; offset?: number; kategori?: string[]; merek?: string[] }) => ({
     q: String(input?.q ?? "").trim(),

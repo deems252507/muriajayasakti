@@ -116,7 +116,8 @@ export function MiniBars({ values, color = "#f59e0b", className = "" }: { values
   );
 }
 
-export type TrendPoint = { label: string; value: number };
+/** label = teks sumbu; tip = teks tooltip (kalau beda dari label, misalnya "Kam, 4 Des"). */
+export type TrendPoint = { label: string; value: number; tip?: string };
 
 /** Grafik tren: garis lengkung, area gradient, titik interaktif, tooltip nominal. */
 export function TrendChart({ points }: { points: TrendPoint[] }) {
@@ -139,14 +140,18 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
   const area = pts.length > 1 ? `${line} L${pts[pts.length - 1].x},${base} L${pts[0].x},${base} Z` : "";
   const ticks = [0, 1, 2, 3].map((i) => (top * i) / 3);
   const a = pts[active];
-  const tipText = a ? `${points[active].label}, ${rupiah(points[active].value)}` : "";
+  const tipText = a ? `${points[active].tip ?? points[active].label}, ${rupiah(points[active].value)}` : "";
   const tipW = tipText.length * 7.2 + 24;
   const tipX = a ? Math.min(W - R + 6 - tipW, Math.max(L - 6, a.x - tipW / 2)) : 0;
   const tipY = a ? (a.y - 46 < 2 ? a.y + 16 : a.y - 46) : 0;
   const step = n > 1 ? (W - L - R) / (n - 1) : W;
+  // Rentang panjang: label sumbu dijarangkan (titik terakhir selalu berlabel) dan titik kecil disembunyikan agar tidak penuh.
+  const labelEvery = n <= 8 ? 1 : n <= 16 ? 2 : n <= 31 ? 5 : 12;
+  const showDot = (i: number) => n <= 16 || i === active;
+  const popGap = Math.min(90, Math.floor(700 / Math.max(n, 1)));
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full select-none" role="img" aria-label="Grafik penjualan 7 hari terakhir" onMouseLeave={() => setHover(null)}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full select-none" role="img" aria-label={`Grafik penjualan ${n} hari terakhir`} onMouseLeave={() => setHover(null)}>
       <defs>
         <linearGradient id={`tr-${id}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#2563eb" stopOpacity="0.32" />
@@ -159,18 +164,18 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
           <text x={L - 10} y={y(t) + 4} textAnchor="end" fontSize="12" fontWeight="600" fill="#475569">{t === 0 ? "0" : compact(t)}</text>
         </g>
       ))}
-      {points.map((p, i) => (
+      {points.map((p, i) => ((n - 1 - i) % labelEvery === 0 ? (
         <text key={`${p.label}-${i}`} x={x(i)} y={H - 10} textAnchor="middle" fontSize="12" fontWeight={i === active ? 800 : 600} fill={i === active ? "#1d4ed8" : "#475569"}>{p.label}</text>
-      ))}
+      ) : null))}
       {a ? <line x1={a.x} x2={a.x} y1={T - 6} y2={base} stroke="#93c5fd" strokeWidth="1.5" strokeDasharray="4 4" /> : null}
       {area ? <path d={area} fill={`url(#tr-${id})`} className="dash-fade" /> : null}
       <path d={line} fill="none" stroke="#1d4ed8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="dash-line-slow" />
-      {pts.map((p, i) => (
-        <g key={i} className="dash-pop" style={{ animationDelay: `${600 + i * 90}ms`, transformOrigin: `${p.x}px ${p.y}px` }}>
+      {pts.map((p, i) => (showDot(i) ? (
+        <g key={i} className="dash-pop" style={{ animationDelay: `${600 + i * popGap}ms`, transformOrigin: `${p.x}px ${p.y}px` }}>
           {i === active ? <circle cx={p.x} cy={p.y} r="11" fill="#2563eb" opacity="0.18" /> : null}
           <circle cx={p.x} cy={p.y} r={i === active ? 6.5 : 4.5} fill={i === active ? "#1d4ed8" : "#fff"} stroke="#1d4ed8" strokeWidth="2.5" />
         </g>
-      ))}
+      ) : null))}
       {a ? (
         <g className="dash-fade" style={{ pointerEvents: "none" }}>
           <rect x={tipX} y={tipY} width={tipW} height="30" rx="10" fill="#0f2a6b" />

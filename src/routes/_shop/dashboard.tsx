@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { iconAnim } from "@/components/shop/nav-icon";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { countBarangTidakLaku, getDashboard } from "@/lib/shop/api";
+import { countBarangTidakLaku, getDashboard, getSalesTrend } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
 import { CountUp, Donut, MiniBars, pctText, Sparkline, TrendChart } from "@/components/shop/dash-widgets";
 
@@ -63,6 +63,20 @@ function dayShort(dateText: string) {
   return HARI[new Date(`${dateText}T12:00:00`).getDay()];
 }
 
+const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const RENTANG = [
+  { days: 7, label: "7 Hari" },
+  { days: 14, label: "14 Hari" },
+  { days: 30, label: "1 Bulan" },
+  { days: 90, label: "3 Bulan" },
+] as const;
+
+/** Tanggal pendek untuk sumbu grafik rentang panjang ("4 Des") dan tooltip ("Kam, 4 Des"). */
+function dateShort(dateText: string) {
+  const d = new Date(`${dateText}T12:00:00`);
+  return `${d.getDate()} ${BULAN[d.getMonth()]}`;
+}
+
 function KasirDash({ data, name }: { data: Dash; name: string }) {
   const aktif = Boolean(data.shift);
   return (
@@ -94,7 +108,7 @@ function KasirDash({ data, name }: { data: Dash; name: string }) {
         <Stat label="Barang Terjual" value={`${data.today.trx} trx`} hint="Setelah retur" tone="info" />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
-        <TrendCard data={data} title="Penjualan 7 Hari Terakhir" hint="Ringkasan omzet berdasarkan transaksi kasir" className="lg:col-span-2" />
+        <TrendCard data={data} title={(d) => `Penjualan ${d} Hari Terakhir`} hint="Ringkasan omzet berdasarkan transaksi kasir" className="lg:col-span-2" />
         <section className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.05)]">
           <div className="mb-4 flex items-center justify-between">
             <div>
@@ -149,20 +163,75 @@ function SectionHeader({ icon: Icon, title, hint, right }: { icon: LucideIcon; t
   );
 }
 
-function TrendCard({ data, title, hint, className = "" }: { data: Dash; title: string; hint: string; className?: string }) {
-  const points = data.week.map((day) => ({ label: dayShort(day.date), value: day.total }));
-  const total = data.week.reduce((sum, day) => sum + day.total, 0);
+type TrendText = string | ((days: number) => string);
+
+function TrendCard({ data, title, hint, className = "" }: { data: Dash; title: TrendText; hint: TrendText; className?: string }) {
+  const [range, setRange] = useState<number>(7);
+  // 7 hari sudah ikut dimuat Dashboard; rentang lain diambil saat dipilih lalu disimpan agar pindah-pindah tidak memuat ulang.
+  const [cache, setCache] = useState<Record<number, Array<{ date: string; total: number }>>>({ 7: data.week });
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const series = cache[range];
+  const loaded = Boolean(series);
+
+  useEffect(() => {
+    if (loaded) return;
+    let alive = true;
+    setFailed(false);
+    void getSalesTrend({ data: { days: range } })
+      .then((res) => { if (alive) setCache((prev) => ({ ...prev, [range]: res.series })); })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [range, loaded, retry]);
+
+  const text = (t: TrendText) => (typeof t === "function" ? t(range) : t);
+  const rangeLabel = RENTANG.find((r) => r.days === range)?.label ?? `${range} Hari`;
+  const points = (series ?? []).map((day) => ({
+    label: range <= 7 ? dayShort(day.date) : dateShort(day.date),
+    tip: range <= 7 ? undefined : `${dayShort(day.date)}, ${dateShort(day.date)}`,
+    value: day.total,
+  }));
+  const total = (series ?? []).reduce((sum, day) => sum + day.total, 0);
   const yesterday = data.week.length > 1 ? data.week[data.week.length - 2].total : 0;
   return (
     <section className={`overflow-hidden ${CARD} ${className}`}>
-      <SectionHeader icon={TrendingUp} title={title} hint={hint} right={<span className="shrink-0 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-blue-900">7 Hari Terakhir</span>} />
+      <SectionHeader
+        icon={TrendingUp}
+        title={text(title)}
+        hint={text(hint)}
+        right={
+          <div className="flex shrink-0 gap-1 rounded-xl bg-white/15 p-1" role="group" aria-label="Rentang waktu tren penjualan">
+            {RENTANG.map((r) => (
+              <button
+                key={r.days}
+                type="button"
+                aria-pressed={range === r.days}
+                onClick={() => setRange(r.days)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${range === r.days ? "bg-white text-blue-900" : "text-white hover:bg-white/20"}`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="num text-3xl font-black text-slate-900 sm:text-4xl"><CountUp value={total} format={rupiah} /></p>
+          <p className="num text-3xl font-black text-slate-900 sm:text-4xl"><CountUp key={range} value={total} format={rupiah} /></p>
           <DeltaBadge now={data.today.sales} prev={yesterday} />
         </div>
-        <p className="mt-0.5 text-xs text-slate-600">Total penjualan 7 hari · arahkan kursor ke titik untuk melihat nominal tiap hari</p>
-        <div className="mt-2"><TrendChart points={points} /></div>
+        <p className="mt-0.5 text-xs text-slate-600">Total penjualan {rangeLabel.toLowerCase()} terakhir · arahkan kursor ke titik untuk melihat nominal tiap hari</p>
+        <div className="mt-2">
+          {series ? (
+            <TrendChart key={range} points={points} />
+          ) : (
+            <div className="grid h-[240px] place-items-center text-sm text-slate-600">
+              {failed ? (
+                <span>Gagal memuat grafik. <button type="button" className="font-bold text-accent underline" onClick={() => setRetry((n) => n + 1)}>Coba lagi</button></span>
+              ) : "Memuat grafik..."}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -283,7 +352,7 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <TrendCard data={data} title="Tren Penjualan" hint="Performa penjualan 7 hari terakhir" />
+        <TrendCard data={data} title="Tren Penjualan" hint={(d) => `Performa penjualan ${d} hari terakhir`} />
         <section className={`overflow-hidden ${CARD}`}>
           <SectionHeader icon={Package} title="Ringkasan Stok" hint="Kondisi persediaan saat ini" />
           <div className="p-5">

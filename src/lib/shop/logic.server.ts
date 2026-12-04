@@ -536,6 +536,41 @@ export async function getDashboard() {
 
 
 
+/** Tren penjualan Kasir per hari untuk N hari terakhir (7/14/30/90), hari tanpa transaksi tetap tampil 0. Zona WITA, sama dengan Dashboard. */
+export async function getSalesTrend(data: { days?: number } | undefined) {
+  await requireStaff();
+  const db = await sql();
+  const days = [7, 14, 30, 90].includes(Number(data?.days)) ? Number(data?.days) : 7;
+  const witaNow = `(now() at time zone 'UTC') + interval '8 hours'`;
+  const tomorrowStart = `(((${witaNow})::date::timestamp + interval '1 day' - interval '8 hours') at time zone 'UTC')`;
+  const fromStart = `(((${witaNow})::date::timestamp - make_interval(days => $1::int - 1) - interval '8 hours') at time zone 'UTC')`;
+  const rows = await db.query<{ d: string; n: number }>(
+    `with days as (
+       select generate_series(
+         (${witaNow})::date - ($1::int - 1),
+         (${witaNow})::date,
+         interval '1 day'
+       )::date as d
+     ),
+     agg as (
+       select ((i.tanggal at time zone 'UTC') + interval '8 hours')::date as d,
+              sum(i.total)::bigint as n
+       from invoices i
+       where i.source = 'Kasir'
+         and i.tanggal >= ${fromStart}
+         and i.tanggal < ${tomorrowStart}
+       group by 1
+     )
+     select to_char(days.d, 'YYYY-MM-DD') as d,
+            coalesce(agg.n, 0)::bigint as n
+     from days
+     left join agg on agg.d = days.d
+     order by days.d`,
+    [days],
+  );
+  return { days, series: rows.map((row) => ({ date: String(row.d), total: Number(row.n ?? 0) })) };
+}
+
 export async function listPriceHistory(data: any) {
   // Staf juga boleh melihat riwayat harga jual; harga beli tetap disembunyikan untuk Staf dan Kasir.
   const me = await requireStaffAny();
