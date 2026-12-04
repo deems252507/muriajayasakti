@@ -11,6 +11,7 @@ import { digits, grouped, rupiah, todayInput } from "@/lib/shop/format";
 import { PartnerPicker } from "@/components/shop/partner-picker";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { openModernPrint } from "@/lib/shop/print";
+import { useCustomPrice } from "@/lib/shop/custom-price";
 import type { Partner, Product } from "@/lib/shop/types";
 
 export const Route = createFileRoute("/_shop/manual")({ component: ManualPage });
@@ -50,6 +51,7 @@ function ManualPage() {
   const [bon, setBon] = usePersistedState("manual:bon", false);
   const [customNama, setCustomNama] = useState("");
   const [customSatuan, setCustomSatuan] = useState("Item");
+  const price = useCustomPrice();
   const [busy, setBusy] = useState(false);
   const [justAdded, setJustAdded] = useState<{ key: string; n: number } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -112,10 +114,12 @@ function ManualPage() {
       stokMin: 0, stok: 0, hargaBeli: 0, hargaJual: 0, satuanAlt: "", isiSatuanAlt: 0, hargaJualAlt: 0,
       pajakStatus: "Non Pajak", kodePajak: "", keterangan: "",
     };
-    const key = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setItems((prev) => [...prev, { key, product, custom: true, jenis, qty: 1, isAlt: false, harga: 0 }]);
-    setJustAdded({ key, n: Date.now() });
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const baru: Draft[] = price.lines.map((line, i) => ({ key: `custom-${stamp}-${i}`, product, custom: true, jenis, qty: line.qty, isAlt: false, harga: line.harga }));
+    setItems((prev) => [...prev, ...baru]);
+    setJustAdded({ key: baru[0].key, n: Date.now() });
     setCustomNama("");
+    price.reset();
   }
 
   /** Syarat Bon: semua barang Keluar dan nama pelanggan terisi. Harga boleh Rp 0, bisa diedit nanti di menu Bon / Piutang. */
@@ -273,8 +277,21 @@ function ManualPage() {
                 onChange={(e) => setCustomSatuan(e.target.value)}
               />
             </div>
+            <div className="mt-2 grid grid-cols-[5rem_1fr_1fr] gap-2">
+              <label className="block text-[11px] font-semibold text-slate-700">Qty
+                <input className="num mt-0.5 h-11 w-full rounded-lg border border-line bg-white px-2 text-center text-sm outline-none focus:border-blue-500" inputMode="numeric" aria-label="Qty barang custom" value={price.qtyText} onFocus={(e) => e.target.select()} onChange={(e) => price.onQty(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
+              </label>
+              <label className="block text-[11px] font-semibold text-slate-700">Harga / {customSatuan.trim() || "Item"}
+                <input className="num mt-0.5 h-11 w-full rounded-lg border border-line bg-white px-2 text-right text-sm outline-none focus:border-blue-500" inputMode="numeric" placeholder="Opsional" aria-label="Harga satuan barang custom" value={price.hargaValue} onChange={(e) => price.onHarga(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
+              </label>
+              <label className="block text-[11px] font-semibold text-slate-700">Total
+                <input className="num mt-0.5 h-11 w-full rounded-lg border border-line bg-white px-2 text-right text-sm outline-none focus:border-blue-500" inputMode="numeric" placeholder="Opsional" aria-label="Total harga barang custom" value={price.totalValue} onChange={(e) => price.onTotal(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
+              </label>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-600">Isi salah satu: harga satuan atau total .</p>
+            {price.terpecah ? <p className="num mt-1 text-[11px] font-semibold text-amber-800">{price.pecahInfo}</p> : null}
             <button type="button" className="mt-2 h-11 w-full rounded-lg bg-slate-800 text-sm font-bold text-white" onClick={addCustom}>+ Tambah barang custom ({jenis === "MASUK" ? "Masuk" : "Keluar"})</button>
-            <p className="mt-1 text-[11px] text-slate-600">Stok tidak berubah. Harga boleh dikosongkan.</p>
+            <p className="mt-1 text-[11px] text-slate-600">Stok tidak berubah. Qty dan harga boleh diubah lagi di tabel nota.</p>
           </details>
         </Panel>
 

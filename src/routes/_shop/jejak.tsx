@@ -4,6 +4,7 @@ import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { AlertTriangle, ChevronDown, Download, LogIn, Package, ReceiptText, RotateCcw, Settings, Truck, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { inputClass, Panel } from "@/components/shop/shell";
+import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { toast } from "sonner";
 import { confirmDialog } from "@/lib/confirm";
 import { listAudit, restoreDeleted } from "@/lib/shop/api";
@@ -11,7 +12,7 @@ import { listAudit, restoreDeleted } from "@/lib/shop/api";
 export const Route = createFileRoute("/_shop/jejak")({ component: JejakPage });
 
 type Row = { id: unknown; ts: string; name: string; username: string; action: string; trash_id?: number | null; trash_kind?: string | null; trash_restored_at?: string | null };
-const PAGE = 50;
+const PAGE = 20;
 const TZ = "Asia/Makassar";
 
 /* ---------- tanggal & waktu ---------- */
@@ -162,7 +163,6 @@ function JejakPage() {
   const [onlyCheck, setOnlyCheck] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [all, setAll] = useState<Row[]>([]);
-  const [limit, setLimit] = useState(PAGE);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState<string>("");
 
@@ -181,7 +181,7 @@ function JejakPage() {
     return () => { alive = false; };
   }, [debouncedQ, showLogin, reloadKey]);
 
-  useEffect(() => { setLimit(PAGE); setOpen(""); }, [debouncedQ, range, from, to, user, cat, onlyCheck, showLogin]);
+  useEffect(() => { setOpen(""); }, [debouncedQ, range, from, to, user, cat, onlyCheck, showLogin]);
 
   async function pulihkan(row: Row) {
     if (!row.trash_id) return;
@@ -237,8 +237,8 @@ function JejakPage() {
     [inRange, user, cat, onlyCheck],
   );
 
-  const shown = filtered.slice(0, limit);
-  const hasMore = filtered.length > limit;
+  const paged = usePaged(filtered, PAGE, [debouncedQ, range, from, to, user, cat, onlyCheck, showLogin]);
+  const shown = paged.slice;
   const groups = useMemo(() => groupRows(shown), [shown]);
   const filtering = Boolean(user || cat || onlyCheck || debouncedQ);
 
@@ -412,11 +412,7 @@ function JejakPage() {
           </section>
         ))}
 
-        {hasMore ? (
-          <button type="button" disabled={loading} onClick={() => setLimit((l) => l + PAGE)} className="mx-auto mt-2 block rounded-lg border border-line px-4 py-2 text-xs font-bold">
-            Muat lebih banyak ({filtered.length - limit} lagi)
-          </button>
-        ) : null}
+        {filtered.length > 0 ? <PageBar page={paged.page} total={paged.total} perPage={paged.perPage} unit="aktivitas" onPage={paged.setPage} /> : null}
       </div>
     </Panel>
   );

@@ -61,34 +61,70 @@ export function Modal({ title, onClose, children, sheet = false }: { title: stri
   );
 }
 
-/** Jumlah + pilihan satuan (satuan dasar atau satuan besar seperti Dus) sesuai Master Data. */
+/**
+ * Jumlah barang. Kalau barang punya satuan kedua (Dus), tampil dua kolom: Dus + Pcs, boleh diisi bersamaan
+ * (mis. 10 Dus + 2 Pcs). Hasilnya selalu dikirim ke pemanggil sebagai total satuan dasar (unit "base"),
+ * jadi semua dialog yang memakai komponen ini otomatis ikut.
+ */
 export function QtyField({ label, qty, unit, units, onQty, onUnit }: { label: string; qty: string; unit: Unit; units: Units; onQty: (v: string) => void; onUnit: (u: Unit) => void }) {
   const alt = hasAltUnit(units.satuanAlt, units.isiSatuanAlt);
-  const n = Number(qty);
-  const valid = qty.trim() !== "" && Number.isInteger(n) && n >= 0;
+  const isi = units.isiSatuanAlt;
+  const [dus, setDus] = useState("");
+  const [pcs, setPcs] = useState("");
+  const localBase = dus === "" && pcs === "" ? null : Number(dus || 0) * isi + Number(pcs || 0);
+  const propN = Number(qty);
+  const propBase = qty.trim() === "" || !Number.isInteger(propN) || propN < 0 ? null : toBaseQty(propN, unit, isi);
+
+  // Pemanggil mengubah jumlah dari luar (reset, edit hitungan lama, dll): ikuti, pecah jadi Dus + Pcs.
+  useEffect(() => {
+    if (!alt || propBase === localBase) return;
+    if (propBase == null) { setDus(""); setPcs(""); return; }
+    setDus(String(Math.floor(propBase / isi)));
+    setPcs(propBase % isi ? String(propBase % isi) : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propBase, alt, isi]);
+
+  function change(nextDus: string, nextPcs: string) {
+    setDus(nextDus);
+    setPcs(nextPcs);
+    if (nextDus === "" && nextPcs === "") { onQty(""); return; }
+    onUnit("base");
+    onQty(String(Number(nextDus || 0) * isi + Number(nextPcs || 0)));
+  }
+
+  if (!alt) {
+    return (
+      <Field label={label}>
+        <div className="flex gap-2">
+          <input
+            className={inputClass}
+            inputMode="numeric"
+            placeholder="0"
+            aria-label={label}
+            value={qty}
+            onChange={(event) => onQty(event.target.value.replace(/\D/g, "").slice(0, 9))}
+          />
+          <span className="grid h-11 shrink-0 place-items-center rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700">{units.satuan}</span>
+        </div>
+      </Field>
+    );
+  }
+  const clean = (v: string) => v.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 7);
   return (
     <Field label={label}>
-      <div className="flex gap-2">
-        <input
-          className={inputClass}
-          inputMode="numeric"
-          placeholder="0"
-          aria-label={label}
-          value={qty}
-          onChange={(event) => onQty(event.target.value.replace(/\D/g, "").slice(0, 9))}
-        />
-        {alt ? (
-          <select className={`${inputClass} !w-32 shrink-0`} aria-label="Satuan" value={unit} onChange={(event) => onUnit(event.target.value === "alt" ? "alt" : "base")}>
-            <option value="alt">{units.satuanAlt}</option>
-            <option value="base">{units.satuan}</option>
-          </select>
-        ) : (
-          <span className="grid h-11 shrink-0 place-items-center rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700">{units.satuan}</span>
-        )}
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block text-[11px] font-bold text-slate-600">
+          {units.satuanAlt} <span className="font-medium text-slate-500">(isi {isi} {units.satuan})</span>
+          <input className={`${inputClass} mt-0.5`} inputMode="numeric" placeholder="0" aria-label={`${label} (${units.satuanAlt})`} value={dus} onFocus={(e) => e.target.select()} onChange={(event) => change(clean(event.target.value), pcs)} />
+        </label>
+        <label className="block text-[11px] font-bold text-slate-600">
+          {units.satuan} <span className="font-medium text-slate-500">(sisa / satuan)</span>
+          <input className={`${inputClass} mt-0.5`} inputMode="numeric" placeholder="0" aria-label={`${label} (${units.satuan})`} value={pcs} onFocus={(e) => e.target.select()} onChange={(event) => change(dus, clean(event.target.value))} />
+        </label>
       </div>
-      {alt && unit === "alt" && valid ? (
+      {localBase != null ? (
         <p className="mt-1 text-xs text-slate-600">
-          1 {units.satuanAlt} = {units.isiSatuanAlt} {units.satuan}. Total {formatQtyPack(toBaseQty(n, "alt", units.isiSatuanAlt), units.satuan, units.satuanAlt, units.isiSatuanAlt)}.
+          Total {formatQtyPack(localBase, units.satuan, units.satuanAlt, isi)}{localBase >= isi ? ` = ${localBase.toLocaleString("id-ID")} ${units.satuan}` : ""}.
         </p>
       ) : null}
     </Field>

@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_shop/pemasok")({
   },
 });
 
-type Draft = { product: Product; qty: number; satuan: string; hargaBeli: number; hargaJual: number; markup: string };
+type Draft = { key: string; product: Product; qty: number; satuan: string; hargaBeli: number; hargaJual: number; markup: string };
 
 /** Pembulatan harga jual ke ribuan terdekat: 250.399 -> 250.000, 250.550 -> 251.000. */
 function roundThousand(n: number) { return Math.round(n / 1000) * 1000; }
@@ -223,7 +223,7 @@ function PemasokPage() {
   const [formSupplierId, setFormSupplierId] = usePersistedState("pemasok:form:supplierId", "");
   const [notes, setNotes] = usePersistedState("pemasok:form:notes", "");
   const [activeHit, setActiveHit] = useState(0);
-  const [justAdded, setJustAdded] = useState<{ id: number; n: number } | null>(null);
+  const [justAdded, setJustAdded] = useState<{ key: string; n: number } | null>(null);
   const [defaultMarkup, setDefaultMarkup] = usePersistedState("pemasok:form:markup", "");
   const [tujuan, setTujuan] = usePersistedState<"tetap" | "toko" | "gudang_sekarang" | "gudang_staf">("pemasok:form:tujuan", "toko");
   const [editStatus, setEditStatus] = usePersistedState<{ status: string; nGudang: number } | null>("pemasok:form:editStatus", null);
@@ -271,7 +271,7 @@ function PemasokPage() {
   useEffect(() => { setActiveHit(0); }, [hits]);
   useEffect(() => {
     if (!justAdded) return;
-    const el = cellRefs.current[`q-${justAdded.id}`];
+    const el = cellRefs.current[`q-${justAdded.key}`];
     el?.focus();
     el?.select();
   }, [justAdded]);
@@ -308,7 +308,8 @@ function PemasokPage() {
     setReceivedAt(dateInput(row.receivedAt));
     setFormSupplierId(String(row.supplierId));
     setNotes(row.notes || "");
-    setItems(row.items.map((item) => ({
+    setItems(row.items.map((item, i) => ({
+      key: `edit-${item.productId}-${i}`,
       product: {
         id: item.productId,
         kode: "",
@@ -382,15 +383,13 @@ function PemasokPage() {
   }
 
   function addProduct(product: Product) {
-    setItems((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      if (existing) return prev.map((item) => item.product.id === product.id ? { ...item, qty: item.qty + 1 } : item);
-      const hargaJual = jualFromMarkup(product.hargaBeli, defaultMarkup) || product.hargaJual;
-      return [...prev, { product, qty: 1, satuan: product.satuan, hargaBeli: product.hargaBeli, hargaJual, markup: defaultMarkup }];
-    });
+    // Setiap kali barang dipilih, muncul baris baru (bisa barang yang sama dengan satuan / harga beda, misal 2 Dus + 3 Pcs).
+    const key = `${product.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const hargaJual = jualFromMarkup(product.hargaBeli, defaultMarkup) || product.hargaJual;
+    setItems((prev) => [...prev, { key, product, qty: 1, satuan: product.satuan, hargaBeli: product.hargaBeli, hargaJual, markup: defaultMarkup }]);
     setProductQ("");
     setHits([]);
-    setJustAdded({ id: product.id, n: Date.now() });
+    setJustAdded({ key, n: Date.now() });
   }
 
   if (me.role === "Kasir") return <Panel><p>Halaman Barang Masuk Pemasok hanya untuk Admin.</p></Panel>;
@@ -605,7 +604,7 @@ function PemasokPage() {
                       </thead>
                       <tbody>
                         {items.length === 0 ? <tr><td colSpan={9} className="py-10 text-center text-muted">Belum ada barang. Cari barang di sebelah kiri lalu tekan Enter.</td></tr> : items.map((item, index) => (
-                          <tr key={item.product.id} className={`border-t border-line ${justAdded?.id === item.product.id ? "bg-yellow-50" : ""}`}>
+                          <tr key={item.key} className={`border-t border-line ${justAdded?.key === item.key ? "bg-yellow-50" : ""}`}>
                             <td className="px-2 py-2 text-muted">{index + 1}</td>
                             <td className="min-w-[200px] px-2 py-2"><ProductInfo nama={item.product.nama} partNumber={item.product.partNumber || item.product.kode} partNumbersAlt={item.product.partNumbersAlt} merek={item.product.merek} kodePajak={item.product.kodePajak} kategori={item.product.kategori} /></td>
                             <td className="px-2 text-center">
@@ -623,36 +622,36 @@ function PemasokPage() {
                             </td>
                             <td className="px-2">
                               <input
-                                ref={(el) => { cellRefs.current[`q-${item.product.id}`] = el; }}
+                                ref={(el) => { cellRefs.current[`q-${item.key}`] = el; }}
                                 className="num h-12 w-24 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
                                 inputMode="numeric"
                                 value={item.qty}
                                 onFocus={(e) => e.target.select()}
-                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`h-${item.product.id}`]; el?.focus(); el?.select(); } }}
+                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`h-${item.key}`]; el?.focus(); el?.select(); } }}
                                 onChange={(e) => setItems((prev) => prev.map((row, i) => i === index ? { ...row, qty: Math.max(1, digits(e.target.value)) } : row))}
                               />
                             </td>
                             <td className="px-2">
                               <input
-                                ref={(el) => { cellRefs.current[`h-${item.product.id}`] = el; }}
+                                ref={(el) => { cellRefs.current[`h-${item.key}`] = el; }}
                                 className="num h-12 w-36 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
                                 inputMode="numeric"
                                 value={grouped(item.hargaBeli)}
                                 onFocus={(e) => e.target.select()}
-                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`m-${item.product.id}`]; el?.focus(); el?.select(); } }}
+                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`m-${item.key}`]; el?.focus(); el?.select(); } }}
                                 onChange={(e) => { const hargaBeli = digits(e.target.value); patchItem(index, (row) => ({ ...row, hargaBeli, hargaJual: jualFromMarkup(hargaBeli, row.markup) || row.hargaJual })); }}
                               />
                             </td>
                             <td className="px-2">
                               <div className="flex items-center justify-center gap-1">
                                 <input
-                                  ref={(el) => { cellRefs.current[`m-${item.product.id}`] = el; }}
+                                  ref={(el) => { cellRefs.current[`m-${item.key}`] = el; }}
                                   className="num h-12 w-20 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
                                   inputMode="decimal"
                                   placeholder="0"
                                   value={item.markup}
                                   onFocus={(e) => e.target.select()}
-                                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`j-${item.product.id}`]; el?.focus(); el?.select(); } }}
+                                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`j-${item.key}`]; el?.focus(); el?.select(); } }}
                                   onChange={(e) => { const markup = e.target.value.replace(/[^\d.,]/g, ""); patchItem(index, (row) => ({ ...row, markup, hargaJual: jualFromMarkup(row.hargaBeli, markup) || row.hargaJual })); }}
                                 />
                                 <span className="text-sm font-semibold">%</span>
@@ -660,7 +659,7 @@ function PemasokPage() {
                             </td>
                             <td className="px-2">
                               <input
-                                ref={(el) => { cellRefs.current[`j-${item.product.id}`] = el; }}
+                                ref={(el) => { cellRefs.current[`j-${item.key}`] = el; }}
                                 className="num h-12 w-36 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
                                 inputMode="numeric"
                                 placeholder="Tetap"

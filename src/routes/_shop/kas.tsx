@@ -5,6 +5,7 @@ import { CalendarDays, Eye, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { PeriodPicker } from "@/components/shop/period";
+import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
 import { CommentButton, useComments } from "@/components/shop/comment-ui";
 import { addCashMove, closeShift, deleteCashMove, deleteClosedShift, listShifts, openShift, shiftLedger } from "@/lib/shop/api";
@@ -58,6 +59,16 @@ function KasPage() {
   const invoices = (ledger?.invoices ?? []) as Array<Record<string, unknown>>;
   const moves = (ledger?.moves ?? []) as Array<Record<string, unknown>>;
   const returs = (ledger?.returs ?? []) as Array<Record<string, unknown>>;
+  // Arus kas shift digabung (penjualan, kas masuk/keluar, retur) lalu dibagi per halaman.
+  const ledgerRows = useMemo(
+    () => [
+      ...invoices.map((d) => ({ kind: "inv" as const, d })),
+      ...moves.map((d) => ({ kind: "move" as const, d })),
+      ...returs.map((d) => ({ kind: "retur" as const, d })),
+    ],
+    [invoices, moves, returs],
+  );
+  const ledgerPaged = usePaged(ledgerRows, 20, [selected]);
   const drawer = selected ? Number(drawers[selected] ?? ledger?.drawer ?? 0) : 0;
   const awal = Number(ledger?.shift?.kasAwal ?? 0);
   const tunai = invoices.filter((i) => i.status_bayar === "Lunas" && (i.metode_bayar === "Tunai" || i.metode_bayar === "Split")).reduce((s, i) => s + Number(i.bayar_tunai) - Number(i.kembalian), 0);
@@ -86,6 +97,7 @@ function KasPage() {
     const active = mine.find((s) => s.status === "AKTIF") ?? null;
     return { name, active, latest: active || mine[0] || null };
   });
+  const archivesPaged = usePaged(archives, 10, [from, to]);
 
   function pantau(id: string) {
     setSelected(id);
@@ -292,7 +304,7 @@ function KasPage() {
               <thead className="text-[11px] tracking-wide text-muted uppercase"><tr><th className="py-2">Shift</th><th>Kasir</th><th>Mulai</th><th>Selesai</th><th className="text-right">Kas Akhir</th><th></th></tr></thead>
               <tbody>
                 {archives.length === 0 ? <tr><td colSpan={6} className="py-4 text-center text-muted">Tidak ada arsip shift pada filter tanggal tersebut.</td></tr> : null}
-                {archives.map((shift) => (
+                {archivesPaged.slice.map((shift) => (
                   <tr key={shift.id} {...comments.row(shift.id, `Shift ${shift.shift} · ${shift.cashierName} · ${when(shift.start)}`)} className={selected === shift.id ? "bg-blue-50" : ""}>
                     <td className="py-2">{shift.shift}</td>
                     <td>{shift.cashierName}</td>
@@ -312,6 +324,7 @@ function KasPage() {
               </tbody>
             </table>
           </div>
+          {archives.length > 0 ? <PageBar page={archivesPaged.page} total={archivesPaged.total} perPage={archivesPaged.perPage} unit="shift" onPage={archivesPaged.setPage} /> : null}
         </Panel>
       ) : null}
 
@@ -347,7 +360,9 @@ function KasPage() {
         <table className="mt-3 w-full text-left text-sm">
           <thead className="text-[11px] tracking-wide text-muted uppercase"><tr><th className="py-2">Waktu / Ref</th><th>Jenis</th><th>Metode</th><th className="text-right">Masuk</th><th className="text-right">Keluar</th></tr></thead>
           <tbody>
-            {invoices.map((inv) => {
+            {ledgerPaged.slice.map((row) => {
+              if (row.kind === "inv") {
+                const inv = row.d;
               const cash = inv.status_bayar === "Lunas" && (inv.metode_bayar === "Tunai" || inv.metode_bayar === "Split") ? Number(inv.bayar_tunai) - Number(inv.kembalian) : 0;
               return (
                 <tr key={String(inv.nomor)} className="border-t border-line">
@@ -358,8 +373,10 @@ function KasPage() {
                   <td className="num text-right">-</td>
                 </tr>
               );
-            })}
-            {moves.map((move) => (
+              }
+              if (row.kind === "move") {
+                const move = row.d;
+                return (
               <tr key={String(move.id)} className="border-t border-line">
                 <td className="py-2">{when(String(move.tanggal))}<div className="text-xs text-muted">{String(move.keterangan)}</div></td>
                 <td>{String(move.jenis) === "MASUK" ? "Tambahan Kas" : "Pengeluaran"}</td>
@@ -368,8 +385,9 @@ function KasPage() {
                 <td className="num text-right text-rose-600">{String(move.jenis) === "KELUAR" ? `- ${rupiah(Number(move.jumlah))}` : "-"}</td>
                 <td>{me.role !== "Kasir" ? <ExpandGroup align="end"><ExpandButton variant="danger" icon={<Trash2 />} label="Hapus" onClick={async () => { if (!(await confirmDialog(`Hapus transaksi kas ${move.keterangan || "ini"}? Laporan kas akan ikut menyesuaikan.`, { title: "Hapus transaksi kas?", danger: true }))) return; void deleteCashMove({ data: { id: Number(move.id) } }).then(() => { refresh(); reloadLedger(); }).catch((error: Error) => toast.error(error.message)); }} /></ExpandGroup> : null}</td>
               </tr>
-            ))}
-            {returs.map((retur) => {
+                );
+              }
+              const retur = row.d;
               const keluar = retur.payment_direction === "REFUND" && retur.metode_bayar !== "Transfer" ? Number(retur.cash_amount) : 0;
               const masuk = retur.payment_direction === "ADDITIONAL_PAYMENT" && retur.metode_bayar !== "Transfer" ? Number(retur.cash_amount) : 0;
               return (
@@ -385,6 +403,7 @@ function KasPage() {
             {invoices.length + moves.length + returs.length === 0 ? <tr><td colSpan={5} className="py-6 text-center text-muted">Belum ada arus kas pada shift ini.</td></tr> : null}
           </tbody>
         </table>
+        {ledgerRows.length > 0 ? <div className="mt-3"><PageBar page={ledgerPaged.page} total={ledgerPaged.total} perPage={ledgerPaged.perPage} unit="transaksi" onPage={ledgerPaged.setPage} /></div> : null}
       </Panel>
 
       {me.role !== "Kasir" && selected ? (

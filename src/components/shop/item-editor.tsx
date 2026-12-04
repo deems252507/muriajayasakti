@@ -5,6 +5,7 @@ import { inputClass, Mark } from "@/components/shop/shell";
 import { searchProducts } from "@/lib/shop/api";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
+import { useCustomPrice } from "@/lib/shop/custom-price";
 import type { Product } from "@/lib/shop/types";
 
 export type Jenis = "MASUK" | "KELUAR";
@@ -218,6 +219,7 @@ export function ItemEditor(props: {
   const paging = useSearchPaging(addQ, addHits, setAddHits);
   const [customNama, setCustomNama] = useState("");
   const [customSatuan, setCustomSatuan] = useState("Item");
+  const price = useCustomPrice();
   const [swap, setSwap] = useState<{ id: number; q: string; items: Product[]; total?: number } | null>(null);
   const [addJenis, setAddJenis] = useState<Jenis>("KELUAR");
   const jenisBaru: Jenis = lockKeluar ? "KELUAR" : addJenis;
@@ -255,9 +257,10 @@ export function ItemEditor(props: {
   function addCustom() {
     const nama = customNama.trim();
     if (!nama) return toast.error("Isi nama barang custom dulu.");
-    const key = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    onAdds([...adds, { key, productId: null, nama, satuan: customSatuan.trim() || "Item", isAlt: false, jumlah: 1, harga: "", jenis: jenisBaru }]);
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    onAdds([...adds, ...price.lines.map((line, i) => ({ key: `custom-${stamp}-${i}`, productId: null, nama, satuan: customSatuan.trim() || "Item", isAlt: false, jumlah: line.qty, harga: line.harga > 0 ? grouped(line.harga) : "", jenis: jenisBaru }))]);
     setCustomNama("");
+    price.reset();
   }
 
   const labelCls = "mb-0.5 block text-[10px] font-bold uppercase text-muted";
@@ -430,11 +433,17 @@ export function ItemEditor(props: {
           </div>
         ) : null}
         <p className="mt-1 text-[11px] text-muted">Enter = tambah per {addHits[0]?.satuan || "satuan dasar"} · Shift+Enter = tambah per {addHits[0]?.satuanAlt || "satuan kedua"} (hasil teratas). Satuan bisa diganti di baris barang.</p>
-        <div className="mt-2 grid grid-cols-[1fr_5rem_auto] gap-2">
+        <div className="mt-2 grid grid-cols-[1fr_5rem] gap-2">
           <input className={inputClass} placeholder="Atau barang custom (nama barang / jasa)" value={customNama} onChange={(e) => setCustomNama(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
           <input className={inputClass} aria-label="Satuan barang custom" placeholder="Satuan" value={customSatuan} onChange={(e) => setCustomSatuan(e.target.value)} />
+        </div>
+        <div className="mt-2 grid grid-cols-[4.5rem_1fr_1fr_auto] gap-2">
+          <input className={`${inputClass} num text-center`} inputMode="numeric" aria-label="Qty barang custom" placeholder="Qty" value={price.qtyText} onFocus={(e) => e.target.select()} onChange={(e) => price.onQty(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
+          <input className={`${inputClass} num text-right`} inputMode="numeric" aria-label="Harga satuan barang custom" placeholder="Harga satuan" value={price.hargaValue} onChange={(e) => price.onHarga(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
+          <input className={`${inputClass} num text-right`} inputMode="numeric" aria-label="Total harga barang custom" placeholder="Atau total" value={price.totalValue} onChange={(e) => price.onTotal(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
           <button type="button" className="h-11 rounded-lg bg-slate-800 px-3 text-xs font-bold text-white" onClick={addCustom}>+ Custom</button>
         </div>
+        {price.terpecah ? <p className="num mt-1 text-[11px] font-semibold text-amber-800">{price.pecahInfo}</p> : null}
       </div>
     </div>
   );

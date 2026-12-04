@@ -80,13 +80,13 @@ function windowPages(page: number, pages: number): (number | "…")[] {
 }
 
 /** Baris "Total Data : 45" di kiri dan pager angka « ‹ 1 2 3 › » di kanan. */
-export function NumberPager({ page, total, perPage, onPage, unit = "Data" }: { page: number; total: number; perPage: number; onPage: (page: number) => void; unit?: string }) {
+export function NumberPager({ page, total, perPage, onPage, unit = "Data", scroll = true }: { page: number; total: number; perPage: number; onPage: (page: number) => void; unit?: string; scroll?: boolean }) {
   const pages = Math.max(1, Math.ceil(total / Math.max(1, perPage)));
   const go = (next: number) => {
     const n = Math.min(pages, Math.max(1, next));
     if (n === page) return;
     onPage(n);
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    if (scroll && typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const base = "grid size-9 place-items-center rounded-xl border text-sm font-bold transition-colors disabled:opacity-40";
   const idle = "border-slate-200 bg-white text-slate-700 hover:bg-slate-50";

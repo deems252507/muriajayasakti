@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Store, Warehouse } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Panel, inputClass } from "@/components/shop/shell";
+import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { laporanGudang } from "@/lib/shop/api";
 import { formatQtyPack, rupiah, when } from "@/lib/shop/format";
 
@@ -28,6 +29,8 @@ function LaporanGudangPage() {
   }, [hari]);
 
   const total = (data?.nilaiToko ?? 0) + (data?.nilaiGudang ?? 0);
+  const kategoriPaged = usePaged(data?.kategori ?? [], 15, [hari]);
+  const diamPaged = usePaged(data?.diam ?? [], 15, [hari]);
 
   return (
     <div className="space-y-4">
@@ -77,7 +80,7 @@ function LaporanGudangPage() {
               </thead>
               <tbody>
                 {data.kategori.length === 0 ? <tr><td colSpan={4} className="py-6 text-center text-muted">Belum ada stok bernilai.</td></tr> : null}
-                {data.kategori.map((k) => (
+                {kategoriPaged.slice.map((k) => (
                   <tr key={k.kategori} className="border-t border-line">
                     <td className="px-2 py-2 font-semibold">{k.kategori}</td>
                     <td className="num px-2 py-2 text-right">{rupiah(k.nilaiToko)}</td>
@@ -87,6 +90,7 @@ function LaporanGudangPage() {
                 ))}
               </tbody>
             </table>
+            {data.kategori.length > 0 ? <div className="mt-3"><PageBar page={kategoriPaged.page} total={kategoriPaged.total} perPage={kategoriPaged.perPage} unit="kategori" onPage={kategoriPaged.setPage} /></div> : null}
           </Panel>
 
           <Panel className="overflow-x-auto">
@@ -101,7 +105,7 @@ function LaporanGudangPage() {
               </thead>
               <tbody>
                 {data.diam.length === 0 ? <tr><td colSpan={5} className="py-6 text-center text-muted">Tidak ada barang gudang yang diam lebih dari {data.hari} hari.</td></tr> : null}
-                {data.diam.map((r) => (
+                {diamPaged.slice.map((r) => (
                   <tr key={r.productId} className="border-t border-line align-top">
                     <td className="px-2 py-2"><b className="block text-sm">{r.nama}</b><span className="text-xs text-slate-600">{[r.partNumber || r.kode, r.kategori].filter(Boolean).join(" · ")}</span></td>
                     <td className="px-2 py-2 text-right font-semibold">{formatQtyPack(r.stokGudang, r.satuan, r.satuanAlt, r.isiSatuanAlt)}</td>
@@ -112,6 +116,7 @@ function LaporanGudangPage() {
                 ))}
               </tbody>
             </table>
+            {data.diam.length > 0 ? <div className="mt-3"><PageBar page={diamPaged.page} total={diamPaged.total} perPage={diamPaged.perPage} unit="barang" onPage={diamPaged.setPage} /></div> : null}
           </Panel>
         </>
       ) : null}

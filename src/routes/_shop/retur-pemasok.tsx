@@ -7,6 +7,7 @@ import { Check, Plus, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { PageBar, useIsWide } from "@/components/shop/page-bar";
+import { NumberPager } from "@/components/shop/page-ui";
 import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { createSupplierReturn, deleteSupplierReturn, listPartners, listReturnableLines, listSupplierReceipts, listSupplierReturns } from "@/lib/shop/api";
@@ -557,11 +558,9 @@ function ReturPemasokPage() {
                       </div>
                       {fakturBusy && fakturs.length === 0 ? <p className="py-6 text-center text-sm text-muted">Memuat faktur...</p> : null}
                       {!fakturBusy && fakturs.length === 0 ? <p className="py-6 text-center text-sm text-muted">Tidak ada faktur pembelian yang cocok untuk pemasok ini.</p> : null}
-                      {fakturTotal > FAKTUR_PER_PAGE ? (
-                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-200 pt-3">
-                          <button type="button" disabled={fakturBusy || fakturPage <= 1} className="h-11 rounded-lg border border-line bg-white px-3 text-sm font-bold text-blue-700 disabled:opacity-40 sm:px-4" onClick={() => setFakturPage((p) => Math.max(1, p - 1))}>← Sebelumnya</button>
-                          <span className="text-center text-xs font-semibold text-slate-700 sm:text-sm">Hal {fakturPage} / {Math.ceil(fakturTotal / FAKTUR_PER_PAGE)}</span>
-                          <button type="button" disabled={fakturBusy || fakturPage >= Math.ceil(fakturTotal / FAKTUR_PER_PAGE)} className="h-11 rounded-lg border border-line bg-white px-3 text-sm font-bold text-blue-700 disabled:opacity-40 sm:px-4" onClick={() => setFakturPage((p) => p + 1)}>Selanjutnya →</button>
+                      {fakturTotal > 0 ? (
+                        <div className="mt-4 border-t border-slate-200 pt-3">
+                          <NumberPager page={fakturPage} total={fakturTotal} perPage={FAKTUR_PER_PAGE} unit="Faktur" onPage={(n) => { if (!fakturBusy) setFakturPage(n); }} scroll={false} />
                         </div>
                       ) : null}
                     </>

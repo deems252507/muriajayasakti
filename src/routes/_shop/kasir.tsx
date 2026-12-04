@@ -8,6 +8,7 @@ import { AmbilDialog } from "@/components/shop/gudang-dialogs";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { checkout, listMasters, listPartners, listShifts, savePartner, saveProduct, searchProducts } from "@/lib/shop/api";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
+import { useCustomPrice, type CustomLine } from "@/lib/shop/custom-price";
 import { printSaleReceipt } from "@/lib/shop/print";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import type { Bank, Partner, Product, Shift } from "@/lib/shop/types";
@@ -582,8 +583,9 @@ function KasirPage() {
       {customOpen ? (
         <CustomItem
           onClose={() => setCustomOpen(false)}
-          onAdd={(nama, harga) => {
-            setCart((prev) => [...prev, { key: `c-${Date.now()}`, productId: null, nama, qty: 1, isAlt: false, locked: true, satuan: "Item", satuanBase: "Item", hargaBase: harga, satuanAlt: "", hargaAlt: 0, isi: 1, harga, konv: 1, stok: 0, kodePajak: "", custom: nama }]);
+          onAdd={(nama, lines, satuan) => {
+            const stamp = Date.now();
+            setCart((prev) => [...prev, ...lines.map((line, i) => ({ key: `c-${stamp}-${i}`, productId: null, nama, qty: line.qty, isAlt: false, locked: true, satuan, satuanBase: satuan, hargaBase: line.harga, satuanAlt: "", hargaAlt: 0, isi: 1, harga: line.harga, konv: 1, stok: 0, kodePajak: "", custom: nama }))]);
             setCustomOpen(false);
           }}
         />
@@ -636,22 +638,41 @@ function KasirPage() {
   );
 }
 
-function CustomItem({ onClose, onAdd }: { onClose: () => void; onAdd: (nama: string, harga: number) => void }) {
+function CustomItem({ onClose, onAdd }: { onClose: () => void; onAdd: (nama: string, lines: CustomLine[], satuan: string) => void }) {
   const [nama, setNama] = useState("");
-  const [harga, setHarga] = useState("");
+  const [satuan, setSatuan] = useState("Item");
+  const price = useCustomPrice();
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
       <form
         className="w-full max-w-sm rounded-2xl bg-panel p-4"
         onSubmit={(e) => {
           e.preventDefault();
-          onAdd(nama.trim(), digits(harga));
+          if (!nama.trim()) { toast.error("Isi nama dulu."); return; }
+          onAdd(nama.trim(), price.lines, satuan.trim() || "Item");
         }}
       >
-        <h3 className="font-semibold">Item jasa</h3>
+        <h3 className="font-semibold">Item jasa / custom</h3>
         <div className="mt-3 space-y-3">
-          <input className={inputClass} placeholder="Nama" value={nama} onChange={(e) => setNama(e.target.value)} />
-          <input className={`${inputClass} num`} placeholder="Harga" inputMode="numeric" value={harga} onChange={(e) => setHarga(grouped(digits(e.target.value)))} />
+          <input className={inputClass} placeholder="Nama (misal: Karet seal)" value={nama} onChange={(e) => setNama(e.target.value)} autoFocus />
+          <div className="grid grid-cols-[5.5rem_1fr] gap-2">
+            <label className="block text-xs font-semibold text-slate-700">Qty
+              <input className={`${inputClass} num mt-0.5 text-center`} inputMode="numeric" value={price.qtyText} onFocus={(e) => e.target.select()} onChange={(e) => price.onQty(e.target.value)} />
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">Satuan
+              <input className={`${inputClass} mt-0.5`} placeholder="Item / Pcs" value={satuan} onChange={(e) => setSatuan(e.target.value)} />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-xs font-semibold text-slate-700">Harga per {satuan.trim() || "Item"}
+              <input className={`${inputClass} num mt-0.5 text-right`} placeholder="Opsional" inputMode="numeric" value={price.hargaValue} onChange={(e) => price.onHarga(e.target.value)} />
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">Total
+              <input className={`${inputClass} num mt-0.5 text-right`} placeholder="Opsional" inputMode="numeric" value={price.totalValue} onChange={(e) => price.onTotal(e.target.value)} />
+            </label>
+          </div>
+          <p className="text-[11px] text-slate-600">Isi salah satu: harga satuan atau total .</p>
+          {price.terpecah ? <p className="num text-xs font-semibold text-amber-800">{price.pecahInfo}</p> : null}
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className="h-11 px-3" onClick={onClose}>Batal</button>

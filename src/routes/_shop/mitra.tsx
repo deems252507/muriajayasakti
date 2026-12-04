@@ -8,6 +8,7 @@ import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { Field, inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { deletePartner, listPartners, savePartner } from "@/lib/shop/api";
+import { PageBar, usePaged } from "@/components/shop/page-bar";
 import type { Partner } from "@/lib/shop/types";
 
 export const Route = createFileRoute("/_shop/mitra")({
@@ -48,6 +49,7 @@ function MitraPage() {
       .filter((row) => !needle || `${row.nama} ${row.telp} ${row.alamat}`.toLowerCase().includes(needle))
       .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
   }, [rows, tab, q]);
+  const paged = usePaged(shown, 15, [tab, q]);
 
   async function remove(row: Partner) {
     if (!(await confirmDialog(`Hapus ${row.tipe.toLowerCase()} "${row.nama}"?`, { title: "Hapus data mitra?", danger: true }))) return;
@@ -112,9 +114,9 @@ function MitraPage() {
               </tr>
             </thead>
             <tbody>
-              {shown.map((row, index) => (
+              {paged.slice.map((row, index) => (
                 <tr key={row.id} {...comments.row(row.id, `${row.tipe}: ${row.nama}`)} className="border-t border-line hover:bg-slate-50">
-                  <td className="px-3 py-2 text-muted">{index + 1}</td>
+                  <td className="px-3 py-2 text-muted">{paged.offset + index + 1}</td>
                   <td className="px-2 py-2 font-medium">{row.nama}</td>
                   <td className="px-2 py-2">{row.telp || "-"}</td>
                   <td className="px-2 py-2">{row.alamat || "-"}</td>
@@ -136,6 +138,7 @@ function MitraPage() {
             </tbody>
           </table>
         </div>
+        {shown.length > 0 ? <PageBar page={paged.page} total={paged.total} perPage={paged.perPage} unit={tab === "Supplier" ? "supplier" : "pelanggan"} onPage={paged.setPage} /> : null}
       </Panel>
 
       {open && isAdmin ? (

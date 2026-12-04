@@ -72,7 +72,7 @@ export function OpnameCek({
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState("");
   const [fisikText, setFisikText] = useState("");
-  const [unit, setUnit] = useState<"base" | "alt">("base");
+  const [altText, setAltText] = useState(""); // jumlah Dus (satuan kedua); Pcs diketik di fisikText
   const [catatan, setCatatan] = useState("");
   const [lokasi, setLokasi] = usePersistedState("opname:lokasi", "");
   const [draftBusy, setDraftBusy] = useState(false);
@@ -110,7 +110,7 @@ export function OpnameCek({
     setDone(null);
     setConflict(null);
     setFisikText("");
-    setUnit("base");
+    setAltText("");
     setCatatan("");
     attempt.current = null;
     savingRef.current = false;
@@ -141,11 +141,14 @@ export function OpnameCek({
   const satuan = item?.satuan || "Pcs";
   // Satuan pemeriksaan: satuan dasar (mis. Pcs) atau satuan alternatif dari Master Data (mis. Dus, isi N satuan dasar).
   const hasAlt = Boolean(item && item.satuanAlt && item.isiSatuanAlt > 0);
-  const factor = unit === "alt" && item && hasAlt ? item.isiSatuanAlt : 1;
-  const unitName = unit === "alt" && item && hasAlt ? item.satuanAlt : satuan;
-  const qty = fisikText === "" ? null : Number(fisikText);
-  const fisik = qty == null ? null : qty * factor; // selalu dalam satuan dasar; inilah yang disimpan
-  const maxQty = Math.floor(MAX_FISIK / factor);
+  const isi = hasAlt && item ? item.isiSatuanAlt : 1;
+  const altNum = altText === "" ? 0 : Number(altText);
+  const baseNum = fisikText === "" ? 0 : Number(fisikText);
+  const entered = fisikText !== "" || (hasAlt && altText !== "");
+  // Dus dan Pcs boleh diisi bersamaan (mis. 10 Dus + 2 Pcs). Yang disimpan selalu total dalam satuan dasar.
+  const fisik = entered ? (hasAlt ? altNum * isi : 0) + baseNum : null;
+  const unitName = satuan;
+  const maxQty = MAX_FISIK;
   const selisih = fisik == null ? null : fisik - expected;
   const preview = fisik == null ? null : hitungHasil(expected, fisik);
 
@@ -155,10 +158,16 @@ export function OpnameCek({
     setFisikText(String(Math.max(0, Math.min(maxQty, current + delta))));
   }
 
-  function pickUnit(next: "base" | "alt") {
-    if (next === unit) return;
-    setUnit(next);
-    setFisikText(""); // angka lama beda satuan: isi ulang supaya tidak salah hitung
+  /** Pecah total satuan dasar jadi isian Dus + Pcs. */
+  function isiDariTotal(total: number) {
+    const t = Math.max(0, total);
+    if (hasAlt && item) {
+      setAltText(String(Math.floor(t / item.isiSatuanAlt)));
+      setFisikText(String(t % item.isiSatuanAlt));
+    } else {
+      setAltText("");
+      setFisikText(String(t));
+    }
   }
 
   async function save() {
@@ -220,16 +229,17 @@ export function OpnameCek({
       toast.error("Isi lokasi hitungan di toko, misalnya Etalase atau Rak 1.");
       return;
     }
-    if (qty == null) {
+    if (fisik == null) {
       toast.error("Isi jumlah fisik terlebih dahulu.");
       inputRef.current?.focus();
       return;
     }
     setDraftBusy(true);
     try {
-      await opnameDraftSave({ data: { productId: item.id, lokasi: lokasi.trim(), qty, unit, catatan: catatan.trim() } });
+      await opnameDraftSave({ data: { productId: item.id, lokasi: lokasi.trim(), qty: fisik, unit: "base", catatan: catatan.trim() } });
       toast.success(`Hitungan ${lokasi.trim()} disimpan sementara`, { description: "Stok sistem belum berubah." });
       setFisikText("");
+      setAltText("");
       setCatatan("");
       setConflict(null);
       setData(await fetchItem());
@@ -257,8 +267,7 @@ export function OpnameCek({
 
   function editDraft(entry: OpnameDraftEntry) {
     setLokasi(entry.lokasi);
-    setUnit(hasAlt && item && entry.satuan === item.satuanAlt ? "alt" : "base");
-    setFisikText(String(entry.qty));
+    isiDariTotal(entry.jumlah);
     inputRef.current?.focus();
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -341,7 +350,7 @@ export function OpnameCek({
     setDone(null);
     setConflict(null);
     setFisikText("");
-    setUnit("base");
+    setAltText("");
     setCatatan("");
     try {
       setData(await fetchItem());
@@ -514,16 +523,38 @@ export function OpnameCek({
                 </datalist>
                 <p className="mt-1 text-[11px] leading-4 text-slate-500">Barang ada di beberapa tempat di toko? Isi lokasi lalu pilih “Simpan Hitungan Sementara”. Stok sistem baru berubah saat Anda konfirmasi total. Stok gudang dihitung terpisah lewat pilihan “Stok Gudang” di daftar Stok Opname.</p>
                 <label htmlFor="opname-fisik" className="mt-3 block text-sm font-extrabold text-slate-900">Masukkan Jumlah Fisik</label>
-                {hasAlt ? (
-                  <div role="group" aria-label="Satuan pemeriksaan" className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-                    <button type="button" aria-label={`Hitung dalam ${satuan}`} aria-pressed={unit === "base"} disabled={saving} onClick={() => pickUnit("base")} className={`h-11 rounded-lg text-sm font-bold ${unit === "base" ? "bg-white text-accent shadow-sm" : "text-slate-600"}`}>
-                      {satuan}
-                    </button>
-                    <button type="button" aria-label={`Hitung dalam ${item.satuanAlt}`} aria-pressed={unit === "alt"} disabled={saving} onClick={() => pickUnit("alt")} className={`h-11 rounded-lg text-sm font-bold ${unit === "alt" ? "bg-white text-accent shadow-sm" : "text-slate-600"}`}>
-                      {item.satuanAlt} <span className="font-medium opacity-70">(isi {item.isiSatuanAlt} {satuan})</span>
-                    </button>
+                {hasAlt && item ? (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {([
+                      { id: "opname-fisik", label: item.satuanAlt, hint: `isi ${item.isiSatuanAlt} ${satuan}`, value: altText, set: setAltText, ref: inputRef },
+                      { id: "opname-fisik-base", label: satuan, hint: "sisa / satuan", value: fisikText, set: setFisikText, ref: undefined },
+                    ] as const).map((f) => (
+                      <label key={f.id} htmlFor={f.id} className="block text-xs font-bold text-slate-700">
+                        {f.label} <span className="font-medium text-slate-500">({f.hint})</span>
+                        <input
+                          id={f.id}
+                          ref={f.ref}
+                          value={f.value}
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          autoComplete="off"
+                          placeholder="0"
+                          disabled={saving}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => f.set(e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 9))}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              if (f.id === "opname-fisik") document.getElementById("opname-fisik-base")?.focus();
+                              else (e.target as HTMLInputElement).blur();
+                            }
+                          }}
+                          className="mt-1 h-14 w-full rounded-xl border-2 border-slate-200 bg-white px-2 text-center text-3xl font-extrabold text-slate-900 outline-none focus:border-accent focus:ring-4 focus:ring-blue-100"
+                        />
+                      </label>
+                    ))}
                   </div>
-                ) : null}
+                ) : (
                 <div className="mt-2 flex items-stretch gap-2">
                   <button type="button" aria-label="Kurangi satu" onClick={() => bump(-1)} className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-accent text-white active:scale-95 disabled:opacity-40" disabled={saving}>
                     <Minus className="size-6" />
@@ -551,11 +582,11 @@ export function OpnameCek({
                     <Plus className="size-6" />
                   </button>
                 </div>
-                <button type="button" aria-label="Isi sama dengan stok sistem" disabled={saving} onClick={() => { setUnit("base"); setFisikText(String(Math.max(0, expected))); }} className="mt-2 h-11 w-full rounded-xl bg-blue-50 text-xs font-bold text-accent active:scale-[.99]">
-                  Jumlah fisik sama dengan stok sistem ({Math.max(0, expected)} {satuan})
+                )}
+                <button type="button" aria-label="Isi sama dengan stok sistem" disabled={saving} onClick={() => isiDariTotal(expected)} className="mt-2 h-11 w-full rounded-xl bg-blue-50 text-xs font-bold text-accent active:scale-[.99]">
+                  Jumlah fisik sama dengan stok sistem ({dusText(item, Math.max(0, expected)) || `${Math.max(0, expected)} ${satuan}`})
                 </button>
-                {fisik != null && unit === "alt" ? <p className="mt-2 text-center text-xs font-semibold text-blue-700">{qty} {unitName} = {fisik.toLocaleString("id-ID")} {satuan}</p> : null}
-                {fisik != null && unit === "base" && dusText(item, fisik) ? <p className="mt-2 text-center text-xs font-medium text-blue-700">{fisik} {satuan} = {dusText(item, fisik)}</p> : null}
+                {fisik != null && hasAlt ? <p className="mt-2 text-center text-xs font-semibold text-blue-700">{altNum} {item.satuanAlt} + {baseNum} {satuan} = {fisik.toLocaleString("id-ID")} {satuan}</p> : null}
 
                 {preview && data.drafts.length === 0 ? (
                   <div className={`mt-3 flex items-start gap-2 rounded-xl border p-3 ${TONE[hasilTone(preview)].panel}`} aria-live="polite">
@@ -733,7 +764,7 @@ function DraftPanel({
         {drafts.map((d) => (
           <li key={d.id ?? d.lokasi} className="flex items-center gap-2 px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-slate-900">{d.lokasi}: {d.qty.toLocaleString("id-ID")} {d.satuan}{d.satuan !== satuan ? ` = ${d.jumlah.toLocaleString("id-ID")} ${satuan}` : ""}</p>
+              <p className="text-sm font-bold text-slate-900">{d.lokasi}: {d.qty.toLocaleString("id-ID")} {d.satuan}{d.satuan !== satuan ? ` = ${d.jumlah.toLocaleString("id-ID")} ${satuan}` : dusText(item, d.jumlah) ? ` = ${dusText(item, d.jumlah)}` : ""}</p>
               <p className="text-[11px] text-slate-500">{d.petugas || "-"} · {waktuText(d.diubah)}</p>
             </div>
             {canSave ? (

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Download, Printer } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { PeriodPicker } from "@/components/shop/period";
+import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { listSalesNotes, listSoldItems, type SalesNote } from "@/lib/shop/api";
 import { grouped, rupiah, todayInput, when } from "@/lib/shop/format";
@@ -44,6 +45,9 @@ function LaporanPenjualanPage() {
   const totalNilai = useMemo(() => items.reduce((sum, row) => sum + Number(row.nilai), 0), [items]);
   const totalNota = useMemo(() => days.reduce((sum, row) => sum + Number(row.nota), 0), [days]);
   const periode = start === end ? start : `${start} s/d ${end}`;
+  const notesPaged = usePaged(notes, 10, [start, end, source, q]);
+  const itemsPaged = usePaged(items, 20, [start, end, source, q]);
+  const daysPaged = usePaged(days, 15, [start, end, source, q]);
 
   function exportCsv() {
     const lines = view === "barang"
@@ -119,7 +123,7 @@ function LaporanPenjualanPage() {
         <div className="mt-3 max-h-[65vh] overflow-auto rounded-lg border border-line">
           {view === "nota" ? (
             <div className="space-y-3 p-3">
-              {notes.length === 0 ? <p className="py-10 text-center text-muted">Belum ada transaksi pada periode ini.</p> : notes.map((n) => (
+              {notes.length === 0 ? <p className="py-10 text-center text-muted">Belum ada transaksi pada periode ini.</p> : notesPaged.slice.map((n) => (
                 <div key={n.nomor} className="rounded-xl border border-line">
                   <div className="flex flex-wrap items-start justify-between gap-2 bg-slate-50 px-3 py-2">
                     <div>
@@ -149,9 +153,9 @@ function LaporanPenjualanPage() {
                 <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2 text-right">Terjual</th><th className="px-2 py-2 text-right">Nota</th><th className="px-2 py-2 text-right">Nilai</th></tr>
               </thead>
               <tbody>
-                {items.length === 0 ? <tr><td colSpan={5} className="py-10 text-center text-muted">Belum ada barang terjual pada periode ini.</td></tr> : items.map((row, index) => (
-                  <tr key={`${row.nama}-${row.part_number}-${index}`} className="border-t border-line">
-                    <td className="px-2 py-2 text-muted">{index + 1}</td>
+                {items.length === 0 ? <tr><td colSpan={5} className="py-10 text-center text-muted">Belum ada barang terjual pada periode ini.</td></tr> : itemsPaged.slice.map((row, index) => (
+                  <tr key={`${row.nama}-${row.part_number}-${itemsPaged.offset + index}`} className="border-t border-line">
+                    <td className="px-2 py-2 text-muted">{itemsPaged.offset + index + 1}</td>
                     <td className="px-2 py-2"><b>{row.nama}</b><span className="block text-xs text-muted">PN: {row.part_number || "-"}{row.kode_pajak ? ` · Pajak ${row.kode_pajak}` : ""}</span></td>
                     <td className="num px-2 text-right font-semibold">{grouped(row.qty)} {row.satuan}</td>
                     <td className="num px-2 text-right">{row.nota}</td>
@@ -166,7 +170,7 @@ function LaporanPenjualanPage() {
                 <tr><th className="px-2 py-2 text-left">Tanggal</th><th className="px-2 py-2 text-right">Nota</th><th className="px-2 py-2 text-right">Qty Terjual</th><th className="px-2 py-2 text-right">Nilai</th></tr>
               </thead>
               <tbody>
-                {days.length === 0 ? <tr><td colSpan={4} className="py-10 text-center text-muted">Belum ada penjualan pada periode ini.</td></tr> : days.map((row) => (
+                {days.length === 0 ? <tr><td colSpan={4} className="py-10 text-center text-muted">Belum ada penjualan pada periode ini.</td></tr> : daysPaged.slice.map((row) => (
                   <tr key={String(row.hari)} className="border-t border-line">
                     <td className="px-2 py-2 font-medium">{hariText(String(row.hari))}</td>
                     <td className="num px-2 text-right">{row.nota}</td>
@@ -178,6 +182,9 @@ function LaporanPenjualanPage() {
             </table>
           )}
         </div>
+        {view === "nota" && notes.length > 0 ? <PageBar page={notesPaged.page} total={notesPaged.total} perPage={notesPaged.perPage} unit="nota" onPage={notesPaged.setPage} /> : null}
+        {view === "barang" && items.length > 0 ? <PageBar page={itemsPaged.page} total={itemsPaged.total} perPage={itemsPaged.perPage} unit="barang" onPage={itemsPaged.setPage} /> : null}
+        {view === "hari" && days.length > 0 ? <PageBar page={daysPaged.page} total={daysPaged.total} perPage={daysPaged.perPage} unit="hari" onPage={daysPaged.setPage} /> : null}
       </Panel>
     </div>
   );

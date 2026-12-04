@@ -1,3 +1,4 @@
+import { NumberPager } from "@/components/shop/page-ui";
 import { MarkWords } from "@/components/shop/shell";
 import type { OpnameDraftEntry, OpnameHasil, OpnameItem, OpnameStatus, Product } from "@/lib/shop/types";
 
@@ -197,19 +198,12 @@ export function filterLabel(key: string) {
   return FILTER_OPTIONS.find((f) => f.key === key)?.label ?? "Semua Barang";
 }
 
-/** Penomoran halaman: Sebelumnya / Halaman X dari Y / Berikutnya. */
-export function Pager({ page, total, perPage, onPage }: { page: number; total: number; perPage: number; onPage: (page: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / Math.max(1, perPage)));
-  if (pages <= 1) return null;
+/** Penomoran halaman seragam: chip "Total ... : N" + « ‹ 1 2 3 › » (sama dengan halaman lain). */
+export function Pager({ page, total, perPage, onPage, unit = "Data" }: { page: number; total: number; perPage: number; onPage: (page: number) => void; unit?: string }) {
+  if (total <= 0) return null;
   return (
-    <div className="mt-3 flex items-center justify-between gap-2">
-      <button type="button" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => onPage(page - 1)} className="h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 disabled:opacity-40">
-        Sebelumnya
-      </button>
-      <span className="text-xs font-semibold text-slate-600">Halaman {page} dari {pages}</span>
-      <button type="button" aria-label="Halaman berikutnya" disabled={page >= pages} onClick={() => onPage(page + 1)} className="h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 disabled:opacity-40">
-        Berikutnya
-      </button>
+    <div className="mt-3">
+      <NumberPager page={page} total={total} perPage={perPage} unit={unit} onPage={onPage} />
     </div>
   );
 }

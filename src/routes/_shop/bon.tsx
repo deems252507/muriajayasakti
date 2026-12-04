@@ -12,6 +12,7 @@ import { PartnerPicker } from "@/components/shop/partner-picker";
 import type { Partner } from "@/lib/shop/types";
 import { ItemEditor, editorPayload, editorSubtotal, rowFromLine, type EditorAdd, type EditorRow } from "@/components/shop/item-editor";
 import { PeriodPicker } from "@/components/shop/period";
+import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { digits, grouped, rupiah, when } from "@/lib/shop/format";
 import { printDebtReport, printStoredNota } from "@/lib/shop/print";
 
@@ -44,6 +45,8 @@ function BonPage() {
     groups.set(name, [...(groups.get(name) ?? []), row]);
   }
 
+  const groupList = [...groups.entries()];
+  const paged = usePaged(groupList, 10, [status, customer, start, end]);
   const belum = rows.filter((inv) => inv.status_bayar === "Bon");
   const piutangAll = belum.reduce((sum, inv) => sum + Number(inv.total), 0);
   const lunasAll = rows.filter((inv) => inv.status_bayar === "Lunas").reduce((sum, inv) => sum + Number(inv.total), 0);
@@ -113,7 +116,7 @@ function BonPage() {
           <div className="mt-2"><PeriodPicker start={start} end={end} onChange={(nextStart, nextEnd) => { setStart(nextStart); setEnd(nextEnd); }} /></div>
         </details>
       </Panel>
-      {[...groups.entries()].map(([name, invoices]) => {
+      {paged.slice.map(([name, invoices]) => {
         const piutang = invoices.filter((inv) => inv.status_bayar === "Bon").reduce((sum, inv) => sum + Number(inv.total), 0);
         const jmlBelum = invoices.filter((inv) => inv.status_bayar === "Bon").length;
         return (
@@ -214,6 +217,7 @@ function BonPage() {
           </Panel>
         );
       })}
+      {groupList.length > 0 ? <PageBar page={paged.page} total={paged.total} perPage={paged.perPage} unit="pelanggan" onPage={paged.setPage} /> : null}
       {rows.length === 0 ? <Panel><p className="py-6 text-center text-sm text-muted">{status === "Bon" ? "Tidak ada bon yang belum lunas. 🎉" : "Tidak ada data bon sesuai filter."}</p></Panel> : null}
       {edit ? (() => {
         const subtotal = editorSubtotal(edit.rows, edit.adds);

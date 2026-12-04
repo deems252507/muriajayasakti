@@ -519,16 +519,11 @@ function dateOnly(iso: string) {
 /** Riwayat harga satu barang: tanggal dan harga setelah perubahan, terbaru di atas. */
 const PRICE_HISTORY_PAGE_SIZE = 10;
 
-/** Kontrol halaman kecil untuk popup (Sebelumnya / Hal x dari y / Berikutnya). */
-function MiniPager({ page, pages, from, to, total, noun, onPage }: { page: number; pages: number; from: number; to: number; total: number; noun: string; onPage: (page: number) => void }) {
+/** Penomoran halaman untuk popup: sama dengan halaman lain (« ‹ 1 2 3 › »), tanpa menggulir halaman di belakang popup. */
+function MiniPager({ page, pages, total, noun, onPage }: { page: number; pages: number; from?: number; to?: number; total: number; noun: string; onPage: (page: number) => void }) {
   return (
-    <div className="mt-2 flex items-center justify-between gap-2 text-sm">
-      <span className="text-slate-600">{from}–{to} dari {total} {noun}</span>
-      <div className="flex items-center gap-2">
-        <button type="button" className="h-10 rounded-lg border border-line px-3 disabled:opacity-50" disabled={page <= 1} onClick={() => onPage(page - 1)}>Sebelumnya</button>
-        <span className="grid place-items-center text-sm">Hal {page} / {pages}</span>
-        <button type="button" className="h-10 rounded-lg border border-line px-3 disabled:opacity-50" disabled={page >= pages} onClick={() => onPage(page + 1)}>Berikutnya</button>
-      </div>
+    <div className="mt-3">
+      <NumberPager page={page} total={total} perPage={Math.max(1, Math.ceil(total / Math.max(1, pages)))} unit={noun.charAt(0).toUpperCase() + noun.slice(1)} onPage={onPage} scroll={false} />
     </div>
   );
 }
@@ -600,14 +595,9 @@ function PriceHistoryModal({ item, rows, showBeli, showSumber, onGoInvoice, onCl
               </tbody>
             </table>
           ) : null}
-          {rows && rows.length > PRICE_HISTORY_PAGE_SIZE ? (
-            <div className="mt-3 flex items-center justify-between gap-2 text-sm">
-              <span className="text-slate-600">{pageStart + 1}–{Math.min(pageStart + PRICE_HISTORY_PAGE_SIZE, rows.length)} dari {rows.length} perubahan</span>
-              <div className="flex items-center gap-2">
-                <button type="button" className="h-10 rounded-lg border border-line px-3 disabled:opacity-50" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Sebelumnya</button>
-                <span className="grid place-items-center text-sm">Hal {currentPage} / {totalPages}</span>
-                <button type="button" className="h-10 rounded-lg border border-line px-3 disabled:opacity-50" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>Berikutnya</button>
-              </div>
+          {rows && rows.length > 0 ? (
+            <div className="mt-3">
+              <NumberPager page={currentPage} total={rows.length} perPage={PRICE_HISTORY_PAGE_SIZE} unit="Perubahan" onPage={setPage} scroll={false} />
             </div>
           ) : null}
           <p className="mt-3 text-xs text-muted">Riwayat tercatat otomatis sejak fitur ini dipasang. Angka tebal berarti harga itu berubah dibanding sebelumnya.</p>
@@ -867,7 +857,7 @@ function OriginModal({ item, data, onClose, onGoInvoice }: { item: Product; data
                     ); })}
                   </tbody>
                 </table>
-                {suppliers.length > PAGE ? <MiniPager page={supCur} pages={supPages} from={supStart + 1} to={Math.min(supStart + PAGE, suppliers.length)} total={suppliers.length} noun="pemasok" onPage={setSupPage} /> : null}
+                {suppliers.length > 0 ? <MiniPager page={supCur} pages={supPages} from={supStart + 1} to={Math.min(supStart + PAGE, suppliers.length)} total={suppliers.length} noun="pemasok" onPage={setSupPage} /> : null}
               </div>
               <h4 className="mt-4 text-sm font-extrabold">Riwayat penerimaan (terbaru di atas)</h4>
               <div className="overflow-x-auto">
@@ -884,7 +874,7 @@ function OriginModal({ item, data, onClose, onGoInvoice }: { item: Product; data
                     ); })}
                   </tbody>
                 </table>
-                {histRows.length > PAGE ? <MiniPager page={histCur} pages={histPages} from={histStart + 1} to={Math.min(histStart + PAGE, histRows.length)} total={histRows.length} noun="penerimaan" onPage={setHistPage} /> : null}
+                {histRows.length > 0 ? <MiniPager page={histCur} pages={histPages} from={histStart + 1} to={Math.min(histStart + PAGE, histRows.length)} total={histRows.length} noun="penerimaan" onPage={setHistPage} /> : null}
               </div>
             </>
           ) : null}

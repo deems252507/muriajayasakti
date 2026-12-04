@@ -51,7 +51,7 @@ function PajakPage() {
   const pages = Math.max(1, Math.ceil(groups.length / PER_PAGE));
   const current = Math.min(page, pages);
   const pageGroups = groups.slice((current - 1) * PER_PAGE, current * PER_PAGE);
-  const pager = groups.length > PER_PAGE ? <div className="my-3"><NumberPager page={current} total={groups.length} perPage={PER_PAGE} unit="Nota" onPage={setPage} /></div> : null;
+  const pager = groups.length > 0 ? <div className="my-3"><NumberPager page={current} total={groups.length} perPage={PER_PAGE} unit="Nota" onPage={setPage} /></div> : null;
 
   function cetak(nomor?: string) {
     try {

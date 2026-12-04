@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { usePersistedState } from "@/lib/persist";
 import { Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { PeriodPicker } from "@/components/shop/period";
+import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { Panel } from "@/components/shop/shell";
 import { getInvoice, shiftLedger } from "@/lib/shop/api";
 import { rupiah, todayInput, when } from "@/lib/shop/format";
@@ -22,6 +23,22 @@ function LaporanKasPage() {
   const invoices = (data?.invoices ?? []) as Array<Record<string, unknown>>;
   const moves = (data?.moves ?? []) as Array<Record<string, unknown>>;
   const returs = (data?.returs ?? []) as Array<Record<string, unknown>>;
+  // Semua daftar panjang dibagi per halaman; halaman kembali ke 1 saat periode diganti.
+  const tunaiInvoices = useMemo(() => invoices.filter((i) => i.metode_bayar === "Tunai" || i.metode_bayar === "Split"), [invoices]);
+  const transferInvoices = useMemo(() => invoices.filter((i) => i.metode_bayar === "Transfer" || i.metode_bayar === "Split"), [invoices]);
+  const ledgerRows = useMemo(
+    () => [
+      ...invoices.map((d) => ({ kind: "inv" as const, d })),
+      ...returs.map((d) => ({ kind: "retur" as const, d })),
+      ...moves.map((d) => ({ kind: "move" as const, d })),
+    ],
+    [invoices, returs, moves],
+  );
+  const keteranganPaged = usePaged(moves, 10, [start, end]);
+  const ledgerPaged = usePaged(ledgerRows, 20, [start, end]);
+  const movesPaged = usePaged(moves, 10, [start, end]);
+  const tunaiPaged = usePaged(tunaiInvoices, 10, [start, end]);
+  const transferPaged = usePaged(transferInvoices, 10, [start, end]);
   const tunai = invoices.filter((i) => i.status_bayar === "Lunas" && i.metode_bayar === "Tunai").reduce((s, i) => s + Number(i.total), 0);
   const transfer = invoices.filter((i) => i.status_bayar === "Lunas" && (i.metode_bayar === "Transfer" || i.metode_bayar === "Split")).reduce((s, i) => s + (i.metode_bayar === "Split" ? Number(i.transfer_amount) : Number(i.total)), 0);
   const bon = invoices.filter((i) => i.status_bayar === "Bon").reduce((s, i) => s + Number(i.total), 0);
@@ -68,7 +85,7 @@ function LaporanKasPage() {
         <p className="mt-1 text-xs text-muted">Tambah kas dan pengeluaran ditulis sesuai keterangannya, bukan hanya angkanya. Contoh: beli makan, tambahan dari owner.</p>
         {moves.length === 0 ? <p className="mt-3 text-sm text-muted">Tidak ada tambah kas atau pengeluaran pada periode ini.</p> : (
           <ul className="mt-3 divide-y divide-slate-300">
-            {moves.map((move) => {
+            {keteranganPaged.slice.map((move) => {
               const keluarBaris = move.jenis === "KELUAR";
               return (
                 <li key={String(move.id)} className="flex items-start justify-between gap-3 py-3">
@@ -82,6 +99,7 @@ function LaporanKasPage() {
             })}
           </ul>
         )}
+        {moves.length > 0 ? <div className="mt-3"><PageBar page={keteranganPaged.page} total={keteranganPaged.total} perPage={keteranganPaged.perPage} unit="catatan" onPage={keteranganPaged.setPage} /></div> : null}
       </Panel>
       <Panel className="overflow-x-auto">
         <h3 className="font-extrabold">Buku Keuangan Harian — Detail Semua Transaksi</h3>
@@ -89,7 +107,9 @@ function LaporanKasPage() {
           <thead className="text-[11px] text-muted uppercase"><tr><th className="py-2">Waktu / Ref</th><th>Jenis</th><th>Kasir</th><th>Metode / Bank</th><th className="text-right">Laci</th><th className="text-right">Transfer</th><th className="text-right">Bon</th></tr></thead>
           <tbody>
             {invoices.length === 0 && moves.length === 0 && returs.length === 0 ? <tr><td colSpan={7} className="py-4 text-center text-muted">Tidak ada transaksi keuangan pada periode ini.</td></tr> : null}
-            {invoices.map((inv) => {
+            {ledgerPaged.slice.map((item) => {
+              if (item.kind === "inv") {
+                const inv = item.d;
               const laci = inv.status_bayar === "Lunas" && (inv.metode_bayar === "Tunai" || inv.metode_bayar === "Split") ? Number(inv.bayar_tunai) - Number(inv.kembalian) : 0;
               const tf = inv.status_bayar !== "Lunas" ? 0 : inv.metode_bayar === "Transfer" ? Number(inv.total) : inv.metode_bayar === "Split" ? Number(inv.transfer_amount) : 0;
               const hutang = inv.status_bayar === "Bon" ? Number(inv.total) : 0;
@@ -110,8 +130,9 @@ function LaporanKasPage() {
                 <td className="num text-right">{rupiah(hutang)}</td>
               </tr>
               );
-            })}
-            {returs.map((row) => {
+              }
+              if (item.kind === "retur") {
+                const row = item.d;
               const tunaiRetur = row.metode_bayar !== "Transfer";
               const nilai = tunaiRetur ? Number(row.cash_amount) : Number(row.transfer_amount);
               const laciRetur = !tunaiRetur ? 0 : row.payment_direction === "REFUND" ? -nilai : row.payment_direction === "ADDITIONAL_PAYMENT" ? nilai : 0;
@@ -128,8 +149,8 @@ function LaporanKasPage() {
                   <td className="num text-right">{rupiah(0)}</td>
                 </tr>
               );
-            })}
-            {moves.map((move) => {
+              }
+              const move = item.d;
               const masuk = move.jenis !== "KELUAR";
               return (
                 <tr key={String(move.id)} className="border-t border-line">
@@ -145,6 +166,7 @@ function LaporanKasPage() {
             })}
           </tbody>
         </table>
+        {ledgerRows.length > 0 ? <div className="mt-3"><PageBar page={ledgerPaged.page} total={ledgerPaged.total} perPage={ledgerPaged.perPage} unit="transaksi" onPage={ledgerPaged.setPage} /></div> : null}
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel>
@@ -153,7 +175,7 @@ function LaporanKasPage() {
             <thead className="text-[11px] text-muted uppercase"><tr><th className="py-2">Waktu</th><th>Keterangan</th><th className="text-right">Jumlah</th></tr></thead>
             <tbody>
               {moves.length === 0 ? <tr><td colSpan={3} className="py-4 text-center text-muted">Tidak ada arus kas keluar/masuk.</td></tr> : null}
-              {moves.map((move) => (
+              {movesPaged.slice.map((move) => (
                 <tr key={String(move.id)} className="border-t border-line">
                   <td className="py-2 text-xs">{when(String(move.tanggal))}</td>
                   <td>{String(move.keterangan)}</td>
@@ -162,6 +184,7 @@ function LaporanKasPage() {
               ))}
             </tbody>
           </table>
+          {moves.length > 0 ? <div className="mt-3"><PageBar page={movesPaged.page} total={movesPaged.total} perPage={movesPaged.perPage} unit="catatan" onPage={movesPaged.setPage} /></div> : null}
           <p className="mt-2 text-xs">Pengeluaran: <b>{rupiah(keluar)}</b> · Tambahan Modal: <b>{rupiah(masuk)}</b></p>
         </Panel>
         <Panel>
@@ -169,8 +192,8 @@ function LaporanKasPage() {
           <table className="mt-2 w-full text-left text-sm">
             <thead className="text-[11px] text-muted uppercase"><tr><th className="py-2">Invoice</th><th>Bayar</th><th className="text-right">Kembalian</th></tr></thead>
             <tbody>
-              {invoices.filter((i) => i.metode_bayar === "Tunai" || i.metode_bayar === "Split").length === 0 ? <tr><td colSpan={3} className="py-4 text-center text-muted">Tidak ada transaksi tunai.</td></tr> : null}
-              {invoices.filter((i) => i.metode_bayar === "Tunai" || i.metode_bayar === "Split").map((inv) => (
+              {tunaiInvoices.length === 0 ? <tr><td colSpan={3} className="py-4 text-center text-muted">Tidak ada transaksi tunai.</td></tr> : null}
+              {tunaiPaged.slice.map((inv) => (
                 <tr key={String(inv.nomor)} className="border-t border-line">
                   <td className="py-2">{String(inv.nomor)}</td>
                   <td className="num">{rupiah(Number(inv.bayar_tunai))}</td>
@@ -179,6 +202,7 @@ function LaporanKasPage() {
               ))}
             </tbody>
           </table>
+          {tunaiInvoices.length > 0 ? <div className="mt-3"><PageBar page={tunaiPaged.page} total={tunaiPaged.total} perPage={tunaiPaged.perPage} unit="invoice" onPage={tunaiPaged.setPage} /></div> : null}
         </Panel>
       </div>
       <Panel>
@@ -186,8 +210,8 @@ function LaporanKasPage() {
         <table className="mt-2 w-full text-left text-sm">
           <thead className="text-[11px] text-muted uppercase"><tr><th className="py-2">Invoice</th><th>Metode</th><th>Bank / Rekening</th><th className="text-right">Nominal</th></tr></thead>
           <tbody>
-            {invoices.filter((i) => i.metode_bayar === "Transfer" || i.metode_bayar === "Split").length === 0 ? <tr><td colSpan={4} className="py-4 text-center text-muted">Tidak ada transaksi transfer/QRIS.</td></tr> : null}
-            {invoices.filter((i) => i.metode_bayar === "Transfer" || i.metode_bayar === "Split").map((inv) => (
+            {transferInvoices.length === 0 ? <tr><td colSpan={4} className="py-4 text-center text-muted">Tidak ada transaksi transfer/QRIS.</td></tr> : null}
+            {transferPaged.slice.map((inv) => (
               <tr key={String(inv.nomor)} className="border-t border-line">
                 <td className="py-2">{String(inv.nomor)}</td>
                 <td>{String(inv.metode_bayar)}</td>
@@ -197,6 +221,7 @@ function LaporanKasPage() {
             ))}
           </tbody>
         </table>
+        {transferInvoices.length > 0 ? <div className="mt-3"><PageBar page={transferPaged.page} total={transferPaged.total} perPage={transferPaged.perPage} unit="invoice" onPage={transferPaged.setPage} /></div> : null}
       </Panel>
     </div>
   );

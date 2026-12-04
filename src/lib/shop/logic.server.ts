@@ -4512,6 +4512,7 @@ const OPNAME_PER_PAGE = 20;
 /** Barang (Master Data) + pemeriksaan terakhirnya. status_cek: tidak ada log = BELUM_DICEK; ditandai cek ulang setelah pemeriksaan terakhir (stock_opname_reset) atau stok sekarang beda dari stok setelah pemeriksaan terakhir = PERLU_CEK_ULANG. */
 const OPNAME_BASE = `
   select p.*,
+    (select g.stok from gudang_items g where g.product_id = p.id) as stok_gudang,
     l.id as log_id, l.stok_fisik, l.selisih as log_selisih, l.hasil,
     l.stok_sebelum as log_sebelum, l.stok_sesudah as log_sesudah,
     l.dicek_pada, l.petugas_nama as log_petugas, l.catatan as log_catatan,

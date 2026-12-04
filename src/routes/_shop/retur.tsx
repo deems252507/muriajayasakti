@@ -9,6 +9,7 @@ import { CommentButton, useComments } from "@/components/shop/comment-ui";
 import { deleteRetur, getInvoice, listInvoices, listMasters, listShifts, returNota, searchProducts, shiftLedger } from "@/lib/shop/api";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { PeriodPicker } from "@/components/shop/period";
+import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { rupiah, when } from "@/lib/shop/format";
 import { printReturSlip, openModernPrint } from "@/lib/shop/print";
 import type { Bank, Product, Shift } from "@/lib/shop/types";
@@ -87,6 +88,7 @@ function ReturPage() {
     if (to && day > to) return false;
     return true;
   });
+  const paged = usePaged(shown, 10, [from, to]);
 
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   const comments = useComments("retur", shown.map((r) => String(r.id)));
@@ -321,7 +323,7 @@ function ReturPage() {
             <thead className="text-[11px] text-muted uppercase"><tr><th className="py-2">No Retur</th><th>Invoice Asal</th><th>Tanggal</th><th>Pelanggan</th><th className="text-right">Selisih</th><th></th></tr></thead>
             <tbody>
               {shown.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-muted">Tidak ada retur pada periode ini.</td></tr> : null}
-              {shown.map((row) => (
+              {paged.slice.map((row) => (
                 <tr key={String(row.id)} {...comments.row(String(row.id), `Retur ${String(row.id)} · ${String(row.pelanggan || "-")}`)} className="border-t border-line">
                   <td className="py-2">{String(row.id)}</td>
                   <td>{String(row.parent_invoice)}</td>
@@ -349,6 +351,7 @@ function ReturPage() {
             </tbody>
           </table>
         </div>
+        {shown.length > 0 ? <PageBar page={paged.page} total={paged.total} perPage={paged.perPage} unit="retur" onPage={paged.setPage} /> : null}
       </div>
     </Panel>
   );

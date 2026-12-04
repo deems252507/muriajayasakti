@@ -57,6 +57,10 @@ function OpnamePage() {
   const [summaryTick, setSummaryTick] = useState(0);
   // Toko dan gudang dihitung terpisah (stok gudang tidak dibandingkan dengan stok toko).
   const [lokasiMode, setLokasiMode] = usePersistedState<"toko" | "gudang">("opname:lokasiMode", "toko");
+  // Klik info stok di salah satu daftar: pindah ke daftar yang satunya, langsung mencari barang itu.
+  const [gudangSeed, setGudangSeed] = useState<{ q: string; n: number } | null>(null);
+  const goGudang = (item: { nama: string }) => { setGudangSeed({ q: item.nama, n: Date.now() }); setLokasiMode("gudang"); };
+  const goToko = (item: { nama: string }) => { setQ(item.nama); setKategori([]); setFilter("semua"); setLokasiMode("toko"); };
 
   useEffect(() => {
     void listKategoriBarang()
@@ -136,7 +140,7 @@ function OpnamePage() {
         </Panel>
       ) : null}
 
-      {tab === "daftar" && lokasiMode === "gudang" ? <OpnameGudang canSave={canSave} /> : null}
+      {tab === "daftar" && lokasiMode === "gudang" ? <OpnameGudang canSave={canSave} seed={gudangSeed} onGoToko={goToko} /> : null}
 
       {tab === "daftar" && lokasiMode === "toko" ? (
         <Daftar
@@ -151,6 +155,7 @@ function OpnamePage() {
           summaryTick={summaryTick}
           onOpen={(id) => openCek(id)}
           onHistory={(id) => void navigate({ to: "/opname", search: { tab: "riwayat", hid: id } })}
+          onGoGudang={goGudang}
         />
       ) : null}
       {tab === "sementara" ? (
@@ -191,6 +196,7 @@ function Daftar({
   summaryTick,
   onOpen,
   onHistory,
+  onGoGudang,
 }: {
   canSave: boolean;
   categories: string[];
@@ -202,6 +208,7 @@ function Daftar({
   setFilter: (v: OpnameFilterKey) => void;
   summaryTick: number;
   onOpen: (id: number) => void;
+  onGoGudang?: (item: OpnameItem) => void;
   onHistory: (id: number) => void;
 }) {
   const [page, setPage, pageReady] = usePersistedPage("opname:page", [q, kategori, filter]);
@@ -349,7 +356,7 @@ function Daftar({
         <p className="mt-3 text-xs font-semibold text-slate-600">{data ? `${data.total.toLocaleString("id-ID")} barang` : "Memuat..."}</p>
         <div className="mt-2">
           {data ? (
-            <OpnameRows items={data.items} q={dq} canSave={canSave} onOpen={onOpen} onHistory={onHistory} onReset={canSave ? (item) => void resetOne(item) : undefined} />
+            <OpnameRows items={data.items} q={dq} canSave={canSave} onOpen={onOpen} onHistory={onHistory} onReset={canSave ? (item) => void resetOne(item) : undefined} onGoGudang={onGoGudang} />
           ) : (
             <div className="space-y-2" aria-busy="true">
               {[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-xl bg-slate-100" />)}

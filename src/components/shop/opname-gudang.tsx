@@ -42,7 +42,7 @@ const td = "px-3 py-2.5 align-middle";
  * Stok Opname pilihan Gudang. Gudang dan toko dihitung terpisah: stok gudang hanya dibandingkan dengan hitungan gudang.
  * Hitungan disimpan sementara; stok gudang berubah saat Admin Konfirmasi Total.
  */
-export function OpnameGudang({ canSave }: { canSave: boolean }) {
+export function OpnameGudang({ canSave, seed, onGoToko }: { canSave: boolean; seed?: { q: string; n: number } | null; onGoToko?: (item: GudangOpnameItem) => void }) {
   const [q, setQ] = usePersistedState("opname:g:q", "");
   const [kategori, setKategori] = usePersistedState("opname:g:kategori", "");
   const [filter, setFilter] = usePersistedState<GFilter>("opname:g:filter", "semua");
@@ -68,6 +68,16 @@ export function OpnameGudang({ canSave }: { canSave: boolean }) {
       alive = false;
     };
   }, [pageReady, dq, kategori, filter, page, tick]);
+
+  // Datang dari klik info stok gudang di daftar toko: cari barang itu dan kosongkan filter lain.
+  useEffect(() => {
+    if (!seed) return;
+    setQ(seed.q);
+    setKategori("");
+    setFilter("semua");
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed?.n]);
 
   const reload = () => setTick((n) => n + 1);
   const pick = (key: GFilter) => {
@@ -194,9 +204,11 @@ export function OpnameGudang({ canSave }: { canSave: boolean }) {
                         <Cell label="Stok Fisik" dim={stale}>{checked ? <QtyDus item={item} value={item.opnameFisik ?? 0} className="text-sm font-extrabold" /> : <span className="text-sm font-extrabold">-</span>}</Cell>
                         <Cell label="Selisih" dim={stale}>{checked ? <QtyDus item={item} value={item.opnameSelisih ?? 0} signed showUnit={false} valueClass={`text-sm font-extrabold ${selisihClass(item.opnameSelisih)}`} /> : <span className="text-sm font-extrabold">-</span>}</Cell>
                       </div>
-                      <p className="mt-2 text-[11px] text-slate-500">
-                        Stok toko (info): {item.stokToko.toLocaleString("id-ID")} {item.satuan} · {item.opnamePada ? `Dicek ${waktuText(item.opnamePada)}${item.opnameOleh ? ` oleh ${item.opnameOleh}` : ""}` : "Belum pernah dicek"}
+                      <TokoInfo item={item} onGo={onGoToko} className="mt-2" />
+                      <p className="mt-1.5 text-[11px] text-slate-500">
+                        {item.opnamePada ? `Dicek ${waktuText(item.opnamePada)}${item.opnameOleh ? ` oleh ${item.opnameOleh}` : ""}` : "Belum pernah dicek"}
                       </p>
+
                       <div className="mt-3 flex gap-2">
                         <button type="button" onClick={() => setOpen(item)} className={`inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl text-sm font-extrabold ${canSave && item.statusCek !== "SUDAH_DICEK" ? "bg-accent text-white" : "border border-slate-300 bg-white text-slate-800"}`}>
                           {actionLabel(item)} <ChevronRight className="size-4" />
@@ -219,11 +231,11 @@ export function OpnameGudang({ canSave }: { canSave: boolean }) {
                       <th className={th}>Kategori</th>
                       <th className={th}>Part Number</th>
                       <th className={`${th} text-center`}>Stok Gudang</th>
+                      <th className={`${th} text-center`}>Stok Toko (info)</th>
                       <th className={`${th} text-center`}>Stok Fisik</th>
                       <th className={`${th} text-center`}>Selisih</th>
                       <th className={`${th} text-center`}>Status</th>
                       <th className={th}>Terakhir Dicek</th>
-                      <th className={`${th} text-center`}>Stok Toko (info)</th>
                       <th className={`${th} text-center`}>Aksi</th>
                     </tr>
                   </thead>
@@ -240,6 +252,7 @@ export function OpnameGudang({ canSave }: { canSave: boolean }) {
                           <td className={`${td} text-xs font-semibold text-slate-700`}><MarkWords text={item.kategori || "-"} q={dq} /></td>
                           <td className={`${td} font-mono text-xs`}><MarkWords text={item.partNumber || item.kode || "-"} q={dq} /></td>
                           <td className={`${td} whitespace-nowrap text-center`}><QtyDus item={item} value={item.stokGudang} /></td>
+                          <td className={`${td} whitespace-nowrap text-center`} onClick={(e) => e.stopPropagation()}><TokoInfo item={item} onGo={onGoToko} compact /></td>
                           <td className={`${td} whitespace-nowrap text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameFisik ?? 0} /> : "-"}</td>
                           <td className={`${td} whitespace-nowrap text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameSelisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.opnameSelisih)} /> : "-"}</td>
                           <td className={`${td} text-center`}><StatusBadge status={item.statusCek} /></td>
@@ -251,7 +264,6 @@ export function OpnameGudang({ canSave }: { canSave: boolean }) {
                               </>
                             ) : "-"}
                           </td>
-                          <td className={`${td} whitespace-nowrap text-center text-xs text-slate-600`}><QtyDus item={item} value={item.stokToko} className="text-slate-600" /></td>
                           <td className="whitespace-nowrap px-2 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                             <div className="inline-flex items-center gap-1">
                               <button type="button" onClick={() => setOpen(item)} className={`inline-flex h-10 items-center justify-center rounded-xl px-3 text-xs font-extrabold ${canSave && item.statusCek !== "SUDAH_DICEK" ? "bg-accent text-white" : "border border-slate-300 bg-white text-slate-800"}`}>
@@ -297,5 +309,21 @@ function Cell({ label, children, dim }: { label: string; children: React.ReactNo
       <p className="truncate text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
       {children}
     </div>
+  );
+}
+
+/** Info stok toko di daftar gudang. Klik = buka Stok Opname Toko untuk barang itu. */
+function TokoInfo({ item, onGo, compact = false, className = "" }: { item: GudangOpnameItem; onGo?: (item: GudangOpnameItem) => void; compact?: boolean; className?: string }) {
+  const body = <QtyDus item={item} value={item.stokToko} className={compact ? "text-slate-600" : "text-sm font-bold text-slate-700"} />;
+  if (!onGo) return compact ? body : <p className={`text-[11px] text-slate-500 ${className}`}>Stok toko (info): {body}</p>;
+  return (
+    <button
+      type="button"
+      title="Buka Stok Opname Toko untuk barang ini"
+      onClick={() => onGo(item)}
+      className={`${compact ? "inline-flex rounded-lg px-2 py-1 hover:bg-blue-50" : `flex w-full items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-left ${className}`} text-xs`}
+    >
+      {compact ? body : <><span className="text-[11px] font-semibold text-slate-600">Stok toko (info)</span><span className="flex items-center gap-1">{body}<ChevronRight className="size-4 text-slate-400" aria-hidden /></span></>}
+    </button>
   );
 }
