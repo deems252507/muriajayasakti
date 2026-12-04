@@ -1401,7 +1401,7 @@ export const alokasiInbox = createServerFn({ method: "GET" })
 
 
 export const gudangPerluDiambil = createServerFn({ method: "GET" })
-  .validator((input: { q?: string }) => ({ q: String(input?.q ?? "").trim() }))
+  .validator((input: { q?: string; page?: number }) => ({ q: String(input?.q ?? "").trim(), page: Math.max(1, Math.floor(Number(input?.page ?? 1)) || 1) }))
   .handler(async ({ data }) => {
     const { gudangPerluDiambil: run } = await import("./logic.server");
     return run(data);

@@ -5528,7 +5528,7 @@ export async function gudangSetor(data: { productId: number; qty: number; unit: 
   }
 }
 
-const GUDANG_LOG_PER_PAGE = 30;
+const GUDANG_LOG_PER_PAGE = 15;
 
 export async function gudangLogs(data: { q?: unknown; tipe?: unknown; belumDicek?: unknown; productId?: unknown; page?: unknown }) {
   const me = await requireGudangView();
@@ -6340,7 +6340,8 @@ export async function alokasiInbox() {
 /* ===== Perlu diambil dari gudang ===== */
 /** Barang yang stok tokonya sudah di bawah (atau sama dengan) stok minimum tetapi masih ada di gudang.
  *  Saran jumlah: isi toko sampai 2x stok minimum, paling banyak sebesar stok gudang (satuan dasar). */
-export async function gudangPerluDiambil(data: { q?: string }) {
+const GUDANG_PERLU_PER_PAGE = 12;
+export async function gudangPerluDiambil(data: { q?: string; page?: number }) {
   const me = await requireGudangView();
   const db = await sql();
   const params: unknown[] = [];
@@ -6350,16 +6351,30 @@ export async function gudangPerluDiambil(data: { q?: string }) {
     return `(p.nama ilike $${n} or p.part_number ilike $${n} or p.part_numbers_alt ilike $${n} or p.kode ilike $${n} or p.merek ilike $${n} or p.kode_pajak ilike $${n} or p.kategori ilike $${n})`;
   });
   const extra = conds.length ? ` and ${conds.join(" and ")}` : "";
+  const page = Math.max(1, Math.floor(Number(data?.page ?? 1)) || 1);
   const rows = await db.query<Record<string, unknown>>(
-    `select p.id as product_id, p.kode, p.part_number, p.part_numbers_alt, p.nama, p.kategori, p.merek, p.kode_pajak,
+    `select count(*) over()::int as total_rows, p.id as product_id, p.kode, p.part_number, p.part_numbers_alt, p.nama, p.kategori, p.merek, p.kode_pajak,
             p.satuan, p.satuan_alt, p.isi_satuan_alt, p.stok as stok_toko, p.stok_min, g.stok as stok_gudang
      from gudang_items g join products p on p.id = g.product_id
      where g.stok > 0 and p.stok_min > 0 and p.stok <= p.stok_min${extra}
      order by (p.stok <= 0) desc, (p.stok::float / p.stok_min) asc, lower(p.nama) asc
-     limit 200`,
+     limit ${GUDANG_PERLU_PER_PAGE} offset ${(page - 1) * GUDANG_PERLU_PER_PAGE}`,
     params,
   );
+  let total = Number(rows[0]?.total_rows ?? 0);
+  // Halaman di luar jangkauan (mis. setelah barang terakhir di halaman itu diambil): total tetap dihitung agar halaman bisa dikoreksi.
+  if (rows.length === 0 && page > 1) {
+    const [c] = await db.query<{ n: number }>(
+      `select count(*)::int as n from gudang_items g join products p on p.id = g.product_id
+       where g.stok > 0 and p.stok_min > 0 and p.stok <= p.stok_min${extra}`,
+      params,
+    );
+    total = Number(c?.n ?? 0);
+  }
   return {
+    page,
+    total,
+    perPage: GUDANG_PERLU_PER_PAGE,
     bisaUbah: Boolean(me.canGudang),
     items: rows.map((row) => {
       const stokToko = Number(row.stok_toko ?? 0);

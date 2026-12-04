@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftRight, ArrowRight, Banknote, CalendarDays, Download, Package, PackageCheck, PackagePlus, PackageX, Receipt, ShoppingCart, Store, TrendingDown, TrendingUp, TriangleAlert, Trophy, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { iconAnim } from "@/components/shop/nav-icon";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { countBarangTidakLaku, getDashboard, getSalesTrend } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
@@ -163,6 +163,56 @@ function SectionHeader({ icon: Icon, title, hint, right }: { icon: LucideIcon; t
   );
 }
 
+/** Dropdown pilihan rentang waktu (bentuk pil, daftar turun ke bawah), tutup otomatis saat memilih / klik di luar / tekan Esc. */
+function RangeDropdown({ value, onChange }: { value: number; onChange: (days: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent | TouchEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("touchstart", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("touchstart", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const current = RENTANG.find((r) => r.days === value) ?? RENTANG[0];
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-blue-900 shadow-sm hover:bg-blue-50"
+      >
+        {current.label} Terakhir
+        <span aria-hidden className={`text-[10px] transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+      {open ? (
+        <ul role="listbox" className="absolute right-0 top-full z-20 mt-2 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 text-slate-800 shadow-xl">
+          {RENTANG.map((r) => (
+            <li key={r.days} role="option" aria-selected={value === r.days}>
+              <button
+                type="button"
+                onClick={() => { onChange(r.days); setOpen(false); }}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-slate-50 ${value === r.days ? "bg-blue-50 text-blue-800" : ""}`}
+              >
+                {r.label} Terakhir
+                {value === r.days ? <span aria-hidden className="text-blue-600">✓</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 type TrendText = string | ((days: number) => string);
 
 function TrendCard({ data, title, hint, className = "" }: { data: Dash; title: TrendText; hint: TrendText; className?: string }) {
@@ -199,21 +249,7 @@ function TrendCard({ data, title, hint, className = "" }: { data: Dash; title: T
         icon={TrendingUp}
         title={text(title)}
         hint={text(hint)}
-        right={
-          <div className="flex shrink-0 gap-1 rounded-xl bg-white/15 p-1" role="group" aria-label="Rentang waktu tren penjualan">
-            {RENTANG.map((r) => (
-              <button
-                key={r.days}
-                type="button"
-                aria-pressed={range === r.days}
-                onClick={() => setRange(r.days)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${range === r.days ? "bg-white text-blue-900" : "text-white hover:bg-white/20"}`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        }
+        right={<RangeDropdown value={range} onChange={setRange} />}
       />
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-3">
