@@ -230,10 +230,10 @@ export function OpnameGudang({ canSave, seed, onGoToko }: { canSave: boolean; se
                       <th className={th}>Nama Barang</th>
                       <th className={th}>Kategori</th>
                       <th className={th}>Part Number</th>
-                      <th className={`${th} text-center`}>Stok Gudang</th>
-                      <th className={`${th} text-center`}>Stok Toko (info)</th>
-                      <th className={`${th} text-center`}>Stok Fisik</th>
-                      <th className={`${th} text-center`}>Selisih</th>
+                      <th className={`${th} text-center !bg-amber-600 !text-white`}>Stok Gudang</th>
+                      <th className={`${th} text-center !bg-amber-600 !text-white`}>Stok Fisik</th>
+                      <th className={`${th} text-center !bg-amber-600 !text-white`}>Selisih</th>
+                      <th className={`${th} text-center !bg-blue-600 !text-white`}>Stok Toko (info)</th>
                       <th className={`${th} text-center`}>Status</th>
                       <th className={th}>Terakhir Dicek</th>
                       <th className={`${th} text-center`}>Aksi</th>
@@ -251,10 +251,10 @@ export function OpnameGudang({ canSave, seed, onGoToko }: { canSave: boolean; se
                           </td>
                           <td className={`${td} text-xs font-semibold text-slate-700`}><MarkWords text={item.kategori || "-"} q={dq} /></td>
                           <td className={`${td} font-mono text-xs`}><MarkWords text={item.partNumber || item.kode || "-"} q={dq} /></td>
-                          <td className={`${td} whitespace-nowrap text-center`}><QtyDus item={item} value={item.stokGudang} /></td>
-                          <td className={`${td} whitespace-nowrap text-center`} onClick={(e) => e.stopPropagation()}><TokoInfo item={item} onGo={onGoToko} compact /></td>
-                          <td className={`${td} whitespace-nowrap text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameFisik ?? 0} /> : "-"}</td>
-                          <td className={`${td} whitespace-nowrap text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameSelisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.opnameSelisih)} /> : "-"}</td>
+                          <td className={`${td} whitespace-nowrap bg-amber-50 text-center`}><QtyDus item={item} value={item.stokGudang} /></td>
+                          <td className={`${td} whitespace-nowrap bg-amber-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameFisik ?? 0} /> : "-"}</td>
+                          <td className={`${td} whitespace-nowrap bg-amber-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameSelisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.opnameSelisih)} /> : "-"}</td>
+                          <td className={`${td} whitespace-nowrap bg-blue-50 text-center`} onClick={(e) => e.stopPropagation()}><TokoInfo item={item} onGo={onGoToko} compact /></td>
                           <td className={`${td} text-center`}><StatusBadge status={item.statusCek} /></td>
                           <td className={`${td} whitespace-nowrap text-xs text-slate-600`}>
                             {item.opnamePada ? (
@@ -314,16 +314,16 @@ function Cell({ label, children, dim }: { label: string; children: React.ReactNo
 
 /** Info stok toko di daftar gudang. Klik = buka Stok Opname Toko untuk barang itu. */
 function TokoInfo({ item, onGo, compact = false, className = "" }: { item: GudangOpnameItem; onGo?: (item: GudangOpnameItem) => void; compact?: boolean; className?: string }) {
-  const body = <QtyDus item={item} value={item.stokToko} className={compact ? "text-slate-600" : "text-sm font-bold text-slate-700"} />;
+  const body = <QtyDus item={item} value={item.stokToko} className={compact ? "text-blue-900" : "text-sm font-bold text-blue-900"} />;
   if (!onGo) return compact ? body : <p className={`text-[11px] text-slate-500 ${className}`}>Stok toko (info): {body}</p>;
   return (
     <button
       type="button"
       title="Buka Stok Opname Toko untuk barang ini"
       onClick={() => onGo(item)}
-      className={`${compact ? "inline-flex rounded-lg px-2 py-1 hover:bg-blue-50" : `flex w-full items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-left ${className}`} text-xs`}
+      className={`${compact ? "inline-flex rounded-lg px-2 py-1 hover:bg-blue-100" : `flex w-full items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-left ${className}`} text-xs`}
     >
-      {compact ? body : <><span className="text-[11px] font-semibold text-slate-600">Stok toko (info)</span><span className="flex items-center gap-1">{body}<ChevronRight className="size-4 text-slate-400" aria-hidden /></span></>}
+      {compact ? body : <><span className="text-[11px] font-bold text-blue-800">Stok toko (info)</span><span className="flex items-center gap-1">{body}<ChevronRight className="size-4 text-slate-400" aria-hidden /></span></>}
     </button>
   );
 }

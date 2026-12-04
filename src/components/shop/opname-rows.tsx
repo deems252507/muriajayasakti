@@ -135,10 +135,10 @@ export function OpnameRows({
               <th className={th}>Nama Barang</th>
               <th className={th}>Kategori</th>
               <th className={th}>Part Number</th>
-              <th className={`${th} text-center`}>Stok Sistem</th>
-              <th className={`${th} text-center`}>Stok Gudang (info)</th>
-              <th className={`${th} text-center`}>Stok Fisik</th>
-              <th className={`${th} text-center`}>Selisih</th>
+              <th className={`${th} text-center !bg-blue-600 !text-white`}>Stok Sistem</th>
+              <th className={`${th} text-center !bg-blue-600 !text-white`}>Stok Fisik</th>
+              <th className={`${th} text-center !bg-blue-600 !text-white`}>Selisih</th>
+              <th className={`${th} text-center !bg-amber-600 !text-white`}>Stok Gudang (info)</th>
               <th className={`${th} text-center`}>Status Pemeriksaan</th>
               <th className={`${th} text-center`}>Hasil</th>
               <th className={th}>Terakhir Dicek</th>
@@ -166,10 +166,10 @@ export function OpnameRows({
                     <div className="whitespace-nowrap font-mono text-xs"><MarkWords text={item.partNumber || item.kode || "-"} q={q} /></div>
                     {item.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-[11px] text-slate-500">Alt: <MarkWords text={item.partNumbersAlt} q={q} /></div> : null}
                   </td>
-                  <td className={`${td} whitespace-nowrap text-center`}><QtyDus item={item} value={item.stok} /></td>
-                  <td className={`${td} whitespace-nowrap text-center`} onClick={(e) => e.stopPropagation()}><GudangInfo item={item} onGo={onGoGudang} compact /></td>
-                  <td className={`${td} whitespace-nowrap text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.stokFisik ?? 0} /> : "-"}</td>
-                  <td className={`${td} whitespace-nowrap text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.selisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.selisih)} /> : "-"}</td>
+                  <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center`}><QtyDus item={item} value={item.stok} /></td>
+                  <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.stokFisik ?? 0} /> : "-"}</td>
+                  <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.selisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.selisih)} /> : "-"}</td>
+                  <td className={`${td} whitespace-nowrap bg-amber-50 text-center`} onClick={(e) => e.stopPropagation()}><GudangInfo item={item} onGo={onGoGudang} compact /></td>
                   <td className={`${td} text-center`}><StatusBadge status={item.statusCek} /></td>
                   <td className={`${td} text-center`}><HasilBadge hasil={item.hasil} stale={stale} /></td>
                   <td className={`${td} whitespace-nowrap text-xs text-slate-600`}>
@@ -230,16 +230,16 @@ function Cell({ label, node, dim }: { label: string; node: React.ReactNode; dim?
 /** Info stok gudang di daftar toko. Barang yang tidak ada di gudang tampil "-". Klik = buka Stok Opname Gudang barang itu. */
 function GudangInfo({ item, onGo, compact = false, className = "" }: { item: OpnameItem; onGo?: (item: OpnameItem) => void; compact?: boolean; className?: string }) {
   const ada = item.stokGudang != null;
-  const body = ada ? <QtyDus item={item} value={item.stokGudang ?? 0} className={compact ? "text-slate-600" : "text-sm font-bold text-slate-700"} /> : <span className="text-slate-400">-</span>;
+  const body = ada ? <QtyDus item={item} value={item.stokGudang ?? 0} className={compact ? "text-amber-900" : "text-sm font-bold text-amber-900"} /> : <span className="text-slate-400">-</span>;
   if (!ada || !onGo) return compact ? body : <p className={`text-[11px] text-slate-500 ${className}`}>Stok gudang (info): {ada ? body : "tidak ada di gudang"}</p>;
   return (
     <button
       type="button"
       title="Buka Stok Opname Gudang untuk barang ini"
       onClick={() => onGo(item)}
-      className={`${compact ? "inline-flex rounded-lg px-2 py-1 hover:bg-blue-50" : `flex w-full items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-left ${className}`} text-xs`}
+      className={`${compact ? "inline-flex rounded-lg px-2 py-1 hover:bg-amber-100" : `flex w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-left ${className}`} text-xs`}
     >
-      {compact ? body : <><span className="text-[11px] font-semibold text-slate-600">Stok gudang (info)</span><span className="flex items-center gap-1">{body}<ChevronRight className="size-4 text-slate-400" aria-hidden /></span></>}
+      {compact ? body : <><span className="text-[11px] font-bold text-amber-800">Stok gudang (info)</span><span className="flex items-center gap-1">{body}<ChevronRight className="size-4 text-slate-400" aria-hidden /></span></>}
     </button>
   );
 }

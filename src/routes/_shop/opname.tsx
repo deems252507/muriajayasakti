@@ -131,7 +131,7 @@ function OpnamePage() {
                 type="button"
                 aria-pressed={lokasiMode === m}
                 onClick={() => setLokasiMode(m)}
-                className={`h-11 rounded-lg text-sm font-bold transition ${lokasiMode === m ? "bg-white text-accent shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                className={`h-11 rounded-lg text-sm font-bold transition ${lokasiMode === m ? (m === "toko" ? "bg-blue-600 text-white shadow-sm" : "bg-amber-500 text-white shadow-sm") : "text-slate-600 hover:text-slate-900"}`}
               >
                 {m === "toko" ? "Stok Toko" : "Stok Gudang"}
               </button>
