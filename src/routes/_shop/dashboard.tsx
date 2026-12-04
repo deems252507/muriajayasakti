@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeftRight, Banknote, CalendarDays, PackageCheck, PackagePlus, PackageX, Receipt, ShoppingCart, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Banknote, CalendarDays, Download, Package, PackageCheck, PackagePlus, PackageX, Receipt, ShoppingCart, Store, TrendingDown, TrendingUp, TriangleAlert, Trophy, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { iconAnim } from "@/components/shop/nav-icon";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { countBarangTidakLaku, getDashboard } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
+import { CountUp, Donut, MiniBars, Sparkline, StoreIllustration, TrendChart } from "@/components/shop/dash-widgets";
 
 export const Route = createFileRoute("/_shop/dashboard")({ component: DashboardPage });
 
@@ -56,13 +57,13 @@ function DashboardPage() {
   return me.role === "Kasir" ? <KasirDash data={data} name={me.name} /> : <AdminDash data={data} readOnly={me.role === "Owner"} />;
 }
 
-function dayLabel(dateText: string) {
-  const date = new Date(`${dateText}T12:00:00`);
-  return `${HARI[date.getDay()]}, ${date.getDate()} ${date.toLocaleDateString("id-ID", { month: "short" })}`;
+type Dash = NonNullable<Awaited<ReturnType<typeof getDashboard>>>;
+
+function dayShort(dateText: string) {
+  return HARI[new Date(`${dateText}T12:00:00`).getDay()];
 }
 
-function KasirDash({ data, name }: { data: NonNullable<Awaited<ReturnType<typeof getDashboard>>>; name: string }) {
-  const max = Math.max(1, ...data.week.map((day) => day.total));
+function KasirDash({ data, name }: { data: Dash; name: string }) {
   const aktif = Boolean(data.shift);
   return (
     <div className="space-y-4">
@@ -93,8 +94,8 @@ function KasirDash({ data, name }: { data: NonNullable<Awaited<ReturnType<typeof
         <Stat label="Barang Terjual" value={`${data.today.trx} trx`} hint="Setelah retur" tone="info" />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
-        <Chart data={data} max={max} title="Penjualan 7 Hari Terakhir" hint="Ringkasan omzet berdasarkan transaksi kasir" className="lg:col-span-2" />
-        <section className="rounded-xl border border-line bg-panel p-5 shadow-sm">
+        <TrendCard data={data} title="Penjualan 7 Hari Terakhir" hint="Ringkasan omzet berdasarkan transaksi kasir" className="lg:col-span-2" />
+        <section className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.05)]">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h3 className="font-extrabold text-slate-800">Status Shift</h3>
@@ -114,8 +115,86 @@ function KasirDash({ data, name }: { data: NonNullable<Awaited<ReturnType<typeof
   );
 }
 
-function AdminDash({ data, readOnly = false }: { data: NonNullable<Awaited<ReturnType<typeof getDashboard>>>; readOnly?: boolean }) {
-  const max = Math.max(1, ...data.week.map((day) => day.total));
+const CARD = "rounded-2xl border border-slate-200/70 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.05)]";
+
+function pctChange(now: number, prev: number) {
+  if (prev <= 0) return now > 0 ? null : 0;
+  return ((now - prev) / prev) * 100;
+}
+
+function DeltaBadge({ now, prev, label = "vs kemarin" }: { now: number; prev: number; label?: string }) {
+  const pct = pctChange(now, prev);
+  if (pct === null) return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-700"><TrendingUp className="size-3.5" aria-hidden />Baru ada penjualan</span>;
+  const up = pct >= 0;
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold ${up ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+      {up ? <TrendingUp className="size-3.5" aria-hidden /> : <TrendingDown className="size-3.5" aria-hidden />}
+      {Math.abs(pct).toLocaleString("id-ID", { maximumFractionDigits: 0 })}% <span className="font-semibold opacity-80">{label}</span>
+    </span>
+  );
+}
+
+function SectionHeader({ icon: Icon, title, hint, right }: { icon: LucideIcon; title: string; hint: string; right?: React.ReactNode }) {
+  return (
+    <header className="flex items-center justify-between gap-3 bg-gradient-to-r from-blue-800 to-blue-600 px-5 py-3.5 text-white">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15"><Icon className="size-5" aria-hidden /></span>
+        <div className="min-w-0">
+          <h3 className="truncate text-base font-extrabold">{title}</h3>
+          <p className="truncate text-xs text-blue-100">{hint}</p>
+        </div>
+      </div>
+      {right}
+    </header>
+  );
+}
+
+function TrendCard({ data, title, hint, className = "" }: { data: Dash; title: string; hint: string; className?: string }) {
+  const points = data.week.map((day) => ({ label: dayShort(day.date), value: day.total }));
+  const total = data.week.reduce((sum, day) => sum + day.total, 0);
+  const yesterday = data.week.length > 1 ? data.week[data.week.length - 2].total : 0;
+  return (
+    <section className={`overflow-hidden ${CARD} ${className}`}>
+      <SectionHeader icon={TrendingUp} title={title} hint={hint} right={<span className="shrink-0 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-blue-900">7 Hari Terakhir</span>} />
+      <div className="p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="num text-3xl font-black text-slate-900 sm:text-4xl"><CountUp value={total} format={rupiah} /></p>
+          <DeltaBadge now={data.today.sales} prev={yesterday} />
+        </div>
+        <p className="mt-0.5 text-xs text-slate-600">Total penjualan 7 hari · arahkan kursor ke titik untuk melihat nominal tiap hari</p>
+        <div className="mt-2"><TrendChart points={points} /></div>
+      </div>
+    </section>
+  );
+}
+
+function StatCard({ label, icon: Icon, tint, children, hint, visual, delay = 0 }: { label: string; icon: LucideIcon; tint: string; children: React.ReactNode; hint: React.ReactNode; visual?: React.ReactNode; delay?: number }) {
+  return (
+    <section className={`dash-card relative overflow-hidden p-4 ${CARD}`} style={{ animationDelay: `${delay}ms` }}>
+      <div className="flex items-start gap-3">
+        <span className={`grid size-11 shrink-0 place-items-center rounded-full ${tint}`} aria-hidden><Icon className="size-5" /></span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-700">{label}</p>
+          <p className="num mt-0.5 text-xl leading-tight font-black text-slate-900 sm:text-[1.4rem]">{children}</p>
+        </div>
+      </div>
+      <div className="mt-2 flex items-end justify-between gap-2">
+        <p className="min-w-0 text-xs leading-snug text-slate-600">{hint}</p>
+        {visual ? <div className="shrink-0">{visual}</div> : null}
+      </div>
+    </section>
+  );
+}
+
+function RatioBar({ pct, color }: { pct: number; color: string }) {
+  return (
+    <span className="mb-1 block h-2.5 w-24 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+      <span className="dash-grow block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, pct))}%`, background: color }} />
+    </span>
+  );
+}
+
+function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean }) {
   // Diambil terpisah setelah Dashboard tampil: Dashboard tidak menunggu angka ini, dan kalau gagal kartunya cukup tidak muncul.
   const [tidakLaku, setTidakLaku] = useState<{ hari: number; jumlah: number; modal: number } | null>(null);
   useEffect(() => {
@@ -125,202 +204,250 @@ function AdminDash({ data, readOnly = false }: { data: NonNullable<Awaited<Retur
       .catch(() => undefined);
     return () => { alive = false; };
   }, []);
+
+  const weekTotals = data.week.map((day) => day.total);
+  const yesterday = data.week.length > 1 ? data.week[data.week.length - 2].total : 0;
+  const masukSeries = [...data.recentIn].reverse().slice(-7).map((item) => item.qty);
+  const kasMasuk = data.today.tunai + data.today.cashIn;
+  const kasBersih = kasMasuk - data.today.cashOut;
+  const tersedia = Math.max(0, data.products - data.habis - data.kritis);
+  const pctOf = (value: number) => (data.products > 0 ? Math.round((value / data.products) * 100) : 0);
+  const slices = [
+    { label: "Stok Tersedia", value: tersedia, color: "#2563eb" },
+    { label: "Hampir Habis", value: data.kritis, color: "#f59e0b" },
+    { label: "Stok Habis", value: data.habis, color: "#ef4444" },
+  ];
+
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-5 text-white md:p-7">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-          <div>
-            <p className="mb-2 text-[10px] font-extrabold tracking-[0.18em] text-blue-200 uppercase">Executive Dashboard</p>
-            <h2 className="text-2xl font-black tracking-tight sm:text-3xl">Ringkasan Bisnis</h2>
-            <p className="mt-2 text-sm text-blue-100/70">Pantau penjualan, stok, barang masuk, dan kondisi operasional dari satu halaman.</p>
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-900 via-blue-700 to-blue-600 p-5 text-white shadow-[0_14px_40px_rgba(29,78,216,0.28)] md:px-7 md:py-6">
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center">
+          <div className="flex min-w-0 items-center gap-4 lg:gap-5">
+            <span className="hidden size-20 shrink-0 place-items-center rounded-2xl bg-white/15 sm:grid"><TrendingUp className="size-10" aria-hidden /></span>
+            <div className="min-w-0">
+              <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[11px] font-extrabold tracking-wider uppercase">Sistem Manajemen Toko</span>
+              <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Ringkasan Bisnis</h2>
+              <p className="mt-1 text-sm text-blue-100">Pantau penjualan, stok, kasir, dan kinerja operasional toko Anda.</p>
+            </div>
           </div>
-          {readOnly ? <p className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold text-blue-100">Mode Owner: lihat laporan saja, tanpa tambah, simpan, atau hapus.</p> : (
-          <div className="flex flex-wrap gap-2">
-            <Link to="/kasir" className="rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-blue-700">+ Transaksi Penjualan</Link>
-            <Link to="/manual" className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white">Barang Masuk</Link>
-          </div>
+          <StoreIllustration className="pointer-events-none -my-4 ml-auto hidden h-40 shrink-0 xl:block" />
+          {readOnly ? <p className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-blue-50 lg:ml-auto">Mode Owner: lihat laporan saja, tanpa tambah, simpan, atau hapus.</p> : (
+            <div className="flex flex-wrap gap-2.5 lg:ml-auto">
+              <Link to="/kasir" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-blue-800 shadow-sm hover:bg-blue-50"><ShoppingCart className="size-4" aria-hidden />Transaksi Penjualan</Link>
+              <Link to="/manual" className="inline-flex items-center gap-2 rounded-xl border border-white/50 bg-white/10 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-white/20"><PackagePlus className="size-4" aria-hidden />Barang Masuk</Link>
+            </div>
           )}
         </div>
       </section>
+
       {data.habis > 0 ? (
-        <Link to="/stok" className="flex items-center gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-800 shadow-sm hover:bg-red-100">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-red-600 text-lg font-black text-white">!</span>
+        <Link to="/stok" className="flex items-center gap-4 rounded-2xl border border-red-300 bg-red-50 p-4 text-red-800 shadow-sm hover:bg-red-100">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-red-600 text-2xl font-black text-white">!</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-extrabold">{data.habis} barang stok HABIS{data.kritis > 0 ? ` · ${data.kritis} hampir habis` : ""}</span>
-            <span className="block text-xs text-red-700/80">Barang tidak bisa dijual sampai di-restock. Ketuk untuk melihat daftar stok.</span>
+            <span className="block text-base font-extrabold">{data.habis.toLocaleString("id-ID")} barang stok HABIS{data.kritis > 0 ? ` · ${data.kritis.toLocaleString("id-ID")} hampir habis` : ""}</span>
+            <span className="block text-xs text-red-700/90">Barang tidak bisa dijual sampai di-restock. Klik untuk melihat daftar stok.</span>
           </span>
-          <span className="text-xs font-extrabold">Lihat →</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-extrabold">Lihat <ArrowRight className="size-4" aria-hidden /></span>
         </Link>
       ) : null}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        <Stat label="Penjualan Hari Ini" value={rupiah(data.today.sales)} hint={`${data.today.trx} trx`} tone="ok" />
-        <Stat label="Penjualan Bulan" value={rupiah(data.month)} hint={`${data.monthTrx} trx`} tone="info" />
-        <Stat label="Tunai Hari Ini" value={rupiah(data.today.tunai)} hint="Penjualan cash" tone="ok" />
-        <Stat label="Transfer Hari Ini" value={rupiah(data.today.transfer)} hint="Transfer / Split" />
-        <Stat label="Bon / Piutang" value={rupiah(data.today.bon)} hint="Hari ini" tone="danger" />
-        <div className="group rounded-xl border border-line bg-panel p-4 text-left shadow-sm">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-[9px] font-bold tracking-wider text-muted uppercase">Barang Masuk</p>
-            <StatIcon icon={PackagePlus} bg="bg-amber-50" color="text-amber-600" />
-          </div>
-          <p className="num mt-2 text-xl font-black text-amber-600">{data.monthIn.qty} item</p>
-          <p className="mt-1 text-[9px] text-muted">Bulan berjalan{readOnly ? "" : " · lihat di Transaksi Manual"}</p>
-        </div>
-        <Stat label="Stok Kritis" value={String(data.kritis)} hint="Perlu perhatian" tone="warn" />
-        <Stat label="Stok Habis" value={String(data.habis)} hint="Segera restock" tone="danger" />
-        {tidakLaku ? (
-          <Link to="/barang-tidak-laku" className="group rounded-xl border border-line bg-panel p-4 text-left shadow-sm hover:bg-slate-50">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[9px] font-bold tracking-wider text-muted uppercase">Barang Tidak Laku</p>
-              <StatIcon icon={PackageX} bg="bg-rose-50" color="text-rose-600" />
-            </div>
-            <p className="num mt-2 text-xl font-black text-rose-600">{tidakLaku.jumlah.toLocaleString("id-ID")} barang</p>
-            <p className="mt-1 text-[9px] text-muted">Tanpa transaksi {tidakLaku.hari} hari · modal {rupiah(tidakLaku.modal)}</p>
-          </Link>
-        ) : null}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard label="Penjualan Hari Ini" icon={ShoppingCart} tint="bg-emerald-100 text-emerald-600" delay={0}
+          hint={<><b className="text-slate-800">{data.today.trx}</b> transaksi · {pctChange(data.today.sales, yesterday) === null ? "naik dari kemarin" : `${(pctChange(data.today.sales, yesterday) ?? 0) >= 0 ? "naik" : "turun"} ${Math.abs(pctChange(data.today.sales, yesterday) ?? 0).toLocaleString("id-ID", { maximumFractionDigits: 0 })}%`}</>}
+          visual={<Sparkline values={weekTotals} color="#16a34a" />}>
+          <CountUp value={data.today.sales} format={rupiah} />
+        </StatCard>
+        <StatCard label="Penjualan Bulan Ini" icon={CalendarDays} tint="bg-blue-100 text-blue-600" delay={70}
+          hint={<><b className="text-slate-800">{data.monthTrx}</b> transaksi bulan berjalan</>}
+          visual={<MiniBars values={weekTotals} color="#3b82f6" />}>
+          <CountUp value={data.month} format={rupiah} />
+        </StatCard>
+        <StatCard label="Barang Masuk" icon={PackagePlus} tint="bg-purple-100 text-purple-600" delay={140}
+          hint={<><b className="text-slate-800">{data.monthIn.nota}</b> transaksi bulan ini</>}
+          visual={<MiniBars values={masukSeries.length ? masukSeries : [0, 0, 0, 0]} color="#8b5cf6" />}>
+          <CountUp value={data.monthIn.qty} format={(n) => `${n.toLocaleString("id-ID")} item`} />
+        </StatCard>
+        <StatCard label="Pengeluaran Kas" icon={ArrowLeftRight} tint="bg-amber-100 text-amber-600" delay={210}
+          hint={<>Hari ini · kas masuk {rupiah(kasMasuk)}</>}
+          visual={<RatioBar pct={kasMasuk + data.today.cashOut > 0 ? (data.today.cashOut / (kasMasuk + data.today.cashOut)) * 100 : 0} color="#f59e0b" />}>
+          <CountUp value={data.today.cashOut} format={rupiah} />
+        </StatCard>
+        <StatCard label="Stok Tersedia" icon={Package} tint="bg-green-100 text-green-600" delay={280}
+          hint={<>dari <b className="text-slate-800">{data.products.toLocaleString("id-ID")}</b> barang</>}
+          visual={<RatioBar pct={pctOf(tersedia)} color="#16a34a" />}>
+          <CountUp value={tersedia} format={(n) => `${n.toLocaleString("id-ID")} item`} />
+        </StatCard>
       </div>
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Chart data={data} max={max} title="Tren Penjualan" hint="Performa penjualan 7 hari terakhir" className="xl:col-span-2" />
-        <section className="rounded-xl border border-line bg-panel p-5 shadow-sm">
-          <h3 className="font-extrabold">Ringkasan Stok</h3>
-          <p className="mt-1 text-[11px] text-muted">Kondisi persediaan saat ini</p>
-          <div className="mt-4 space-y-2.5">
-            <Mini label="Total Barang" value={data.products.toLocaleString("id-ID")} />
-            <Mini label="Total Stok" value={data.stockPcs.toLocaleString("id-ID")} />
-            <Mini label="Nilai Modal Stok" value={rupiah(data.stockValue)} />
-            <Mini label="Stok Habis" value={String(data.habis)} danger />
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <TrendCard data={data} title="Tren Penjualan" hint="Performa penjualan 7 hari terakhir" />
+        <section className={`overflow-hidden ${CARD}`}>
+          <SectionHeader icon={Package} title="Ringkasan Stok" hint="Kondisi persediaan saat ini" />
+          <div className="p-5">
+            <div className="flex flex-col items-center gap-5 sm:flex-row">
+              <Donut slices={slices} total={data.products} centerLabel="Total Item" />
+              <ul className="w-full space-y-3 text-sm">
+                {slices.map((slice) => (
+                  <li key={slice.label} className="flex items-center gap-2.5">
+                    <span className="size-3 shrink-0 rounded-full" style={{ background: slice.color }} aria-hidden />
+                    <span className="min-w-0 flex-1 text-slate-700">{slice.label}</span>
+                    <b className="num text-slate-900">{slice.value.toLocaleString("id-ID")}</b>
+                    <span className="num w-12 text-right text-xs text-slate-600">({pctOf(slice.value)}%)</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 text-xs">
+              <Mini label="Total Stok (pcs)" value={data.stockPcs.toLocaleString("id-ID")} />
+              <Mini label="Nilai Modal Stok" value={rupiah(data.stockValue)} />
+              {tidakLaku ? (
+                <Link to="/barang-tidak-laku" className="flex items-center justify-between gap-3 rounded-xl bg-rose-50 p-3 text-xs hover:bg-rose-100">
+                  <span className="text-rose-700">Barang tidak laku {tidakLaku.hari} hari · modal {rupiah(tidakLaku.modal)}</span>
+                  <b className="shrink-0 text-rose-700">{tidakLaku.jumlah.toLocaleString("id-ID")} barang →</b>
+                </Link>
+              ) : null}
+            </div>
           </div>
         </section>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)]">
         <TopProducts items={data.top.slice(0, 5)} compact />
-        <section className="rounded-xl border border-line bg-panel p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h3 className="font-extrabold">Barang Masuk</h3>
-              <p className="mt-1 text-[11px] text-muted">Mengikuti transaksi manual jenis MASUK pada periode berjalan</p>
+        <section className={`p-5 ${CARD}`}>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-full bg-blue-100 text-blue-600"><Download className="size-5" aria-hidden /></span>
+              <div>
+                <h3 className="font-extrabold text-slate-900">Barang Masuk</h3>
+                <p className="text-xs text-slate-600">Mengikuti transaksi masuk barang bulan ini</p>
+              </div>
             </div>
-            {readOnly ? null : <Link to="/manual" className="text-xs font-bold text-accent">Buka Transaksi</Link>}
+            {readOnly ? null : <Link to="/manual" className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-accent">Buka Transaksi <ArrowRight className="size-3.5" aria-hidden /></Link>}
           </div>
           <div className="mb-3 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-slate-50 p-3">
               <p className="text-xs font-semibold text-slate-600">Jumlah Barang Masuk</p>
-              <p className="mt-1 text-lg font-black text-amber-600">{data.monthIn.qty}</p>
-              <p className="mt-1 text-[9px] text-muted">{data.monthIn.nota} transaksi</p>
+              <p className="num mt-1 text-xl font-black text-amber-600">{data.monthIn.qty.toLocaleString("id-ID")}</p>
+              <p className="text-xs text-slate-600">{data.monthIn.nota} transaksi</p>
             </div>
             <div className="rounded-xl bg-slate-50 p-3">
               <p className="text-xs font-semibold text-slate-600">Estimasi Nilai Modal</p>
-              <p className="num mt-1 text-sm font-black">{rupiah(data.monthIn.nilai)}</p>
-              <p className="mt-1 text-[9px] text-muted">Berdasarkan harga beli master barang</p>
+              <p className="num mt-1 text-lg font-black text-slate-900">{rupiah(data.monthIn.nilai)}</p>
+              <p className="text-[11px] leading-tight text-slate-600">Harga beli master barang</p>
             </div>
           </div>
-          {data.recentIn.length === 0 ? <p className="py-5 text-center text-xs text-muted">Belum ada transaksi manual barang masuk pada bulan berjalan.</p> : (
+          {data.recentIn.length === 0 ? <p className="py-3 text-center text-xs text-slate-600">Belum ada barang masuk bulan ini.</p> : (
             <ul>
-              {data.recentIn.map((item, index) => (
+              {data.recentIn.slice(0, 3).map((item, index) => (
                 <li key={`${item.nama}-${index}`} className="flex items-center justify-between gap-3 border-b border-slate-100 py-2 last:border-0">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold">{item.nama}</p>
-                    <p className="truncate text-xs font-semibold text-slate-600">{item.tujuan} · Manual</p>
+                    <p className="truncate text-sm font-bold">{item.nama}</p>
+                    <p className="truncate text-xs text-slate-600">{item.tujuan} · Manual</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] font-bold text-emerald-600">+{item.qty} {item.satuan}</p>
-                    <p className="text-[9px] text-muted">{when(item.tanggal)}</p>
+                    <p className="text-xs font-bold text-emerald-600">+{item.qty} {item.satuan}</p>
+                    <p className="text-[11px] text-slate-600">{when(item.tanggal)}</p>
                   </div>
                 </li>
               ))}
             </ul>
           )}
         </section>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <section className="rounded-xl border border-line bg-panel p-5 shadow-sm">
-          <h3 className="font-extrabold">Arus Kas Hari Ini</h3>
-          <p className="mt-1 text-[11px] text-muted">Ringkasan nominal operasional</p>
-          <div className="mt-4 space-y-2.5">
-            <Mini label="Penjualan Tunai" value={rupiah(data.today.tunai)} />
-            <Mini label="Transfer" value={rupiah(data.today.transfer)} />
-            <Mini label="Pengeluaran Kas" value={rupiah(data.today.cashOut)} danger />
-            <Mini label="Tambahan Modal" value={rupiah(data.today.cashIn)} />
-          </div>
-        </section>
-        <section className="rounded-xl border border-line bg-panel p-5 shadow-sm lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+        <section className={`p-5 ${CARD}`}>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             <div>
-              <h3 className="font-extrabold">Stok Menipis & Perlu Perhatian</h3>
-              <p className="mt-1 text-[11px] text-muted">Barang yang sebaiknya segera diperiksa / dibeli</p>
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-full bg-indigo-100 text-indigo-600"><Wallet className="size-5" aria-hidden /></span>
+                <div>
+                  <h3 className="font-extrabold text-slate-900">Arus Kas Hari Ini</h3>
+                  <p className="text-xs text-slate-600">Ringkasan nominal operasional</p>
+                </div>
+              </div>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                {([
+                  ["Penjualan Tunai", data.today.tunai, "#22c55e"],
+                  ["Transfer", data.today.transfer, "#3b82f6"],
+                  ["Tambahan Modal", data.today.cashIn, "#06b6d4"],
+                  ["Pengeluaran Kas", data.today.cashOut, "#a855f7"],
+                  ["Bon / Piutang", data.today.bon, "#f43f5e"],
+                ] as const).map(([name, value, color]) => (
+                  <li key={name} className="flex items-center gap-2.5">
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+                    <span className="min-w-0 flex-1 text-slate-700">{name}</span>
+                    <b className="num text-slate-900">{rupiah(value)}</b>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <Link to="/barang" className="text-xs font-bold text-accent">Lihat Stok</Link>
+            <div className="flex flex-col justify-between rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
+              <div>
+                <p className="flex items-center gap-2 text-sm font-bold text-slate-800"><span className="grid size-9 place-items-center rounded-full bg-blue-100 text-blue-600"><Store className="size-4" aria-hidden /></span>Kas Bersih Hari Ini</p>
+                <p className="num mt-3 text-2xl font-black text-slate-900"><CountUp value={kasBersih} format={rupiah} /></p>
+                <p className="mt-1 text-[11px] leading-tight text-slate-600">Tunai + tambahan modal − pengeluaran kas</p>
+              </div>
+              <Link to="/laporan-kas" className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-blue-800">Lihat Detail <ArrowRight className="size-4" aria-hidden /></Link>
+            </div>
           </div>
-          {data.low.length === 0 ? <p className="py-6 text-center text-xs font-semibold text-emerald-600">Semua stok dalam kondisi aman.</p> : (
-            <div className="grid gap-2 md:grid-cols-2">
-              {data.low.map((item) => {
-                const habis = item.stok <= 0;
-                return (
-                  <div key={item.id} className={`flex items-center justify-between gap-3 rounded-xl border border-l-4 p-3 ${habis ? "border-red-200 border-l-red-600 bg-red-50" : "border-amber-200 border-l-amber-500 bg-amber-50"}`}>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold">{item.nama}</p>
-                      <p className="truncate font-mono text-xs font-semibold text-slate-600">{item.partNumber || "-"}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className={`text-xs font-black ${habis ? "text-danger" : "text-orange-500"}`}>{item.stok} {item.satuan}</p>
-                      <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-extrabold ${habis ? "bg-red-600 text-white" : "bg-amber-500 text-white"}`}>{habis ? "HABIS" : "KRITIS"}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </section>
       </div>
-    </div>
-  );
-}
 
-function Chart({ data, max, title, hint, className = "" }: { data: NonNullable<Awaited<ReturnType<typeof getDashboard>>>; max: number; title: string; hint: string; className?: string }) {
-  return (
-    <section className={`rounded-xl border border-line bg-panel p-5 shadow-sm ${className}`}>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="font-extrabold">{title}</h3>
-          <p className="mt-1 text-[11px] text-muted">{hint}</p>
+      <section className={`p-5 ${CARD}`}>
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h3 className="font-extrabold text-slate-900">Stok Menipis & Perlu Perhatian</h3>
+            <p className="mt-1 text-xs text-slate-600">Barang yang sebaiknya segera diperiksa / dibeli</p>
+          </div>
+          <Link to="/barang" className="text-xs font-bold text-accent">Lihat Stok</Link>
         </div>
-        <div className="text-right">
-          <p className="text-[10px] font-bold text-muted uppercase">Total 7 Hari</p>
-          <p className="num text-lg font-black text-blue-600">{rupiah(data.week.reduce((sum, day) => sum + day.total, 0))}</p>
-        </div>
-      </div>
-      <ul className="space-y-4">
-        {data.week.map((day) => (
-          <li key={day.date} className="grid grid-cols-[4.2rem_minmax(0,1fr)_auto] items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-500">{dayLabel(day.date)}</span>
-            <span className="h-2 overflow-hidden rounded-full bg-slate-100">
-              <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(2, (day.total / max) * 100)}%` }} />
-            </span>
-            <span className="num text-right text-[11px] font-bold">{rupiah(day.total)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+        {data.low.length === 0 ? <p className="py-6 text-center text-xs font-semibold text-emerald-600">Semua stok dalam kondisi aman.</p> : (
+          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {data.low.map((item) => {
+              const habis = item.stok <= 0;
+              return (
+                <div key={item.id} className={`flex items-center justify-between gap-3 rounded-xl border border-l-4 p-3 ${habis ? "border-red-200 border-l-red-600 bg-red-50" : "border-amber-200 border-l-amber-500 bg-amber-50"}`}>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold">{item.nama}</p>
+                    <p className="truncate font-mono text-xs font-semibold text-slate-600">{item.partNumber || "-"}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-sm font-black ${habis ? "text-danger" : "text-orange-500"}`}>{item.stok} {item.satuan}</p>
+                    <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-extrabold ${habis ? "bg-red-600 text-white" : "bg-amber-500 text-white"}`}>{habis ? "HABIS" : "KRITIS"}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 
 function TopProducts({ items, compact = false }: { items: Array<{ nama: string; satuan: string; qty: number; total: number }>; compact?: boolean }) {
   return (
-    <section className="rounded-xl border border-line bg-panel p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h3 className="font-extrabold">Barang Terlaris</h3>
-          <p className="mt-1 text-[11px] text-muted">{compact ? "30 hari terakhir" : "Produk dengan penjualan tertinggi dalam 30 hari terakhir"}</p>
+    <section className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.05)]">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 place-items-center rounded-full bg-amber-100 text-amber-600"><Trophy className="size-5" aria-hidden /></span>
+          <div>
+            <h3 className="font-extrabold text-slate-900">Barang Terlaris</h3>
+            <p className="text-xs text-slate-600">{compact ? "30 hari terakhir" : "Produk dengan penjualan tertinggi dalam 30 hari terakhir"}</p>
+          </div>
         </div>
-        {compact ? <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-600">TOP 5</span> : <Link to="/riwayat" className="text-xs font-bold text-accent">Lihat Riwayat</Link>}
+        {compact ? <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-extrabold text-blue-600">TOP 5</span> : <Link to="/riwayat" className="text-xs font-bold text-accent">Lihat Riwayat</Link>}
       </div>
-      {items.length === 0 ? <p className="py-8 text-center text-xs text-muted">Belum ada data penjualan.</p> : (
+      {items.length === 0 ? (
+        <div className="grid place-items-center gap-2 rounded-xl bg-slate-50 py-8 text-center">
+          <Package className="size-9 text-blue-300" aria-hidden />
+          <p className="text-xs text-slate-600">Belum ada data penjualan.</p>
+        </div>
+      ) : (
         <div className={compact ? "space-y-2" : "grid gap-2 md:grid-cols-2"}>
           {items.map((item, index) => (
             <div key={`${item.nama}-${index}`} className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-              <div className="grid size-7 place-items-center rounded-full bg-blue-600 text-xs font-black text-white">{index + 1}</div>
+              <div className="grid size-8 place-items-center rounded-full bg-blue-600 text-xs font-black text-white">{index + 1}</div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-bold">{item.nama}</p>
+                <p className="truncate text-sm font-bold">{item.nama}</p>
                 <p className="mt-0.5 text-xs font-semibold text-slate-600">{item.qty} {item.satuan} · <span className="font-bold text-emerald-600">{rupiah(item.total)}</span></p>
               </div>
             </div>

@@ -279,7 +279,7 @@ function KasirPage() {
 
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   return (
-    <div className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:pb-0 xl:grid-cols-[minmax(0,1fr)_440px]">
+    <div className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_430px] lg:items-start lg:pb-0 xl:grid-cols-[minmax(0,1fr)_500px]">
       <Panel className="min-w-0">
         <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-700" aria-hidden />
@@ -323,44 +323,44 @@ function KasirPage() {
           {!camera ? <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 text-sm! font-bold text-green-700 shadow-sm hover:bg-green-100" onClick={() => setCamera(true)}><ScanBarcode className="size-5" aria-hidden />Scan Barcode (Kamera)</button> : null}
           <Link to="/retur" className="ml-auto inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-600 shadow-sm hover:bg-red-100"><RotateCcw className="size-5" aria-hidden />Proses Retur/Tukar</Link>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
           {hits.map((item) => {
             const dusOk = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);
             const dusStok = dusOk ? Math.floor(item.stok / item.isiSatuanAlt) : 0;
             const habis = item.stok <= 0;
             return (
-              <div key={item.id} className={`flex min-h-28 cursor-pointer flex-col justify-between rounded-lg border p-3 text-left ${habis ? "border-red-300 bg-red-50 hover:border-red-500" : "border-slate-200 hover:border-blue-500 hover:bg-blue-50"}`} onClick={() => addProduct(item, false, false)}>
+              <div key={item.id} className={`flex min-h-36 cursor-pointer flex-col justify-between rounded-xl border p-3.5 text-left ${habis ? "border-red-300 bg-red-50 hover:border-red-500" : "border-slate-200 hover:border-blue-500 hover:bg-blue-50"}`} onClick={() => addProduct(item, false, false)}>
                 <div>
-                  <p className="line-clamp-2 text-xs font-semibold">
+                  <p className="line-clamp-3 text-[15px] leading-snug font-bold text-slate-900">
                     <Mark text={item.nama} q={q} />
                   </p>
                   {item.merek || item.kodePajak ? (
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                      {item.merek ? <span className="inline-block rounded bg-blue-100 px-1.5 py-px text-[10px] font-bold text-blue-800"><Mark text={item.merek} q={q} /></span> : null}
-                      {item.kodePajak ? <span className="inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[10px] font-bold text-slate-800">[<Mark text={item.kodePajak} q={q} />]</span> : null}
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {item.merek ? <span className="inline-block rounded bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"><Mark text={item.merek} q={q} /></span> : null}
+                      {item.kodePajak ? <span className="inline-block rounded bg-slate-200 px-2 py-0.5 font-mono text-xs font-bold text-slate-800">[<Mark text={item.kodePajak} q={q} />]</span> : null}
                     </div>
                   ) : null}
-                  <p className="mt-1 text-[10px] font-bold text-slate-600"><Mark text={item.kategori || "-"} q={q} /></p>
-                  <p className="font-mono text-[10px] text-blue-600">PN: <Mark text={item.partNumber || item.kode || "-"} q={q} /></p>
-                  {item.partNumbersAlt ? <p className="font-mono text-[10px] text-blue-500">Alt: <Mark text={item.partNumbersAlt} q={q} /></p> : null}
+                  <p className="mt-1.5 text-[13px] font-bold text-slate-700"><Mark text={item.kategori || "-"} q={q} /></p>
+                  <p className="font-mono text-[13px] font-semibold text-blue-700">PN: <Mark text={item.partNumber || item.kode || "-"} q={q} /></p>
+                  {item.partNumbersAlt ? <p className="font-mono text-[13px] text-blue-600">Alt: <Mark text={item.partNumbersAlt} q={q} /></p> : null}
                 </div>
-                <div className="mt-2 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                  <button type="button" className="btn-tight inline-flex items-center gap-1 bg-slate-900 text-white shadow-sm" onClick={() => addProduct(item, false, false)}><Plus size={13} aria-hidden />{item.satuan || "Pcs"}</button>
-                  {dusOk ? <button type="button" className="btn-tight inline-flex items-center gap-1 bg-blue-700 text-white shadow-sm" onClick={() => addProduct(item, true, false)}><Plus size={13} aria-hidden />{item.satuanAlt || "Dus"}</button> : null}
-                  <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold ${habis ? "bg-red-600 text-white" : "bg-emerald-100 text-emerald-800"}`}>{habis ? "HABIS" : "CUKUP"}</span>
+                <div className="mt-2.5 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button type="button" className="btn-tight inline-flex min-h-10! items-center gap-1 bg-slate-900 px-3.5! text-sm! text-white shadow-sm" onClick={() => addProduct(item, false, false)}><Plus size={16} aria-hidden />{item.satuan || "Pcs"}</button>
+                  {dusOk ? <button type="button" className="btn-tight inline-flex min-h-10! items-center gap-1 bg-blue-700 px-3.5! text-sm! text-white shadow-sm" onClick={() => addProduct(item, true, false)}><Plus size={16} aria-hidden />{item.satuanAlt || "Dus"}</button> : null}
+                  <span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-bold ${habis ? "bg-red-600 text-white" : "bg-emerald-100 text-emerald-800"}`}>{habis ? "HABIS" : "CUKUP"}</span>
                 </div>
                 {(item.stokGudang ?? 0) > 0 ? (
-                  <div className={`mt-2 flex items-center justify-between gap-2 rounded-md px-2 py-1 text-[10px] font-bold ${habis ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600"}`} onClick={(e) => e.stopPropagation()}>
+                  <div className={`mt-2 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs font-bold ${habis ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600"}`} onClick={(e) => e.stopPropagation()}>
                     <span>{habis ? "Toko habis, ada di gudang" : "Gudang"}: {item.stokGudang} {item.satuan}</span>
-                    {habis && me.canGudang ? <button type="button" className="rounded bg-amber-600 px-2 py-0.5 text-white" onClick={() => setAmbil(item)}>Ambil dari gudang</button> : null}
+                    {habis && me.canGudang ? <button type="button" className="rounded bg-amber-600 px-2.5 py-1 text-xs text-white" onClick={() => setAmbil(item)}>Ambil dari gudang</button> : null}
                   </div>
                 ) : null}
                 <div className="mt-2 flex items-end justify-between gap-2">
-                  <span className="text-[11px] font-bold text-green-600">
+                  <span className="text-base font-extrabold text-green-700">
                     {rupiah(item.hargaJual)} / {item.satuan}
-                    {dusOk ? <span className="mt-0.5 block text-blue-700">{rupiah(item.hargaJualAlt)} / {item.satuanAlt}</span> : null}
+                    {dusOk ? <span className="mt-0.5 block text-sm font-bold text-blue-700">{rupiah(item.hargaJualAlt)} / {item.satuanAlt}</span> : null}
                   </span>
-                  <span className="text-right text-[10px] text-slate-500">Stok: {item.stok} {item.satuan}{dusOk ? ` · ${dusStok} ${item.satuanAlt}` : ""}</span>
+                  <span className="text-right text-[13px] font-semibold text-slate-600">Stok: {item.stok} {item.satuan}{dusOk ? ` · ${dusStok} ${item.satuanAlt}` : ""}</span>
                 </div>
               </div>
             );
@@ -414,17 +414,17 @@ function KasirPage() {
             </select>
           </Field>
         </div>
-        <ul className="mt-3 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 xl:max-h-80">
-          {cart.length === 0 ? <li className="p-4 text-center text-xs text-slate-400">Keranjang kosong</li> : null}
+        <ul className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 xl:max-h-[26rem]">
+          {cart.length === 0 ? <li className="p-5 text-center text-sm text-slate-500">Keranjang kosong</li> : null}
           {cart.map((line) => (
-            <li key={line.key} className="row-hover-flat border-b border-slate-100 p-2">
+            <li key={line.key} className="row-hover-flat border-b border-slate-200 bg-white p-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium">{line.nama}</p>
-                  {line.kodePajak ? <span className="mt-0.5 inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[10px] font-bold text-slate-800">[{line.kodePajak}]</span> : null}
+                  <p className="text-base leading-snug font-bold text-slate-900">{line.nama}</p>
+                  {line.kodePajak ? <span className="mt-1 inline-block rounded bg-slate-200 px-2 py-0.5 font-mono text-xs font-bold text-slate-800">[{line.kodePajak}]</span> : null}
                   {!line.custom && line.satuanAlt && !line.locked ? (
                     <select
-                      className="mt-1 rounded border border-blue-300 bg-blue-50 p-0.5 text-[10px] font-bold text-blue-600"
+                      className="mt-1.5 block h-9 rounded-lg border border-blue-300 bg-blue-50 px-2 text-sm font-bold text-blue-700"
                       value={line.isAlt ? "alt" : "base"}
                       onChange={(e) => {
                         const isAlt = e.target.value === "alt";
@@ -440,20 +440,20 @@ function KasirPage() {
                       <option value="base">{line.satuanBase}</option>
                       <option value="alt">{line.satuanAlt}</option>
                     </select>
-                  ) : <p className="mt-0.5 text-[10px] font-bold text-indigo-600">{line.satuan}{line.isAlt ? ` · 1 ${line.satuan} = ${line.isi} ${line.satuanBase}` : ""}</p>}
-                  <p className="text-[10px] text-slate-500">Stok berkurang {line.qty * line.konv} {line.satuanBase}</p>
+                  ) : <p className="mt-1 text-sm font-bold text-indigo-700">{line.satuan}{line.isAlt ? ` · 1 ${line.satuan} = ${line.isi} ${line.satuanBase}` : ""}</p>}
+                  <p className="mt-1 text-[13px] text-slate-600">Stok berkurang {line.qty * line.konv} {line.satuanBase}</p>
                   {line.productId != null ? (
                     maxQty(line) <= line.qty
-                      ? <p className="text-[10px] font-bold text-red-600">Stok mentok: maksimal {Math.max(0, maxQty(line))} {line.satuan}{(line.gudang ?? 0) > 0 ? ` · ada di gudang ${line.gudang} ${line.satuanBase}` : ""}</p>
+                      ? <p className="mt-0.5 text-[13px] font-bold text-red-600">Stok mentok: maksimal {Math.max(0, maxQty(line))} {line.satuan}{(line.gudang ?? 0) > 0 ? ` · ada di gudang ${line.gudang} ${line.satuanBase}` : ""}</p>
                       : null
                   ) : null}
                 </div>
-                <button aria-label="Hapus" onClick={() => setCart((prev) => prev.filter((item) => item.key !== line.key))}><Trash2 className="size-3 text-red-400" /></button>
+                <button aria-label="Hapus" className="grid size-10 shrink-0 place-items-center rounded-lg text-red-500 hover:bg-red-50" onClick={() => setCart((prev) => prev.filter((item) => item.key !== line.key))}><Trash2 className="size-5" /></button>
               </div>
-              <div className="mt-1 flex items-center justify-between">
-                <div className="flex items-center gap-1">
-                  <button className="qty-btn bg-slate-200" onClick={() => setCart((prev) => prev.map((item) => item.key === line.key ? { ...item, qty: Math.max(1, item.qty - 1) } : item))}>-</button>
-                  <input className="num w-10 rounded border border-slate-200 p-0.5 text-center text-xs" value={line.qty} onChange={(e) => {
+              <div className="mt-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+                <div className="flex items-center gap-1.5">
+                  <button className="qty-btn w-11! min-h-11! bg-slate-200 text-xl!" onClick={() => setCart((prev) => prev.map((item) => item.key === line.key ? { ...item, qty: Math.max(1, item.qty - 1) } : item))}>-</button>
+                  <input className="num h-11 w-16 rounded-lg border border-slate-300 text-center text-lg font-bold" value={line.qty} onChange={(e) => {
                     let qty = Math.max(1, Number(e.target.value) || 1);
                     const max = maxQty(line);
                     if (qty > max) {
@@ -462,7 +462,7 @@ function KasirPage() {
                     }
                     setCart((prev) => prev.map((item) => (item.key === line.key ? { ...item, qty } : item)));
                   }} />
-                  <button className="qty-btn bg-slate-200" onClick={() => {
+                  <button className="qty-btn w-11! min-h-11! bg-slate-200 text-xl!" onClick={() => {
                     const max = maxQty(line);
                     if (line.qty + 1 > max) {
                       toast.error(`Stok tidak cukup. Maksimal ${Math.max(0, max)} ${line.satuan}.`);
@@ -471,14 +471,14 @@ function KasirPage() {
                     setCart((prev) => prev.map((item) => item.key === line.key ? { ...item, qty: item.qty + 1 } : item));
                   }}>+</button>
                 </div>
-                <label className="text-[10px] text-slate-500">
+                <label className="text-xs font-semibold text-slate-600">
                   Harga {line.satuan}
-                  <input className="num mt-0.5 w-28 rounded border border-slate-200 p-1 text-right text-xs font-bold" inputMode="numeric" value={grouped(line.harga)} onChange={(e) => {
+                  <input className="num mt-0.5 block h-11 w-36 rounded-lg border border-slate-300 px-2 text-right text-base font-bold text-slate-900" inputMode="numeric" value={grouped(line.harga)} onChange={(e) => {
                     const harga = digits(e.target.value);
                     setCart((prev) => prev.map((item) => (item.key === line.key ? { ...item, harga } : item)));
                   }} />
                 </label>
-                <span className="num text-xs font-bold">{rupiah(line.harga * line.qty)}</span>
+                <span className="num w-full text-right text-lg font-black text-slate-900">{rupiah(line.harga * line.qty)}</span>
               </div>
             </li>
           ))}
