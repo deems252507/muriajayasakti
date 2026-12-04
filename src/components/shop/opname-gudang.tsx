@@ -213,7 +213,7 @@ export function OpnameGudang({ canSave }: { canSave: boolean }) {
               {/* Layar lebar: tabel */}
               <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white xl:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="sticky top-0 z-10 border-b border-slate-300 bg-slate-100">
+                  <thead className="sticky top-0 z-10 bg-slate-900">
                     <tr>
                       <th className={th}>Nama Barang</th>
                       <th className={th}>Kategori</th>

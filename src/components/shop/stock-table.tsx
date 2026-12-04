@@ -11,7 +11,7 @@ export function stockLevel(item: Product): StockLevel {
   return "AMAN";
 }
 
-const th = "whitespace-nowrap px-4 py-3.5 text-[13px] font-extrabold text-slate-800";
+const th = "whitespace-nowrap px-4 py-3.5 text-[15px] font-extrabold text-white";
 const td = "px-4 py-3 align-middle";
 
 /**
@@ -48,7 +48,7 @@ export function StockTable({
   return (
     <div className="table-scroll rounded-2xl border border-slate-200 bg-white">
       <table className="w-full text-left text-sm">
-        <thead className="sticky top-0 z-10 bg-slate-50">
+        <thead className="sticky top-0 z-10 bg-slate-900">
           <tr>
             <th className={th}>Nama Barang</th>
             <th className={`${th} text-center`}>Kategori</th>
@@ -75,7 +75,7 @@ export function StockTable({
               <Fragment key={item.id}>
                 {showCategory ? (
                   <tr>
-                    <td colSpan={8} className="border-y border-slate-200 bg-slate-50 px-4 py-2 text-xs font-extrabold tracking-wide text-slate-600">{category.toUpperCase()}</td>
+                    <td colSpan={8} className="group-cell border-y border-slate-300 bg-slate-200 px-4 py-2 text-sm font-extrabold tracking-wide text-slate-800">{category.toUpperCase()}</td>
                   </tr>
                 ) : null}
                 <tr {...rowProps?.(item)} className={`bg-white transition-colors ${onOpen ? "cursor-pointer" : ""}`} onClick={onOpen ? () => onOpen(item) : undefined}>

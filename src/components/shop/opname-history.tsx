@@ -238,7 +238,7 @@ export function OpnameHistory({
       {items.length ? (
         <div className="mt-2 hidden overflow-x-auto rounded-xl border border-slate-200 bg-white xl:block">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-300 bg-slate-100">
+            <thead className="bg-slate-900">
               <tr>
                 {canDelete ? <th className={th}><span className="sr-only">Pilih</span></th> : null}
                 <th className={th}>Nama Barang</th>
