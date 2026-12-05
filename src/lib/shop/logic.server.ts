@@ -6416,7 +6416,7 @@ export async function alokasiInbox() {
 /** Barang yang stok tokonya sudah di bawah (atau sama dengan) stok minimum tetapi masih ada di gudang.
  *  Saran jumlah: isi toko sampai 2x stok minimum, paling banyak sebesar stok gudang (satuan dasar). */
 const GUDANG_PERLU_PER_PAGE = 12;
-export async function gudangPerluDiambil(data: { q?: string; page?: number }) {
+export async function gudangPerluDiambil(data: { q?: string; page?: number; status?: string }) {
   const me = await requireGudangView();
   const db = await sql();
   const params: unknown[] = [];
@@ -6425,7 +6425,16 @@ export async function gudangPerluDiambil(data: { q?: string; page?: number }) {
     const n = params.length;
     return `(p.nama ilike $${n} or p.part_number ilike $${n} or p.part_numbers_alt ilike $${n} or p.kode ilike $${n} or p.merek ilike $${n} or p.kode_pajak ilike $${n} or p.kategori ilike $${n})`;
   });
-  const extra = conds.length ? ` and ${conds.join(" and ")}` : "";
+  const baseExtra = conds.length ? ` and ${conds.join(" and ")}` : "";
+  // Filter: "habis" = stok toko 0 (gudang masih ada, paling mendesak), "menipis" = stok toko masih ada tapi sudah di bawah/sama dengan minimum.
+  const status = data?.status === "habis" || data?.status === "menipis" ? data.status : "";
+  const extra = baseExtra + (status === "habis" ? " and p.stok <= 0" : status === "menipis" ? " and p.stok > 0" : "");
+  const [cnt] = await db.query<{ habis: number; menipis: number }>(
+    `select (count(*) filter (where p.stok <= 0))::int as habis, (count(*) filter (where p.stok > 0))::int as menipis
+     from gudang_items g join products p on p.id = g.product_id
+     where g.stok > 0 and p.stok_min > 0 and p.stok <= p.stok_min${baseExtra}`,
+    params,
+  );
   const page = Math.max(1, Math.floor(Number(data?.page ?? 1)) || 1);
   const rows = await db.query<Record<string, unknown>>(
     `select count(*) over()::int as total_rows, p.id as product_id, p.kode, p.part_number, p.part_numbers_alt, p.nama, p.kategori, p.merek, p.kode_pajak,
@@ -6451,6 +6460,8 @@ export async function gudangPerluDiambil(data: { q?: string; page?: number }) {
     total,
     perPage: GUDANG_PERLU_PER_PAGE,
     bisaUbah: Boolean(me.canGudang),
+    jumlahHabis: Number(cnt?.habis ?? 0),
+    jumlahMenipis: Number(cnt?.menipis ?? 0),
     items: rows.map((row) => {
       const stokToko = Number(row.stok_toko ?? 0);
       const stokMin = Number(row.stok_min ?? 0);

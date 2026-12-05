@@ -533,7 +533,8 @@ type PerluData = Awaited<ReturnType<typeof gudangPerluDiambil>>;
 function PerluTab() {
   const [q, setQ] = useState("");
   const dq = useDebounced(q.trim());
-  const [page, setPage, pageReady] = usePersistedPage("gudang:ppage", [dq]);
+  const [status, setStatus] = useState<"" | "habis" | "menipis">("");
+  const [page, setPage, pageReady] = usePersistedPage("gudang:ppage", [dq, status]);
   const [data, setData] = useState<PerluData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -546,12 +547,18 @@ function PerluTab() {
     if (!pageReady) return;
     let alive = true;
     setLoading(true);
-    void gudangPerluDiambil({ data: { q: dq, page } })
+    void gudangPerluDiambil({ data: { q: dq, page, status } })
       .then((res) => { if (alive) { setData(res); setError(""); } })
       .catch((err: Error) => alive && setError(err.message))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [pageReady, dq, page, tick]);
+  }, [pageReady, dq, page, status, tick]);
+
+  const filters: Array<["" | "habis" | "menipis", string, number | null, string]> = [
+    ["", "Semua", data ? data.jumlahHabis + data.jumlahMenipis : null, "bg-accent text-white"],
+    ["habis", "Toko habis", data ? data.jumlahHabis : null, "bg-red-600 text-white"],
+    ["menipis", "Menipis", data ? data.jumlahMenipis : null, "bg-amber-500 text-white"],
+  ];
 
   return (
     <>
@@ -562,10 +569,25 @@ function PerluTab() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input className={`${inputClass} pl-9`} placeholder="Cari barang" aria-label="Cari barang" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter status stok toko">
+          {filters.map(([key, name, n, on]) => (
+            <button
+              key={key || "semua"}
+              type="button"
+              aria-pressed={status === key}
+              onClick={() => setStatus(key)}
+              className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-bold ${status === key ? `${on} border-transparent` : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"}`}
+            >
+              {name}
+              {n != null ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${status === key ? "bg-white/25 text-white" : "bg-slate-100 text-slate-700"}`}>{n}</span> : null}
+            </button>
+          ))}
+        </div>
+        {status === "habis" ? <p className="mt-2 text-xs font-semibold text-red-700">Stok toko sudah 0 tetapi gudang masih ada. Segera diambil ke toko supaya bisa dijual.</p> : null}
       </Panel>
       {error ? <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p> : null}
       {loading && !data ? <p className="p-6 text-center text-sm text-slate-500">Memuat...</p> : null}
-      {data && data.items.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Tidak ada barang yang perlu diambil dari gudang.</div> : null}
+      {data && data.items.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">{status === "habis" ? "Tidak ada barang yang stok tokonya habis sementara gudang masih ada." : status === "menipis" ? "Tidak ada barang menipis yang perlu diambil dari gudang." : "Tidak ada barang yang perlu diambil dari gudang."}</div> : null}
       <div className={`grid gap-2 lg:grid-cols-2 ${loading ? "opacity-60" : ""}`}>
         {data?.items.map((item) => (
           <article key={item.productId} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
