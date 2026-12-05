@@ -1888,6 +1888,19 @@ function fakturHint(message: string) {
   return message;
 }
 
+/** Semua barang di faktur ini langsung masuk gudang (stok toko tidak bertambah). Dicatat di riwayat gudang atas nama yang menyimpan. */
+async function alokasiSemuaKeGudang(db: Awaited<ReturnType<typeof sql>>, me: Staff, receiptId: number) {
+  const lines = await db.query<{ id: number; qty_dasar: number }>(`select id, qty_dasar from supplier_receipt_lines where receipt_id = $1 order by id`, [receiptId]);
+  for (const line of lines) {
+    await db.query(`select shop_receipt_apply_line($1::bigint, $2::int, $3, $4, true, true)`, [Number(line.id), Number(line.qty_dasar), me.username, me.name]);
+  }
+  await db.query(
+    `update supplier_receipts set alokasi_status = 'selesai', status_diubah = now(), pengingat_pada = null, catatan_kembali = '',
+            alokasi_oleh = $2, alokasi_nama = $3, alokasi_pada = now() where id = $1`,
+    [receiptId, me.username, me.name],
+  );
+}
+
 export async function createSupplierReceipt(data: any) {
   const me = await requireStaff();
   assertAdmin(me);
@@ -1896,7 +1909,7 @@ export async function createSupplierReceipt(data: any) {
   const supplierId = Number(data.supplierId);
   const receivedAt = String(data.receivedAt ?? '').trim();
   const items = Array.isArray(data.items) ? data.items : [];
-  const tujuan: 'toko' | 'gudang_sekarang' | 'gudang_staf' = data.tujuan === 'gudang_sekarang' || data.tujuan === 'gudang_staf' ? data.tujuan : 'toko';
+  const tujuan: 'toko' | 'gudang_semua' | 'gudang_sekarang' | 'gudang_staf' = data.tujuan === 'gudang_semua' || data.tujuan === 'gudang_sekarang' || data.tujuan === 'gudang_staf' ? data.tujuan : 'toko';
   if (!invoiceNo) throw new Error('Nomor invoice barang masuk wajib diisi.');
   if (!Number.isInteger(supplierId) || supplierId <= 0) throw new Error('Pemasok wajib dipilih.');
   if (!items.length) throw new Error('Minimal satu barang harus dimasukkan.');
@@ -1920,16 +1933,25 @@ export async function createSupplierReceipt(data: any) {
     );
     const result = row?.shop_receive_supplier as { id?: number; invoiceNo?: string };
     const newId = Number(result?.id ?? 0);
-    await audit(me, `Barang masuk pemasok ${result?.invoiceNo ?? invoiceNo} (${tujuan === 'toko' ? 'semua ke toko' : tujuan === 'gudang_sekarang' ? 'ada ke gudang, diatur Admin' : 'ada ke gudang, diserahkan ke staf'})`);
+    let warning = '';
+    await audit(me, `Barang masuk pemasok ${result?.invoiceNo ?? invoiceNo} (${tujuan === 'toko' ? 'semua ke toko' : tujuan === 'gudang_semua' ? 'semua ke gudang' : tujuan === 'gudang_sekarang' ? 'ada ke gudang, diatur Admin' : 'ada ke gudang, diserahkan ke staf'})`);
     if (newId > 0) {
       if (tujuan === 'toko') {
         // Semua barang tetap di toko: tidak perlu alokasi, tidak masuk antrian, tidak ada notifikasi.
         await db.query(`update supplier_receipts set alokasi_status = 'selesai', status_diubah = now() where id = $1 and alokasi_status = 'perlu_alokasi'`, [newId]);
+      } else if (tujuan === 'gudang_semua') {
+        try {
+          await alokasiSemuaKeGudang(db, me, newId);
+        } catch (error) {
+          // Faktur sudah tersimpan: jangan dianggap gagal (nanti disimpan dua kali). Biarkan masuk antrian Alokasi Faktur.
+          await db.query(`update supplier_receipts set alokasi_status = 'perlu_alokasi', status_diubah = now() where id = $1`, [newId]);
+          warning = `Faktur tersimpan, tetapi tidak semua barang bisa langsung ke gudang. Lanjutkan di menu Alokasi Faktur. ${fakturHint(cleanError(error))}`;
+        }
       } else if (tujuan === 'gudang_staf') {
         await notifyFakturBaru(db, me, newId, String(result?.invoiceNo ?? invoiceNo), supplierId);
       }
     }
-    return { ok: true, id: newId, invoiceNo: String(result?.invoiceNo ?? invoiceNo) };
+    return { ok: true, id: newId, invoiceNo: String(result?.invoiceNo ?? invoiceNo), warning };
   } catch (error) {
     throw new Error(cleanError(error));
   }
@@ -1945,7 +1967,7 @@ export async function updateSupplierReceipt(data: any) {
   const receivedAt = String(data.receivedAt ?? '').trim();
   const items = Array.isArray(data.items) ? data.items : [];
   // 'tetap' = alokasi dan status faktur tidak disentuh (perilaku lama). Selain itu, Admin memindahkan tujuan barang faktur ini.
-  const tujuan: 'tetap' | 'toko' | 'gudang_sekarang' | 'gudang_staf' = data.tujuan === 'toko' || data.tujuan === 'gudang_sekarang' || data.tujuan === 'gudang_staf' ? data.tujuan : 'tetap';
+  const tujuan: 'tetap' | 'toko' | 'gudang_semua' | 'gudang_sekarang' | 'gudang_staf' = data.tujuan === 'toko' || data.tujuan === 'gudang_semua' || data.tujuan === 'gudang_sekarang' || data.tujuan === 'gudang_staf' ? data.tujuan : 'tetap';
   if (!Number.isInteger(id) || id <= 0) throw new Error('Penerimaan tidak ditemukan.');
   if (!invoiceNo) throw new Error('Nomor invoice barang masuk wajib diisi.');
   if (!Number.isInteger(supplierId) || supplierId <= 0) throw new Error('Pemasok wajib dipilih.');
@@ -1972,7 +1994,7 @@ export async function updateSupplierReceipt(data: any) {
     );
     const result = row?.shop_update_supplier_receipt as { invoiceNo?: string };
     const noFaktur = String(result?.invoiceNo ?? invoiceNo);
-    const tujuanLabel = tujuan === 'toko' ? ', tujuan: semua ke toko' : tujuan === 'gudang_sekarang' ? ', tujuan: ada ke gudang, diatur Admin' : tujuan === 'gudang_staf' ? ', tujuan: ada ke gudang, diserahkan ke staf' : '';
+    const tujuanLabel = tujuan === 'toko' ? ', tujuan: semua ke toko' : tujuan === 'gudang_semua' ? ', tujuan: semua ke gudang' : tujuan === 'gudang_sekarang' ? ', tujuan: ada ke gudang, diatur Admin' : tujuan === 'gudang_staf' ? ', tujuan: ada ke gudang, diserahkan ke staf' : '';
     await audit(me, `Ubah barang masuk pemasok ${noFaktur}${tujuanLabel}`);
     await notifyFakturBerubah(db, me, id, info, 'diubah');
     try {
@@ -1983,6 +2005,8 @@ export async function updateSupplierReceipt(data: any) {
           await db.query(`select shop_receipt_apply_line($1::bigint, 0, $2, $3, true, true)`, [Number(line.id), me.username, me.name]);
         }
         await db.query(`update supplier_receipts set alokasi_status = 'selesai', status_diubah = now(), pengingat_pada = null where id = $1`, [id]);
+      } else if (tujuan === 'gudang_semua') {
+        await alokasiSemuaKeGudang(db, me, id);
       } else if (tujuan === 'gudang_sekarang' || tujuan === 'gudang_staf') {
         // Faktur kembali masuk antrian alokasi (jumlah ke gudang yang sudah ada tetap dipertahankan sebagai titik awal).
         await db.query(`update supplier_receipts set alokasi_status = 'perlu_alokasi', status_diubah = now(), pengingat_pada = null, catatan_kembali = '' where id = $1`, [id]);
@@ -2070,10 +2094,10 @@ export async function listSupplierReceipts(data: any) {
         'qty', l.qty, 'satuan', l.satuan, 'qtyDasar', l.qty_dasar, 'hargaBeli', l.harga_beli, 'satuanDasar', pr.satuan,
         'returQtyDasar', coalesce((select sum(x.qty_dasar) from supplier_return_lines x where x.receipt_line_id = l.id), 0)::int,
         'returNilai', coalesce((select sum(x.harga_beli * x.qty) from supplier_return_lines x where x.receipt_line_id = l.id), 0)
-      ) order by lower(pr.nama)) from supplier_receipt_lines l join products pr on pr.id = l.product_id where l.receipt_id = r.id), '[]'::json) as items
+      ) order by l.id) from supplier_receipt_lines l join products pr on pr.id = l.product_id where l.receipt_id = r.id), '[]'::json) as items
      from supplier_receipts r join partners p on p.id = r.supplier_id
      where ${clause}
-     order by r.received_at desc, r.id desc
+     order by r.id desc
      limit ${perPage} offset ${(page - 1) * perPage}`, params);
   return {
     total: Number(countRow?.n ?? 0),
@@ -4238,20 +4262,25 @@ function commentTarget(data: { kind: unknown; ref: unknown }) {
 
 /** Ringkasan per baris untuk tanda warna di daftar: jumlah komentar dan jumlah tag untuk saya yang belum dibuka. */
 export async function itemCommentSummary(data: { kind: string; refs: string[] }) {
+  type Row = { ref: string; count: number; total: number; tagged: number };
   const me = await requireStaffAny();
-  if (me.role === "Staf") return [] as { ref: string; count: number; tagged: number }[];
+  if (me.role === "Staf") return [] as Row[];
   const db = await sql();
   const kind = String(data.kind ?? "");
   const refs = (Array.isArray(data.refs) ? data.refs : []).map((r) => String(r).slice(0, 80)).filter(Boolean).slice(0, 400);
-  if (!COMMENT_KINDS[kind] || !refs.length) return [] as { ref: string; count: number; tagged: number }[];
+  if (!COMMENT_KINDS[kind] || !refs.length) return [] as Row[];
+  // count = komentar di utas yang BELUM selesai (dipakai untuk warna penanda); total = semua termasuk yang sudah selesai (riwayat).
   const rows = await db.query<Record<string, unknown>>(
-    `select c.ref, count(*)::int as n,
-            (select count(*)::int from item_comment_tags t join item_comments c2 on c2.id = t.comment_id
-              where c2.kind = c.kind and c2.ref = c.ref and t.username = $3 and t.seen_at is null) as tagged
-     from item_comments c where c.kind = $1 and c.ref = any($2::text[]) group by c.kind, c.ref`,
+    `select c.ref, count(*)::int as total, (count(*) filter (where rt.resolved_at is null))::int as n,
+            (select count(*)::int from item_comment_tags t
+               join item_comments c2 on c2.id = t.comment_id
+               join item_comments r2 on r2.id = coalesce(c2.parent_id, c2.id)
+              where c2.kind = c.kind and c2.ref = c.ref and t.username = $3 and t.seen_at is null and r2.resolved_at is null) as tagged
+     from item_comments c join item_comments rt on rt.id = coalesce(c.parent_id, c.id)
+     where c.kind = $1 and c.ref = any($2::text[]) group by c.kind, c.ref`,
     [kind, refs, me.username],
   );
-  return rows.map((r) => ({ ref: String(r.ref), count: Number(r.n), tagged: Number(r.tagged) }));
+  return rows.map((r) => ({ ref: String(r.ref), count: Number(r.n), total: Number(r.total), tagged: Number(r.tagged) }));
 }
 
 /** Semua komentar satu bagian. Membuka komentar = tag untuk saya di bagian itu ditandai sudah dibaca. */
@@ -4271,7 +4300,7 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
     label = String(l?.label || data.label || `${COMMENT_KINDS[kind]} ${ref}`).slice(0, 160);
   }
   const rows = await db.query<Record<string, unknown>>(
-    `select c.id, c.parent_id, c.author, s.name as author_name, s.photo as author_photo, c.body, c.created_at,
+    `select c.id, c.parent_id, c.author, s.name as author_name, s.photo as author_photo, c.body, c.created_at, c.resolved_at, c.resolved_name,
             coalesce((select array_agg(t.username) from item_comment_tags t where t.comment_id = c.id), '{}') as tagged,
             exists (select 1 from item_comment_tags t where t.comment_id = c.id and t.username = $3 and t.seen_at is null) as tagged_me_new
      from item_comments c join staff s on s.username = c.author
@@ -4280,6 +4309,10 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
   );
   const members = await db.query<Record<string, unknown>>(
     `select username, name, photo from staff where status = 'Aktif' and role = 'Admin' order by name`,
+  );
+  const logs = await db.query<Record<string, unknown>>(
+    `select id, root_id, action, by_name, created_at from item_comment_log where kind = $1 and ref = $2 order by id asc`,
+    [kind, ref],
   );
   await db.query(
     `update item_comment_tags set seen_at = now()
@@ -4302,7 +4335,10 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
       mine: String(r.author) === me.username,
       tagged: ((r.tagged as string[] | null) ?? []).map(String),
       taggedMeNew: Boolean(r.tagged_me_new),
+      resolvedAt: r.resolved_at ? isoDate(r.resolved_at) : null,
+      resolvedName: String(r.resolved_name ?? ""),
     })),
+    log: logs.map((l) => ({ id: Number(l.id), rootId: Number(l.root_id), action: String(l.action) as "selesai" | "dibuka", byName: String(l.by_name ?? ""), createdAt: isoDate(l.created_at) })),
   };
 }
 
@@ -4357,6 +4393,16 @@ export async function itemCommentAdd(data: { kind: string; ref: string; label?: 
     `insert into item_comments (product_id, kind, ref, label, parent_id, author, body) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
     [productId, kind, ref, label, rootId, me.username, body],
   );
+  // Membalas utas yang sudah selesai = utasnya dibuka lagi (seperti Google Sheets), dan tercatat di riwayat.
+  if (rootId) {
+    const reopened = await db.query<{ id: number }>(
+      `update item_comments set resolved_at = null, resolved_by = '', resolved_name = '' where id = $1 and resolved_at is not null returning id`,
+      [rootId],
+    );
+    if (reopened.length) {
+      await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name) values ($1, $2, $3, 'dibuka', $4, $5)`, [rootId, kind, ref, me.username, me.name]);
+    }
+  }
   const commentId = Number(row.id);
   for (const u of tagged) {
     await db.query(`insert into item_comment_tags (comment_id, username) values ($1, $2) on conflict do nothing`, [commentId, u]);
@@ -4380,6 +4426,31 @@ export async function itemCommentAdd(data: { kind: string; ref: string; label?: 
     }
   }
   return { id: commentId, tagged: tagged.size };
+}
+
+/** Tandai utas komentar selesai / buka lagi. Komentarnya TIDAK dihapus: tetap bisa dibaca sebagai riwayat. Hanya komentar induk (utas) yang bisa ditandai. */
+export async function itemCommentResolve(data: { id: number; done: boolean }) {
+  const me = await requireStaff();
+  assertCommentAdmin(me);
+  const db = await sql();
+  const id = Number(data.id);
+  const [c] = await db.query<Record<string, unknown>>(`select id, parent_id, kind, ref, resolved_at from item_comments where id = $1`, [id]);
+  if (!c) throw new Error("Komentar tidak ditemukan. Mungkin sudah dihapus.");
+  if (c.parent_id != null) throw new Error("Yang bisa ditandai selesai adalah komentar utama, bukan balasan.");
+  const kind = String(c.kind);
+  const ref = String(c.ref);
+  if (data.done) {
+    if (c.resolved_at) return { ok: true };
+    await db.query(`update item_comments set resolved_at = now(), resolved_by = $2, resolved_name = $3 where id = $1`, [id, me.username, me.name]);
+    await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name) values ($1, $2, $3, 'selesai', $4, $5)`, [id, kind, ref, me.username, me.name]);
+    // Utas yang sudah selesai tidak perlu lagi membuat lencana "belum dibaca" bagi siapa pun.
+    await db.query(`update item_comment_tags set seen_at = now() where seen_at is null and comment_id in (select id from item_comments where id = $1 or parent_id = $1)`, [id]);
+  } else {
+    if (!c.resolved_at) return { ok: true };
+    await db.query(`update item_comments set resolved_at = null, resolved_by = '', resolved_name = '' where id = $1`, [id]);
+    await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name) values ($1, $2, $3, 'dibuka', $4, $5)`, [id, kind, ref, me.username, me.name]);
+  }
+  return { ok: true };
 }
 
 /** Semua Admin boleh menghapus komentar siapa pun. Menghapus komentar induk ikut menghapus balasannya. */
@@ -4476,8 +4547,10 @@ export async function itemCommentTagged() {
   const me = await requireStaff();
   const db = await sql();
   const rows = await db.query<Record<string, unknown>>(
-    `select c.id, c.kind, c.ref, ${COMMENT_LABEL_SQL} as label, s.name as from_name, c.body, c.created_at, (t.seen_at is null) as unseen
+    `select c.id, c.kind, c.ref, ${COMMENT_LABEL_SQL} as label, s.name as from_name, c.body, c.created_at, (t.seen_at is null) as unseen,
+            (rt.resolved_at is not null) as resolved
      from item_comment_tags t join item_comments c on c.id = t.comment_id
+     join item_comments rt on rt.id = coalesce(c.parent_id, c.id)
      left join products p on p.id = c.product_id join staff s on s.username = c.author
      where t.username = $1 order by c.id desc limit 60`,
     [me.username],
@@ -4492,6 +4565,7 @@ export async function itemCommentTagged() {
     body: String(r.body),
     createdAt: isoDate(r.created_at),
     unseen: Boolean(r.unseen),
+    resolved: Boolean(r.resolved),
   }));
 }
 
@@ -6189,7 +6263,7 @@ export async function alokasiGet(data: { id: number }) {
      join products p on p.id = l.product_id
      left join gudang_items g on g.product_id = l.product_id
      where l.receipt_id = $1
-     order by lower(p.nama), l.id`,
+     order by l.id`,
     [id],
   );
   const base = alokasiRow({ ...rec, n_item: lines.length, n_gudang: lines.filter((l) => Number(l.ke_gudang) > 0).length, n_selisih: lines.filter((l) => Number(l.selisih) > 0).length });

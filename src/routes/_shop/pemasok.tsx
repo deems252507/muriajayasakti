@@ -225,7 +225,7 @@ function PemasokPage() {
   const [activeHit, setActiveHit] = useState(0);
   const [justAdded, setJustAdded] = useState<{ key: string; n: number } | null>(null);
   const [defaultMarkup, setDefaultMarkup] = usePersistedState("pemasok:form:markup", "");
-  const [tujuan, setTujuan] = usePersistedState<"tetap" | "toko" | "gudang_sekarang" | "gudang_staf">("pemasok:form:tujuan", "toko");
+  const [tujuan, setTujuan] = usePersistedState<"tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf">("pemasok:form:tujuan", "toko");
   const [editStatus, setEditStatus] = usePersistedState<{ status: string; nGudang: number } | null>("pemasok:form:editStatus", null);
   const searchRef = useRef<HTMLInputElement>(null);
   const cellRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -694,6 +694,7 @@ function PemasokPage() {
                     <select className={`${inputClass} !h-10 sm:!w-72`} value={tujuan} onChange={(e) => setTujuan(e.target.value as typeof tujuan)}>
                       {editingId ? <option value="tetap">Tetap seperti sekarang{editStatus ? (editStatus.nGudang > 0 ? ` (${editStatus.nGudang} barang ke gudang)` : " (semua di toko)") : ""}</option> : null}
                       <option value="toko">{editingId ? "Semua ke toko (tarik dari gudang)" : "Semua ke toko (tanpa alokasi)"}</option>
+                      <option value="gudang_semua">{editingId ? "Semua ke gudang (pindah dari toko)" : "Semua ke gudang (stok toko tidak bertambah)"}</option>
                       <option value="gudang_sekarang">Ada ke gudang, atur sekarang</option>
                       <option value="gudang_staf">Ada ke gudang, serahkan ke staf</option>
                     </select>
@@ -708,9 +709,11 @@ function PemasokPage() {
                   void run
                     .then((res) => {
                       const deskripsi = editingId
-                        ? tujuan === "tetap" ? "Stok disesuaikan." : tujuan === "toko" ? "Stok disesuaikan. Semua barang faktur ini ada di toko." : tujuan === "gudang_sekarang" ? "Stok disesuaikan. Lanjut atur barang yang ke gudang." : "Stok disesuaikan. Staf gudang diberi notifikasi untuk alokasi."
-                        : tujuan === "toko" ? "Stok toko bertambah. Tidak perlu alokasi gudang." : tujuan === "gudang_sekarang" ? "Stok toko bertambah. Lanjut atur barang yang ke gudang." : "Stok toko bertambah. Staf gudang diberi notifikasi untuk alokasi.";
-                      toast.success(editingId ? `Penerimaan ${invoiceNo} berhasil diubah` : `Barang masuk ${invoiceNo} berhasil disimpan`, { description: deskripsi });
+                        ? tujuan === "tetap" ? "Stok disesuaikan." : tujuan === "toko" ? "Stok disesuaikan. Semua barang faktur ini ada di toko." : tujuan === "gudang_semua" ? "Stok disesuaikan. Semua barang faktur ini ada di gudang." : tujuan === "gudang_sekarang" ? "Stok disesuaikan. Lanjut atur barang yang ke gudang." : "Stok disesuaikan. Staf gudang diberi notifikasi untuk alokasi."
+                        : tujuan === "toko" ? "Stok toko bertambah. Tidak perlu alokasi gudang." : tujuan === "gudang_semua" ? "Semua barang faktur ini langsung masuk stok gudang." : tujuan === "gudang_sekarang" ? "Stok toko bertambah. Lanjut atur barang yang ke gudang." : "Stok toko bertambah. Staf gudang diberi notifikasi untuk alokasi.";
+                      const warning = "warning" in res ? String((res as { warning?: string }).warning ?? "") : "";
+                      if (warning) toast.warning(`Barang masuk ${invoiceNo} tersimpan`, { description: warning, duration: 9000 });
+                      else toast.success(editingId ? `Penerimaan ${invoiceNo} berhasil diubah` : `Barang masuk ${invoiceNo} berhasil disimpan`, { description: deskripsi });
                       const goAlokasi = tujuan === "gudang_sekarang" && res.id > 0;
                       setOpen(false); resetForm(); setPage(1); load(1);
                       if (goAlokasi) void navigate({ to: "/alokasi", search: { faktur: res.id } });

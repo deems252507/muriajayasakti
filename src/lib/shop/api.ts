@@ -389,8 +389,8 @@ export const getInvoice = createServerFn({ method: "GET" })
   });
 
 export const createSupplierReceipt = createServerFn({ method: "POST" })
-  .validator((input: { invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "toko" | "gudang_sekarang" | "gudang_staf"; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number }> }) => ({
-    tujuan: (input?.tujuan === "gudang_sekarang" || input?.tujuan === "gudang_staf" ? input.tujuan : "toko") as "toko" | "gudang_sekarang" | "gudang_staf",
+  .validator((input: { invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number }> }) => ({
+    tujuan: (input?.tujuan === "gudang_semua" || input?.tujuan === "gudang_sekarang" || input?.tujuan === "gudang_staf" ? input.tujuan : "toko") as "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf",
     invoiceNo: String(input?.invoiceNo ?? "").trim(),
     supplierId: Number(input?.supplierId),
     receivedAt: String(input?.receivedAt ?? "").trim(),
@@ -403,9 +403,9 @@ export const createSupplierReceipt = createServerFn({ method: "POST" })
   });
 
 export const updateSupplierReceipt = createServerFn({ method: "POST" })
-  .validator((input: { id: number; invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "tetap" | "toko" | "gudang_sekarang" | "gudang_staf"; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number }> }) => ({
+  .validator((input: { id: number; invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number }> }) => ({
     id: Number(input?.id),
-    tujuan: (input?.tujuan === "toko" || input?.tujuan === "gudang_sekarang" || input?.tujuan === "gudang_staf" ? input.tujuan : "tetap") as "tetap" | "toko" | "gudang_sekarang" | "gudang_staf",
+    tujuan: (input?.tujuan === "toko" || input?.tujuan === "gudang_semua" || input?.tujuan === "gudang_sekarang" || input?.tujuan === "gudang_staf" ? input.tujuan : "tetap") as "tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf",
     invoiceNo: String(input?.invoiceNo ?? "").trim(),
     supplierId: Number(input?.supplierId),
     receivedAt: String(input?.receivedAt ?? "").trim(),
@@ -977,6 +977,13 @@ export const itemCommentDelete = createServerFn({ method: "POST" })
   .validator((input: { id: number }) => ({ id: Number(input?.id) }))
   .handler(async ({ data }) => {
     const { itemCommentDelete: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const itemCommentResolve = createServerFn({ method: "POST" })
+  .validator((input: { id: number; done: boolean }) => ({ id: Number(input?.id), done: Boolean(input?.done) }))
+  .handler(async ({ data }) => {
+    const { itemCommentResolve: run } = await import("./logic.server");
     return run(data);
   });
 

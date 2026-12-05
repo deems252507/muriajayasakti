@@ -1,5 +1,6 @@
 import { useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
 import { MessageSquare, MessageSquareText, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -8,7 +9,8 @@ import { dateTime } from "@/components/shop/chat-time";
 import { itemCommentHistory, itemCommentSummary, itemCommentTagged } from "@/lib/shop/api";
 
 export type CommentTarget = { kind: string; ref: string; label: string };
-export type CommentMark = { count: number; tagged: number };
+/** count = komentar yang belum selesai (dipakai untuk warna), total = semua termasuk yang sudah selesai (riwayat). */
+export type CommentMark = { count: number; total: number; tagged: number };
 
 /** Buka jendela komentar dari mana saja (halaman, kartu pemberitahuan, notifikasi HP). */
 export function openComment(target: CommentTarget) {
@@ -88,7 +90,7 @@ export function useCommentMarks(kind: string, refs: Array<string | number>) {
     const run = () => {
       if (!refs.length) { setMarks({}); return; }
       void itemCommentSummary({ data: { kind, refs: refs.map(String) } })
-        .then((rows) => { if (alive) setMarks(Object.fromEntries(rows.map((r) => [r.ref, { count: r.count, tagged: r.tagged }]))); })
+        .then((rows) => { if (alive) setMarks(Object.fromEntries(rows.map((r) => [r.ref, { count: r.count, total: r.total, tagged: r.tagged }]))); })
         .catch(() => undefined);
     };
     run();
@@ -106,8 +108,23 @@ export function useCommentMarks(kind: string, refs: Array<string | number>) {
  */
 export function CommentButton({ kind, refId, label, mark, size = "h-8 w-8" }: { kind: string; refId: string | number; label: string; mark?: CommentMark; size?: string }) {
   const count = mark?.count ?? 0;
+  const total = mark?.total ?? count;
   const tagged = mark?.tagged ?? 0;
-  if (count === 0) return null;
+  if (total === 0) return null;
+  // Semua komentarnya sudah selesai: tombol hijau kecil, hanya untuk membuka riwayat.
+  if (count === 0) {
+    return (
+      <button
+        type="button"
+        title={`${total} komentar, semuanya sudah selesai (lihat riwayat)`}
+        aria-label="Riwayat komentar selesai"
+        className={`relative inline-grid ${size} shrink-0 place-items-center rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}
+        onClick={(e) => { e.stopPropagation(); openComment({ kind, ref: String(refId), label }); }}
+      >
+        <Check className="h-4 w-4" />
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -158,7 +175,7 @@ export function useComments(kind: string, refs: Array<string | number>) {
     const attrs = { "data-cmt": `${kind}:${key}` } as HTMLAttributes<HTMLElement>;
     if (!isAdmin) return { ...attrs, style };
     const target: CommentTarget = { kind, ref: key, label };
-    const count = m?.count ?? 0;
+    const count = m?.total ?? m?.count ?? 0;
     style.WebkitTouchCallout = "none";
     return {
       ...attrs,
@@ -425,6 +442,7 @@ function InboxModal({ onClose }: { onClose: () => void }) {
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{r.kindName}</span>
                     <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-slate-900">{r.label}</span>
                     {r.unseen ? <span className="rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">Baru</span> : null}
+                    {r.resolved ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Selesai</span> : null}
                   </div>
                   <p className="mt-1 line-clamp-2 break-words text-xs text-slate-700"><b>{r.fromName}</b>: {r.body}</p>
                   <p className="mt-0.5 text-[11px] text-slate-500">{dateTime(r.createdAt)}</p>

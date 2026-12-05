@@ -1,8 +1,8 @@
 import { confirmDialog } from "@/lib/confirm";
-import { MapPin, MessageSquare, Reply, Send, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, MapPin, MessageSquare, RotateCcw, Reply, Send, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { itemCommentAdd, itemCommentDelete, itemCommentList } from "@/lib/shop/api";
+import { itemCommentAdd, itemCommentDelete, itemCommentList, itemCommentResolve } from "@/lib/shop/api";
 import { dateTime } from "@/components/shop/chat-time";
 
 type Data = Awaited<ReturnType<typeof itemCommentList>>;
@@ -42,6 +42,7 @@ export function ItemComments({ kind, refId, label, locate, onClose, onChanged }:
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [caret, setCaret] = useState(0);
   const [sending, setSending] = useState(false);
+  const [showDone, setShowDone] = useState(false);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // Penanda "untuk Anda" hanya dihitung saat jendela pertama dibuka (server langsung menandai sudah dibaca).
@@ -72,7 +73,10 @@ export function ItemComments({ kind, refId, label, locate, onClose, onChanged }:
   }, [kind, refId]);
 
   const names = useMemo(() => (data?.members ?? []).map((m) => m.name), [data]);
-  const roots = (data?.comments ?? []).filter((c) => c.parentId == null);
+  const allRoots = (data?.comments ?? []).filter((c) => c.parentId == null);
+  const roots = allRoots.filter((c) => !c.resolvedAt);
+  const doneRoots = allRoots.filter((c) => c.resolvedAt);
+  const logOf = (id: number) => (data?.log ?? []).filter((l) => l.rootId === id);
   const repliesOf = (id: number) => (data?.comments ?? []).filter((c) => c.parentId === id);
 
   // Saran @nama
@@ -113,6 +117,54 @@ export function ItemComments({ kind, refId, label, locate, onClose, onChanged }:
     void itemCommentDelete({ data: { id: c.id } })
       .then(() => { if (replyTo?.id === c.id) setReplyTo(null); load(); onChanged(); })
       .catch((e: Error) => toast.error(e.message));
+  }
+
+  async function resolve(c: Comment, done: boolean) {
+    try {
+      await itemCommentResolve({ data: { id: c.id, done } });
+      if (done && replyTo && (replyTo.id === c.id || replyTo.parentId === c.id)) setReplyTo(null);
+      if (done) toast.success("Komentar ditandai selesai. Riwayatnya tetap tersimpan.");
+      load();
+      onChanged();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  function Thread({ c, done }: { c: Comment; done?: boolean }) {
+    const events = logOf(c.id);
+    return (
+      <div className={`space-y-2 ${done ? "rounded-xl border border-emerald-200 bg-emerald-50/50 p-2" : ""}`}>
+        {done ? (
+          <p className="flex items-center gap-1.5 px-1 text-[11px] font-bold text-emerald-800"><Check className="h-3.5 w-3.5" /> Selesai oleh {c.resolvedName || "Admin"} · {c.resolvedAt ? dateTime(c.resolvedAt) : ""}</p>
+        ) : null}
+        <Card c={c} />
+        {repliesOf(c.id).map((r) => <Card key={r.id} c={r} reply />)}
+        {events.length ? (
+          <ul className="space-y-0.5 px-1 text-[11px] text-slate-500">
+            {events.map((l) => (
+              <li key={l.id} className="flex items-center gap-1">
+                {l.action === "selesai" ? <Check className="h-3 w-3 text-emerald-600" /> : <RotateCcw className="h-3 w-3 text-amber-600" />}
+                <span>{l.action === "selesai" ? "Ditandai selesai" : "Dibuka lagi"} oleh <b>{l.byName || "Admin"}</b> · {dateTime(l.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {data?.canComment ? (
+          <div className="px-1">
+            {done ? (
+              <button type="button" className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-50" onClick={() => void resolve(c, false)}>
+                <RotateCcw className="h-3.5 w-3.5" /> Buka lagi
+              </button>
+            ) : (
+              <button type="button" className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100" onClick={() => void resolve(c, true)}>
+                <Check className="h-3.5 w-3.5" /> Tandai selesai
+              </button>
+            )}
+          </div>
+        ) : null}
+      </div>
+    );
   }
 
   function Card({ c, reply }: { c: Comment; reply?: boolean }) {
@@ -161,13 +213,18 @@ export function ItemComments({ kind, refId, label, locate, onClose, onChanged }:
 
         <div className="min-h-[160px] flex-1 space-y-3 overflow-y-auto p-4">
           {error ? <p className="text-sm text-danger">{error}</p> : null}
-          {data && roots.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">Belum ada komentar. Tulis catatan di bawah supaya Admin lain tidak perlu bertanya lagi, ketik @ untuk men-tag.</p> : null}
-          {roots.map((c) => (
-            <div key={c.id} className="space-y-2">
-              <Card c={c} />
-              {repliesOf(c.id).map((r) => <Card key={r.id} c={r} reply />)}
+          {data && allRoots.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">Belum ada komentar. Tulis catatan di bawah supaya Admin lain tidak perlu bertanya lagi, ketik @ untuk men-tag.</p> : null}
+          {data && allRoots.length > 0 && roots.length === 0 ? <p className="py-4 text-center text-sm text-slate-500">Semua komentar di sini sudah selesai. Riwayatnya ada di bawah.</p> : null}
+          {roots.map((c) => <Thread key={c.id} c={c} />)}
+          {doneRoots.length ? (
+            <div className="space-y-2 border-t border-dashed border-slate-300 pt-3">
+              <button type="button" className="flex w-full items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-left text-xs font-bold text-emerald-800 hover:bg-emerald-100" onClick={() => setShowDone((v) => !v)}>
+                <span className="flex items-center gap-1.5"><Check className="h-4 w-4" /> Komentar selesai ({doneRoots.length}) · riwayat</span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${showDone ? "rotate-180" : ""}`} />
+              </button>
+              {showDone ? doneRoots.map((c) => <Thread key={c.id} c={c} done />) : null}
             </div>
-          ))}
+          ) : null}
           <div ref={endRef} />
         </div>
 
