@@ -294,6 +294,14 @@ function JejakPage() {
           <option value="">Semua pengguna</option>
           {users.map(([u, n]) => <option key={u} value={u}>{n}</option>)}
         </select>
+        <ExpandGroup align="end" className="self-start">
+          <ExpandButton
+            label="Reset"
+            icon={<RotateCcw />}
+            disabled={!(q.trim() || user || cat || onlyCheck || showLogin || range !== "today")}
+            onClick={() => { setQ(""); setRange("today"); setFrom(shiftDay(-6)); setTo(shiftDay(0)); setUser(""); setCat(""); setOnlyCheck(false); setShowLogin(false); }}
+          />
+        </ExpandGroup>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

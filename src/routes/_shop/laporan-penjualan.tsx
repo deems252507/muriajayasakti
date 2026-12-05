@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
-import { Download, Printer } from "lucide-react";
+import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { PeriodPicker } from "@/components/shop/period";
 import { PageBar, usePaged } from "@/components/shop/page-bar";
@@ -86,7 +86,8 @@ function LaporanPenjualanPage() {
             </select>
             <div className="flex gap-2">
               <ExpandGroup align="start" className="self-start">
-                <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={exportCsv} disabled={!items.length} />
+                <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || source !== "Kasir" || start !== todayInput() || end !== todayInput())} onClick={() => { setQ(""); setSource("Kasir"); setStart(todayInput()); setEnd(todayInput()); }} />
+              <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={exportCsv} disabled={!items.length} />
                 <ExpandButton size="md" label="Cetak / Simpan PDF" icon={<Printer />} onClick={cetak} disabled={!notes.length} />
               </ExpandGroup>
             </div>

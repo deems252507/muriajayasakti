@@ -2,7 +2,7 @@ import { EmptyState, SkeletonBlock } from "@/components/shop/states";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Download, Printer } from "lucide-react";
+import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { PageBar } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
@@ -127,6 +127,9 @@ function BarangTidakLakuPage() {
             <option value="nama">Nama A-Z</option>
           </select>
         </div>
+        <ExpandGroup align="start" className="mt-2 self-start">
+          <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || hari !== 14 || urut !== "lama")} onClick={() => { setQ(""); setHari(14); setUrut("lama"); setPage(1); }} />
+        </ExpandGroup>
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
           <div className="rounded-2xl border border-slate-200/70 bg-rose-50 p-4"><p className="text-xs font-semibold text-slate-600">Barang Tidak Laku</p><p className="num font-black text-rose-700">{data ? grouped(data.jumlah) : "-"}</p></div>
           <div className="rounded-2xl border border-slate-200/70 bg-amber-50 p-4"><p className="text-xs font-semibold text-slate-600">Modal Tertahan</p><p className="num font-black text-amber-700">{data ? rupiah(data.modal) : "-"}</p></div>

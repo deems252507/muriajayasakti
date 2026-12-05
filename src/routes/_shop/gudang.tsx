@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRightLeft, Check, Store, ClipboardCheck, FileText, History, Pencil, Plus, Search, SlidersHorizontal, Trash2, Warehouse, X } from "lucide-react";
+import { ArrowRightLeft, Check, Store, ClipboardCheck, FileText, History, Pencil, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Warehouse, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AmbilDialog, EditLogDialog, ItemIdentity, SesuaikanDialog, SetorDialog, TambahDialog, fmt } from "@/components/shop/gudang-dialogs";
@@ -86,6 +86,21 @@ function GudangPage() {
       </Panel>
       {tab === "perlu" ? <PerluTab /> : tab === "stok" ? <StokTab canHistory={showRiwayat} onHistory={(id) => void navigate({ to: "/gudang", search: { tab: "riwayat", hid: id } })} /> : <RiwayatTab hid={hid} onClearHid={() => void navigate({ to: "/gudang", search: { tab: "riwayat" }, replace: true })} />}
     </div>
+  );
+}
+
+/** Tombol "Reset filter": mengosongkan pencarian dan filter di tab. Tidak aktif (abu-abu) kalau memang belum ada filter yang dipakai. */
+function ResetFilterButton({ aktif, onReset }: { aktif: boolean; onReset: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onReset}
+      disabled={!aktif}
+      title={aktif ? "Kosongkan pencarian dan semua filter" : "Belum ada filter yang dipakai"}
+      className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white"
+    >
+      <RotateCcw className="size-4" /> Reset filter
+    </button>
   );
 }
 
@@ -217,6 +232,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
               </option>
             ))}
           </select>
+          <ResetFilterButton aktif={Boolean(q.trim() || kategori || hanyaStok)} onReset={() => { setQ(""); setKategori(""); setHanyaStok(false); setPage(1); }} />
           {bisaUbah ? (
             <button type="button" onClick={() => setDialog({ kind: "tambah-barang" })} className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-bold text-white">
               <Plus className="size-4" /> Tambah barang ke gudang
@@ -428,6 +444,7 @@ function RiwayatTab({ hid, onClearHid }: { hid?: number; onClearHid: () => void 
             <option value="KOREKSI">Koreksi</option>
             <option value="OPNAME">Opname</option>
           </select>
+          <ResetFilterButton aktif={Boolean(q.trim() || tipe || belumDicek || hid)} onReset={() => { setQ(""); setTipe(""); setBelumDicek(false); setPage(1); if (hid) onClearHid(); }} />
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <label className="flex items-center gap-2 font-semibold">
@@ -569,7 +586,7 @@ function PerluTab() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input className={`${inputClass} pl-9`} placeholder="Cari barang" aria-label="Cari barang" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter status stok toko">
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter status stok toko">
           {filters.map(([key, name, n, on]) => (
             <button
               key={key || "semua"}
@@ -582,6 +599,7 @@ function PerluTab() {
               {n != null ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${status === key ? "bg-white/25 text-white" : "bg-slate-100 text-slate-700"}`}>{n}</span> : null}
             </button>
           ))}
+          <ResetFilterButton aktif={Boolean(q.trim() || status)} onReset={() => { setQ(""); setStatus(""); setPage(1); }} />
         </div>
         {status === "habis" ? <p className="mt-2 text-xs font-semibold text-red-700">Stok toko sudah 0 tetapi gudang masih ada. Segera diambil ke toko supaya bisa dijual.</p> : null}
       </Panel>
