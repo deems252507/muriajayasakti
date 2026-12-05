@@ -247,8 +247,8 @@ export async function getBackupStatus() {
   await requireBackupAdmin();
   const db = await sql();
   const recent = await db.query<{ id: number; ts: string; kind: string; name: string; tables: number; rows: number; bytes: number; encrypted: boolean; note: string }>(
-    `select id, ts::text as ts, kind, name, tables, rows, bytes, encrypted, note from backup_log order by id desc limit 8`,
+    `select id, to_char(ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ts, kind, name, tables, rows, bytes, encrypted, note from backup_log order by id desc limit 8`,
   );
-  const last = await db.query<{ ts: string }>(`select ts::text as ts from backup_log where kind = 'export' order by id desc limit 1`);
+  const last = await db.query<{ ts: string }>(`select to_char(ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ts from backup_log where kind = 'export' order by id desc limit 1`);
   return { recent, lastExportAt: last[0]?.ts ?? null };
 }
