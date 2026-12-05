@@ -1,0 +1,47 @@
+# Backup database otomatis setiap hari ke luar server (lapis pengaman ke-3).
+# Hasil: file terenkripsi di tab Actions > run terbaru > Artifacts (disimpan 90 hari).
+#
+# Cara pasang (sekali saja): GitHub repo > Settings > Secrets and variables > Actions > New secret
+#   DATABASE_URL       = connection string Neon (yang sama dengan di Vercel)
+#   BACKUP_PASSPHRASE  = kata sandi bebas untuk mengunci file backup (catat di tempat aman!)
+name: Backup database harian
+
+on:
+  schedule:
+    - cron: "0 19 * * *" # 19:00 UTC = 03:00 WITA
+  workflow_dispatch: {}
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Pasang pg_dump 17
+        run: |
+          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          wget -qO- https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /etc/apt/trusted.gpg.d/pgdg.asc >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump dan enkripsi
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "Secret DATABASE_URL belum diisi"; exit 1; }
+          test -n "$BACKUP_PASSPHRASE" || { echo "Secret BACKUP_PASSPHRASE belum diisi"; exit 1; }
+          FILE="mjs-$(date -u +%Y-%m-%d_%H%M).dump.enc"
+          /usr/lib/postgresql/17/bin/pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges \
+            | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE -out "$FILE"
+          test -s "$FILE"
+          ls -l "$FILE"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+
+      - name: Simpan hasil backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-database
+          path: ${{ env.FILE }}
+          retention-days: 90
+          if-no-files-found: error

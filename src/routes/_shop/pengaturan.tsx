@@ -7,6 +7,7 @@ import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { Field, inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
 import { addPajak, changeOwnPassword, deletePajak, listKategoriBarang, listMasters, listStaff, revealPassword, saveBank, savePajak, saveShopProfile, saveStaff, updateOwnProfile } from "@/lib/shop/api";
 import { LabelBarcodePanel } from "@/components/shop/label-barcode-panel";
+import { BackupPanel } from "@/components/shop/backup-panel";
 import { setShopProfile } from "@/lib/shop/print";
 import type { Bank, Staff } from "@/lib/shop/types";
 
@@ -332,6 +333,7 @@ function SettingsPage() {
           <PrimaryButton type="submit" disabled={pwBusy}>{pwBusy ? "Menyimpan..." : "Ubah Password Saya"}</PrimaryButton>
         </form>
       </Panel> : null}
+      {me.canManageStaff ? <BackupPanel createdBy={me.name} /> : null}
       {me.canManageStaff ? (
         <Panel>
           <div className="flex items-center justify-between gap-3">

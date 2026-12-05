@@ -6687,3 +6687,11 @@ export async function countBarangTidakLaku(data: { hari?: number } | undefined) 
   );
   return { hari, jumlah: Number(row?.jumlah ?? 0), modal: Number(row?.modal ?? 0) };
 }
+
+/** Backup & pemulihan data: hanya Admin 1 (yang boleh mengatur akun). Dipakai oleh backup.server.ts. */
+export async function requireBackupAdmin() {
+  const me = await readStaff();
+  if (!me) throw new Error("Sesi habis. Masuk lagi.");
+  if (me.role !== "Admin" || !me.canManageStaff) throw new Error("Hanya Admin 1 yang dapat membuat atau memulihkan backup.");
+  return me;
+}

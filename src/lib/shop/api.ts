@@ -1439,3 +1439,65 @@ export const countBarangTidakLaku = createServerFn({ method: "GET" })
     const { countBarangTidakLaku: run } = await import("./logic.server");
     return run(data) as Promise<{ hari: number; jumlah: number; modal: number }>;
   });
+
+// ---------- Backup & pemulihan (hanya Admin 1; logika di backup.server.ts) ----------
+
+export const backupManifest = createServerFn({ method: "POST" })
+  .validator((input: { includeChat?: boolean }) => ({ includeChat: Boolean(input?.includeChat) }))
+  .handler(async ({ data }) => {
+    const { backupManifest: run } = await import("./backup.server");
+    return run(data);
+  });
+
+export const backupReadPage = createServerFn({ method: "POST" })
+  .validator((input: { table: string; offset: number; limit: number }) => ({
+    table: String(input?.table ?? ""),
+    offset: Number(input?.offset ?? 0),
+    limit: Number(input?.limit ?? 100),
+  }))
+  .handler(async ({ data }) => {
+    const { backupReadPage: run } = await import("./backup.server");
+    return run(data);
+  });
+
+export const restorePlan = createServerFn({ method: "POST" })
+  .validator((input: { tables: string[] }) => ({ tables: Array.isArray(input?.tables) ? input.tables.map(String) : [] }))
+  .handler(async ({ data }) => {
+    const { restorePlan: run } = await import("./backup.server");
+    return run(data);
+  });
+
+export const restoreChunk = createServerFn({ method: "POST" })
+  .validator((input: { table: string; mode: "gabung" | "timpa"; rows: Record<string, unknown>[] }) => ({
+    table: String(input?.table ?? ""),
+    mode: (input?.mode === "timpa" ? "timpa" : "gabung") as "gabung" | "timpa",
+    rows: Array.isArray(input?.rows) ? input.rows : [],
+  }))
+  .handler(async ({ data }) => {
+    const { restoreChunk: run } = await import("./backup.server");
+    return run(data);
+  });
+
+export const restoreFinalize = createServerFn({ method: "POST" }).handler(async () => {
+  const { restoreFinalize: run } = await import("./backup.server");
+  return run();
+});
+
+export const logBackup = createServerFn({ method: "POST" })
+  .validator((input: { kind: "export" | "restore"; tables: number; rows: number; bytes: number; encrypted: boolean; note?: string }) => ({
+    kind: (input?.kind === "restore" ? "restore" : "export") as "export" | "restore",
+    tables: Number(input?.tables ?? 0),
+    rows: Number(input?.rows ?? 0),
+    bytes: Number(input?.bytes ?? 0),
+    encrypted: Boolean(input?.encrypted),
+    note: String(input?.note ?? ""),
+  }))
+  .handler(async ({ data }) => {
+    const { logBackup: run } = await import("./backup.server");
+    return run(data);
+  });
+
+export const getBackupStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const { getBackupStatus: run } = await import("./backup.server");
+  return run();
+});
