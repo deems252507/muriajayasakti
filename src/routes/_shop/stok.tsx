@@ -205,7 +205,7 @@ function StokPage() {
         </ExpandGroup>
       </div>
       <div className="mt-4 mb-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} /></div>
-      <div className="overflow-x-auto xl:overflow-visible">
+      <div className="overflow-x-auto">
         {loadError ? <p className="mb-3 text-sm text-danger">{loadError}</p> : null}
         <StockTable
           variant="stok"

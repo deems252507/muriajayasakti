@@ -140,7 +140,7 @@ function LaporanPenjualanPage() {
           <button type="button" onClick={() => setView("hari")} className={`h-10 rounded-xl px-4 text-sm font-bold ${view === "hari" ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>Per Hari</button>
           {loading ? <span className="self-center text-xs text-muted">Memuat...</span> : null}
         </div>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-line xl:overflow-visible">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-line">
           {view === "nota" ? (
             <div className="space-y-3 p-3">
               {notes.length === 0 ? <p className="py-10 text-center text-muted">Belum ada transaksi pada periode ini.</p> : notesPaged.slice.map((n) => (
@@ -169,7 +169,7 @@ function LaporanPenjualanPage() {
             </div>
           ) : view === "barang" ? (
             <table className="w-full min-w-[720px] text-sm">
-              <thead className="sticky top-[var(--shell-header-h,0px)] z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
                 <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2 text-right">Terjual</th><th className="px-2 py-2 text-right">Nota</th><th className="px-2 py-2 text-right">Nilai</th></tr>
               </thead>
               <tbody>
@@ -186,7 +186,7 @@ function LaporanPenjualanPage() {
             </table>
           ) : (
             <table className="w-full min-w-[560px] text-sm">
-              <thead className="sticky top-[var(--shell-header-h,0px)] z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
                 <tr><th className="px-2 py-2 text-left">Tanggal</th><th className="px-2 py-2 text-right">Nota</th><th className="px-2 py-2 text-right">Qty Terjual</th><th className="px-2 py-2 text-right">Nilai</th></tr>
               </thead>
               <tbody>

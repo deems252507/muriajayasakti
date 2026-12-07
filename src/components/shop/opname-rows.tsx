@@ -16,12 +16,12 @@ import {
 } from "@/components/shop/opname-ui";
 import type { OpnameItem } from "@/lib/shop/types";
 
-const th = "whitespace-nowrap px-3 py-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-600";
-const td = "px-3 py-2.5 align-middle";
+const th = "px-2 py-2.5 text-[11px] leading-tight font-bold uppercase tracking-wide text-slate-600";
+const td = "px-2 py-2.5 align-middle";
 
 /** Stok sistem sudah disamakan dengan hasil fisik (Sesuaikan otomatis aktif): kolom Fisik tidak perlu mengulang angka yang sama. */
 const samaSistem = (item: OpnameItem) => item.stokFisik != null && item.stokFisik === item.stok;
-const FisikSama = () => <span className="text-xs font-semibold text-emerald-700">✓ Sama dengan sistem</span>;
+const FisikSama = () => <span className="inline-block whitespace-normal text-xs font-semibold leading-tight text-emerald-700">✓ Sama dengan sistem</span>;
 const SelisihLama = ({ item }: { item: OpnameItem }) =>
   samaSistem(item) && item.selisih && item.stokSebelum != null ? <span className="block text-[11px] font-medium text-slate-500">sebelumnya {item.stokSebelum.toLocaleString("id-ID")} {item.satuan || "Pcs"}</span> : null;
 
@@ -134,9 +134,9 @@ export function OpnameRows({
       </div>
 
       {/* Layar lebar: tabel */}
-      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white xl:block xl:overflow-visible">
+      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white xl:block">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-[var(--shell-header-h,0px)] z-10 bg-slate-900">
+          <thead className="sticky top-0 z-10 bg-slate-900">
             <tr>
               <th className={th}>Nama Barang</th>
               <th className={th}>Kategori</th>
@@ -163,12 +163,12 @@ export function OpnameRows({
                   onClick={readOnly ? undefined : () => onOpen?.(item.id)}
                   title={readOnly ? undefined : "Klik baris untuk membuka"}
                 >
-                  <td className={`${td} min-w-[220px] max-w-[320px]`}>
+                  <td className={`${td} min-w-[190px] max-w-[320px]`}>
                     <ItemTitle item={item} q={q} />
                     <DraftTag item={item} />
                   </td>
                   <td className={`${td} text-xs font-semibold text-slate-700`}><MarkWords text={item.kategori || "-"} q={q} /></td>
-                  <td className={`${td} min-w-[150px]`}>
+                  <td className={`${td} min-w-[130px]`}>
                     <div className="whitespace-nowrap font-mono text-xs"><MarkWords text={item.partNumber || item.kode || "-"} q={q} /></div>
                     {item.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-[11px] text-slate-500">Alt: <MarkWords text={item.partNumbersAlt} q={q} /></div> : null}
                   </td>
@@ -178,7 +178,7 @@ export function OpnameRows({
                   <td className={`${td} whitespace-nowrap bg-amber-50 text-center`} onClick={(e) => e.stopPropagation()}><GudangInfo item={item} onGo={onGoGudang} compact /></td>
                   <td className={`${td} text-center`}><StatusBadge status={item.statusCek} /></td>
                   <td className={`${td} text-center`}><HasilBadge hasil={item.hasil} stale={stale} /></td>
-                  <td className={`${td} whitespace-nowrap text-xs text-slate-600`}>
+                  <td className={`${td} text-xs text-slate-600`}>
                     {item.dicekPada ? (
                       <>
                         <div className="font-semibold text-slate-800">{waktuText(item.dicekPada)}</div>
