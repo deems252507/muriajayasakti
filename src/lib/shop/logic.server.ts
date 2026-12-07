@@ -1267,6 +1267,16 @@ export async function listMasters() {
 /** Pilihan filter Kategori & Merek untuk pencarian barang (mis. Transaksi Manual). Pilihan merek mengikuti kategori yang dipilih. */
 export async function listFilterBarang(data: any) {
   await requireStaff();
+  return barangFilterOptions(data);
+}
+
+/** Sama seperti listFilterBarang, untuk petugas yang boleh mengelola gudang (dialog "Tambah barang ke gudang"). */
+export async function gudangFilterBarang(data: any) {
+  await requireGudangOps();
+  return barangFilterOptions(data);
+}
+
+async function barangFilterOptions(data: any) {
   const db = await sql();
   const categories: string[] = Array.isArray(data?.kategori) ? data.kategori.map((v: unknown) => String(v).trim().toLowerCase()).filter(Boolean) : [];
   const cats = await db.query<{ kategori: string }>(
@@ -2556,6 +2566,38 @@ export async function listHistoryItems(data: any) {
   };
 }
 
+/**
+ * Filter kategori + merek (daftar nama, boleh lebih dari satu). "Tanpa Merek" = kolom merek kosong.
+ * katCol / merekCol = ekspresi kolom SQL, mis. "p.kategori" / "p.merek". Mengembalikan klausa where; parameter ditambahkan ke params.
+ */
+function katMerekSql(
+  data: { kategori?: unknown; merek?: unknown } | undefined,
+  params: unknown[],
+  katCol: string,
+  merekCol: string,
+  opts: { skipKategori?: boolean; skipMerek?: boolean } = {},
+): string[] {
+  const out: string[] = [];
+  const norm = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => String(x).trim().toLowerCase()).filter(Boolean) : v ? [String(v).trim().toLowerCase()] : []);
+  const kats = norm(data?.kategori);
+  if (kats.length && !opts.skipKategori) {
+    params.push(kats);
+    out.push(`lower(btrim(coalesce(${katCol}, ''))) = any($${params.length}::text[])`);
+  }
+  const mereks = norm(data?.merek);
+  if (mereks.length && !opts.skipMerek) {
+    const named = mereks.filter((v) => v !== "tanpa merek");
+    const ors: string[] = [];
+    if (named.length) {
+      params.push(named);
+      ors.push(`lower(btrim(coalesce(${merekCol}, ''))) = any($${params.length}::text[])`);
+    }
+    if (mereks.includes("tanpa merek")) ors.push(`btrim(coalesce(${merekCol}, '')) = ''`);
+    out.push(`(${ors.join(" or ")})`);
+  }
+  return out;
+}
+
 export async function listSalesNotes(data: any) {
   await requireStaff();
   const db = await sql();
@@ -2573,6 +2615,11 @@ export async function listSalesNotes(data: any) {
   if (data.q) {
     const kataSql = kataClause(data.q, params, (n) => `(i.nomor ilike $${n} or i.tujuan ilike $${n} or i.kasir ilike $${n} or exists (select 1 from invoice_lines lq left join products pq on pq.id = lq.product_id where lq.invoice_id = i.id and (coalesce(nullif(lq.custom_item, ''), pq.nama, '') ilike $${n} or coalesce(pq.part_number, '') ilike $${n})))`);
     if (kataSql) where.push(kataSql);
+  }
+  // Filter kategori/merek: hanya nota yang memuat barang dengan kategori/merek itu (isi nota tetap ditampilkan utuh).
+  const fProd = katMerekSql(data, params, "pf.kategori", "pf.merek");
+  if (fProd.length) {
+    where.push(`exists (select 1 from invoice_lines lf left join products pf on pf.id = lf.product_id where lf.invoice_id = i.id and ${fProd.join(" and ")})`);
   }
   const notes = await db.query<Record<string, unknown>>(
     `select i.id, i.nomor, i.tanggal, i.source, i.kasir, i.tujuan, i.metode_bayar, i.status_bayar, i.total, i.diskon
@@ -2629,8 +2676,28 @@ export async function listSoldItems(data: any) {
     const kataSql = kataClause(data.q, params, (n) => `(coalesce(nullif(l.custom_item, ''), p.nama, '') ilike $${n} or coalesce(p.part_number, '') ilike $${n} or coalesce(p.kode_pajak, '') ilike $${n})`);
     if (kataSql) where.push(kataSql);
   }
+  // Pilihan kategori/merek di dropdown = yang ada di penjualan periode ini (mengikuti kata cari). Merek juga mengikuti kategori terpilih.
+  const whereA = [...where];
+  const paramsA = [...params];
+  where.push(...katMerekSql(data, params, "p.kategori", "p.merek", { skipMerek: true }));
+  const whereB = [...where];
+  const paramsB = [...params];
+  where.push(...katMerekSql(data, params, "p.kategori", "p.merek", { skipKategori: true }));
   const clause = where.join(" and ");
-  const from = `from invoice_lines l join invoices i on i.id = l.invoice_id left join products p on p.id = l.product_id where ${clause}`;
+  const fromBase = `from invoice_lines l join invoices i on i.id = l.invoice_id left join products p on p.id = l.product_id`;
+  const from = `${fromBase} where ${clause}`;
+  const catRows = await db.query<{ kategori: string }>(
+    `select distinct btrim(p.kategori) as kategori ${fromBase} where ${whereA.join(" and ")} and btrim(coalesce(p.kategori, '')) <> '' order by 1`,
+    paramsA,
+  );
+  const merekRows = await db.query<{ merek: string }>(
+    `select merek from (select distinct btrim(p.merek) as merek ${fromBase} where ${whereB.join(" and ")} and btrim(coalesce(p.merek, '')) <> '') m order by lower(merek)`,
+    paramsB,
+  );
+  const [tanpaMerek] = await db.query<{ n: number }>(
+    `select count(*)::int as n ${fromBase} where ${whereB.join(" and ")} and btrim(coalesce(p.merek, '')) = ''`,
+    paramsB,
+  );
   const items = await db.query<Record<string, unknown>>(
     `select coalesce(nullif(l.custom_item, ''), p.nama, 'Barang') as nama,
             coalesce(p.part_number, '') as part_number,
@@ -2688,7 +2755,14 @@ export async function listSoldItems(data: any) {
      from invoices where ${manualWhere.join(" and ")}`,
     dateParams,
   );
-  return { items: items.map(map), days: days.map(map), summary: { ...map(sum ?? {}), ...map(man ?? {}) } };
+  return {
+    items: items.map(map),
+    days: days.map(map),
+    summary: { ...map(sum ?? {}), ...map(man ?? {}) },
+    categories: catRows.map((r) => String(r.kategori)),
+    mereks: merekRows.map((r) => String(r.merek)),
+    adaTanpaMerek: Number(tanpaMerek?.n ?? 0) > 0,
+  };
 }
 
 export async function listBon(data: any): Promise<any> {
@@ -4664,7 +4738,7 @@ const opKategori = (value: unknown): string[] =>
   Array.isArray(value) ? value.map((v) => String(v).trim().toLowerCase()).filter(Boolean) : value ? [String(value).trim().toLowerCase()] : [];
 
 function opnameWhere(
-  data: { q?: unknown; kategori?: unknown; filter?: unknown; dateFrom?: unknown; dateTo?: unknown },
+  data: { q?: unknown; kategori?: unknown; merek?: unknown; filter?: unknown; dateFrom?: unknown; dateTo?: unknown },
   params: unknown[],
   opts: { skipFilter?: boolean; skipQ?: boolean; skipDate?: boolean } = {},
 ): string[] {
@@ -4673,6 +4747,18 @@ function opnameWhere(
   if (categories.length) {
     params.push(categories);
     where.push(`lower(btrim(t.kategori)) = any($${params.length}::text[])`);
+  }
+  // Filter merek (boleh lebih dari satu). "Tanpa Merek" = kolom merek kosong.
+  const mereks = opKategori(data.merek);
+  if (mereks.length) {
+    const named = mereks.filter((v) => v !== "tanpa merek");
+    const ors: string[] = [];
+    if (named.length) {
+      params.push(named);
+      ors.push(`lower(btrim(t.merek)) = any($${params.length}::text[])`);
+    }
+    if (mereks.includes("tanpa merek")) ors.push(`btrim(coalesce(t.merek, '')) = ''`);
+    where.push(`(${ors.join(" or ")})`);
   }
   const q = String(data.q ?? "").trim();
   if (q && !opts.skipQ) {
@@ -4717,12 +4803,12 @@ function mapOpnameItem(row: Record<string, unknown>): OpnameItem {
   };
 }
 
-export async function opnameSummary(data: { kategori?: unknown }): Promise<OpnameSummary> {
+export async function opnameSummary(data: { kategori?: unknown; merek?: unknown }): Promise<OpnameSummary> {
   const me = await requireStaff();
   assertOpnameView(me);
   const db = await sql();
   const params: unknown[] = [];
-  const where = opnameWhere({ kategori: data?.kategori }, params);
+  const where = opnameWhere({ kategori: data?.kategori, merek: data?.merek }, params);
   const [row] = await db.query<Record<string, number>>(
     `select
        count(*)::int as total,
@@ -4754,6 +4840,7 @@ export async function opnameSummary(data: { kategori?: unknown }): Promise<Opnam
 export async function opnameList(data: {
   q?: unknown;
   kategori?: unknown;
+  merek?: unknown;
   filter?: unknown;
   dateFrom?: unknown;
   dateTo?: unknown;
@@ -4776,11 +4863,25 @@ export async function opnameList(data: {
   const cats = await db.query<{ kategori: string }>(
     `select distinct btrim(kategori) as kategori from products where btrim(kategori) <> '' order by 1`,
   );
+  // Pilihan merek = merek yang ada di hasil saat ini (kata cari, kategori, status), tanpa filter merek itu sendiri.
+  const optParams: unknown[] = [];
+  const optWhere = opnameWhere({ ...data, merek: [] }, optParams);
+  const optClause = optWhere.length ? `and ${optWhere.join(" and ")}` : "";
+  const mereksAll = await db.query<{ merek: string }>(
+    `select merek from (select distinct btrim(t.merek) as merek from (${OPNAME_BASE}) t where btrim(coalesce(t.merek, '')) <> '' ${optClause}) m order by lower(merek)`,
+    optParams,
+  );
+  const [tanpa] = await db.query<{ n: number }>(
+    `select count(*)::int as n from (${OPNAME_BASE}) t where btrim(coalesce(t.merek, '')) = '' ${optClause}`,
+    optParams,
+  );
   return {
     total: Number(countRow?.n ?? 0),
     page,
     perPage,
     categories: cats.map((c) => String(c.kategori)).sort((a, b) => a.localeCompare(b, "id", { sensitivity: "base" })),
+    mereks: mereksAll.map((r) => String(r.merek)),
+    adaTanpaMerek: Number(tanpa?.n ?? 0) > 0,
     items: rows.map(mapOpnameItem),
   };
 }
@@ -4885,7 +4986,7 @@ export async function opnameSave(data: {
 }
 
 /** Barang berikutnya untuk tombol "Lanjut ke Barang Berikutnya": utamakan yang belum dicek / perlu cek ulang, sesuai filter yang sedang dipakai. */
-export async function opnameNext(data: { productId: number; q?: unknown; kategori?: unknown; filter?: unknown }) {
+export async function opnameNext(data: { productId: number; q?: unknown; kategori?: unknown; merek?: unknown; filter?: unknown }) {
   const me = await requireStaff();
   assertOpnameView(me);
   const db = await sql();
@@ -5037,6 +5138,7 @@ export async function opnameReset(data: {
   productId?: unknown;
   q?: unknown;
   kategori?: unknown;
+  merek?: unknown;
   filter?: unknown;
   preview?: unknown;
 }) {
@@ -5054,11 +5156,12 @@ export async function opnameReset(data: {
     where.push(`t.id = $${params.length}`);
     cakupan = "Satu barang";
   } else if (mode === "filter") {
-    const f = opnameWhere({ q: data?.q, kategori: data?.kategori, filter: data?.filter }, params, { skipDate: true });
+    const f = opnameWhere({ q: data?.q, kategori: data?.kategori, merek: data?.merek, filter: data?.filter }, params, { skipDate: true });
     where.push(...f);
     const cats = opKategori(data?.kategori);
+    const mrk = Array.isArray(data?.merek) ? (data.merek as unknown[]).map((v) => String(v).trim()).filter(Boolean) : [];
     const q = String(data?.q ?? "").trim();
-    const parts = [cats.length ? `kategori ${cats.join(", ")}` : "", q ? `pencarian "${q}"` : "", String(data?.filter ?? "semua") !== "semua" ? `filter ${String(data?.filter)}` : ""].filter(Boolean);
+    const parts = [cats.length ? `kategori ${cats.join(", ")}` : "", mrk.length ? `merek ${mrk.join(", ")}` : "", q ? `pencarian "${q}"` : "", String(data?.filter ?? "semua") !== "semua" ? `filter ${String(data?.filter)}` : ""].filter(Boolean);
     cakupan = parts.length ? parts.join(", ") : "Semua barang";
   }
   const clause = where.join(" and ");
@@ -5401,7 +5504,7 @@ function gudangFail(r: { alasan?: string; sisa?: number }, u: GudangUnits) {
   return "Perubahan tidak dapat diproses.";
 }
 
-function gudangWhere(data: { q?: unknown; kategori?: unknown; hanyaStok?: unknown }, params: unknown[]) {
+function gudangWhere(data: { q?: unknown; kategori?: unknown; merek?: unknown; hanyaStok?: unknown }, params: unknown[], opts: { skipMerek?: boolean } = {}) {
   const where: string[] = [];
   const q = String(data?.q ?? "").trim();
   if (q) {
@@ -5413,13 +5516,14 @@ function gudangWhere(data: { q?: unknown; kategori?: unknown; hanyaStok?: unknow
     params.push(kategori.toLowerCase());
     where.push(`lower(btrim(p.kategori)) = $${params.length}`);
   }
+  where.push(...katMerekSql({ merek: data?.merek }, params, "p.kategori", "p.merek", { skipKategori: true, skipMerek: opts.skipMerek }));
   if (data?.hanyaStok) where.push(`g.stok > 0`);
   return where;
 }
 
 const GUDANG_PER_PAGE = 30;
 
-export async function gudangList(data: { q?: unknown; kategori?: unknown; hanyaStok?: unknown; page?: unknown }) {
+export async function gudangList(data: { q?: unknown; kategori?: unknown; merek?: unknown; hanyaStok?: unknown; page?: unknown }) {
   const me = await requireGudangView();
   const db = await sql();
   const params: unknown[] = [];
@@ -5448,6 +5552,18 @@ export async function gudangList(data: { q?: unknown; kategori?: unknown; hanyaS
     `select distinct btrim(p.kategori) as kategori from gudang_items g join products p on p.id = g.product_id
      where btrim(coalesce(p.kategori, '')) <> '' order by 1`,
   );
+  // Pilihan merek = merek yang ada di hasil saat ini (kata cari, kategori, hanya yang ada stok), tanpa filter merek itu sendiri.
+  const optParams: unknown[] = [];
+  const optWhere = gudangWhere(data, optParams, { skipMerek: true });
+  const optClause = optWhere.length ? `and ${optWhere.join(" and ")}` : "";
+  const mereksG = await db.query<{ merek: string }>(
+    `select merek from (select distinct btrim(p.merek) as merek from gudang_items g join products p on p.id = g.product_id where btrim(coalesce(p.merek, '')) <> '' ${optClause}) m order by lower(merek)`,
+    optParams,
+  );
+  const [tanpaG] = await db.query<{ n: number }>(
+    `select count(*)::int as n from gudang_items g join products p on p.id = g.product_id where btrim(coalesce(p.merek, '')) = '' ${optClause}`,
+    optParams,
+  );
   const items: GudangItem[] = rows.map((row) => ({
     productId: Number(row.product_id),
     kode: String(row.kode ?? ""),
@@ -5472,13 +5588,15 @@ export async function gudangList(data: { q?: unknown; kategori?: unknown; hanyaS
     page,
     perPage: GUDANG_PER_PAGE,
     kategori: cats.map((c) => String(c.kategori)).filter(Boolean),
+    mereks: mereksG.map((r) => String(r.merek)),
+    adaTanpaMerek: Number(tanpaG?.n ?? 0) > 0,
     bisaUbah: Boolean(me.canGudang),
     admin: me.role === "Admin",
   };
 }
 
 /** Cari barang di Master Data untuk ditambahkan ke gudang (barang yang sudah ada di gudang ditandai). */
-export async function gudangSearchMaster(data: { q: string; limit?: number; kategori?: string[] }): Promise<GudangPickItem[]> {
+export async function gudangSearchMaster(data: { q: string; limit?: number; kategori?: string[]; merek?: string[] }): Promise<GudangPickItem[]> {
   await requireGudangOps();
   const q = String(data?.q ?? "").trim();
   const db = await sql();
@@ -5497,6 +5615,7 @@ export async function gudangSearchMaster(data: { q: string; limit?: number; kate
     params.push(kategori);
     conds.push(`lower(btrim(p.kategori)) = any($${params.length}::text[])`);
   }
+  conds.push(...katMerekSql({ merek: data?.merek }, params, "p.kategori", "p.merek", { skipKategori: true }));
   let orderBy = "lower(p.kategori), lower(p.nama)";
   if (q) {
     orderBy = `${relevanceCase(q, params, "p.")}, lower(p.nama)`;
@@ -6631,6 +6750,13 @@ export async function listBarangTidakLaku(data: any) {
     const kata = kataClause(q, params, (n) => `(nama ilike $${n} or part_number ilike $${n} or part_numbers_alt ilike $${n} or kode ilike $${n} or kode_pajak ilike $${n} or merek ilike $${n} or kategori ilike $${n})`);
     if (kata) where.push(kata);
   }
+  // Filter kategori/merek; pilihan merek mengikuti kata cari, periode, dan kategori terpilih (tanpa filter merek itu sendiri).
+  const optWhereKat = [...where];
+  const optParamsKat = [...params];
+  where.push(...katMerekSql(data, params, "kategori", "merek", { skipMerek: true }));
+  const optWhere = [...where];
+  const optParams = [...params];
+  where.push(...katMerekSql(data, params, "kategori", "merek", { skipKategori: true }));
   // Urutan dipilih di server (bukan di browser) supaya "stok tertinggi/terkecil" benar di seluruh barang, bukan hanya 3.000 yang tampil.
   const ORDER: Record<string, string> = {
     lama: "acuan asc, lower(nama)",
@@ -6657,6 +6783,18 @@ export async function listBarangTidakLaku(data: any) {
     params,
   );
   const [info] = await db.query<{ sejak: unknown }>(`select least((select min(tanggal) from invoices), (select min(received_at) from supplier_receipts)) as sejak`);
+  const tlCats = await db.query<{ kategori: string }>(
+    `${TIDAK_LAKU_CTE} select distinct btrim(kategori) as kategori from dasar where ${optWhereKat.join(" and ")} and btrim(coalesce(kategori, '')) <> '' order by 1`,
+    optParamsKat,
+  );
+  const tlMereks = await db.query<{ merek: string }>(
+    `${TIDAK_LAKU_CTE} select merek from (select distinct btrim(merek) as merek from dasar where ${optWhere.join(" and ")} and btrim(coalesce(merek, '')) <> '') m order by lower(merek)`,
+    optParams,
+  );
+  const [tlTanpa] = await db.query<{ n: number }>(
+    `${TIDAK_LAKU_CTE} select count(*)::int as n from dasar where ${optWhere.join(" and ")} and btrim(coalesce(merek, '')) = ''`,
+    optParams,
+  );
   const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : "");
   const items = rows.map((r) => ({
     id: Number(r.id),
@@ -6684,6 +6822,9 @@ export async function listBarangTidakLaku(data: any) {
     // Awal data transaksi yang tercatat: kalau lebih pendek dari periode, hasilnya perlu dibaca hati-hati.
     dataSejak: iso(info?.sejak),
     terpotong: rows.length > 0 && Number(rows[0].total_semua ?? 0) > rows.length,
+    categories: tlCats.map((r) => String(r.kategori)),
+    mereks: tlMereks.map((r) => String(r.merek)),
+    adaTanpaMerek: Number(tlTanpa?.n ?? 0) > 0,
   };
 }
 

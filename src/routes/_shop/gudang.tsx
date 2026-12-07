@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AmbilDialog, EditLogDialog, ItemIdentity, SesuaikanDialog, SetorDialog, TambahDialog, fmt } from "@/components/shop/gudang-dialogs";
 import { GudangHitungDialog } from "@/components/shop/gudang-hitung";
+import { KategoriPicker } from "@/components/shop/opname-kategori";
 import { PageBar } from "@/components/shop/page-bar";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
@@ -107,8 +108,9 @@ function ResetFilterButton({ aktif, onReset }: { aktif: boolean; onReset: () => 
 function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => void; canHistory: boolean }) {
   const [q, setQ] = usePersistedState("gudang:q", "");
   const [kategori, setKategori] = usePersistedState("gudang:kategori", "");
+  const [merek, setMerek] = usePersistedState<string[]>("gudang:merek", []);
   const [hanyaStok, setHanyaStok] = usePersistedState("gudang:hanyaStok", false);
-  const [page, setPage, pageReady] = usePersistedPage("gudang:page", [q, kategori, hanyaStok]);
+  const [page, setPage, pageReady] = usePersistedPage("gudang:page", [q, kategori, merek, hanyaStok]);
   const [data, setData] = useState<ListData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -123,6 +125,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
   function goToExisting(row: { productId: number; nama: string; satuan: string; satuanAlt: string; isiSatuanAlt: number; stokGudang?: number | null }) {
     setDialog(null);
     setKategori("");
+    setMerek([]);
     setHanyaStok(false);
     setQ(row.nama);
     setFocusId(row.productId);
@@ -135,7 +138,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
     if (!pageReady) return;
     let alive = true;
     setLoading(true);
-    void gudangList({ data: { q: dq, kategori, hanyaStok, page } })
+    void gudangList({ data: { q: dq, kategori, merek, hanyaStok, page } })
       .then((res) => {
         if (!alive) return;
         setData(res);
@@ -146,7 +149,16 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
     return () => {
       alive = false;
     };
-  }, [pageReady, dq, kategori, hanyaStok, page, tick]);
+  }, [pageReady, dq, kategori, merek, hanyaStok, page, tick]);
+
+  // Merek terpilih yang tidak ada lagi di hasil pencarian/kategori dibuang dari pilihan.
+  useEffect(() => {
+    if (!data?.mereks) return;
+    const ada = new Set(data.mereks.map((m) => m.toLowerCase()));
+    if (data.adaTanpaMerek) ada.add("tanpa merek");
+    const next = merek.filter((m) => ada.has(m.toLowerCase()));
+    if (next.length !== merek.length) setMerek(next);
+  }, [data?.mereks, data?.adaTanpaMerek]);
 
   const done = () => {
     setDialog(null);
@@ -232,7 +244,10 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
               </option>
             ))}
           </select>
-          <ResetFilterButton aktif={Boolean(q.trim() || kategori || hanyaStok)} onReset={() => { setQ(""); setKategori(""); setHanyaStok(false); setPage(1); }} />
+          <div className="sm:w-48">
+            <KategoriPicker noun="merek" value={merek} options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} onChange={(next) => { setPage(1); setMerek(next); }} />
+          </div>
+          <ResetFilterButton aktif={Boolean(q.trim() || kategori || merek.length > 0 || hanyaStok)} onReset={() => { setQ(""); setKategori(""); setMerek([]); setHanyaStok(false); setPage(1); }} />
           {bisaUbah ? (
             <button type="button" onClick={() => setDialog({ kind: "tambah-barang" })} className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-bold text-white">
               <Plus className="size-4" /> Tambah barang ke gudang
@@ -256,7 +271,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
       {loading && !data ? <p className="p-6 text-center text-sm text-slate-500">Memuat...</p> : null}
       {data && data.items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          {data.total === 0 && !dq && !kategori && !hanyaStok
+          {data.total === 0 && !dq && !kategori && merek.length === 0 && !hanyaStok
             ? bisaUbah
               ? "Belum ada barang di gudang. Klik Tambah barang ke gudang untuk memilih barang dari Daftar Sparepart."
               : "Belum ada barang di gudang."

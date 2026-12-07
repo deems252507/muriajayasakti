@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
+import { MultiFilter } from "@/components/shop/multi-filter";
 import { PageBar } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
@@ -38,8 +39,10 @@ function BarangTidakLakuPage() {
   const [hari, setHari] = usePersistedState("tl:hari", 14);
   const [q, setQ] = usePersistedState("tl:q", "");
   const [urut, setUrut] = usePersistedState<Urut>("tl:urut", "lama");
-  const [page, setPage, pageReady] = usePersistedPage("tl:page", [hari, q, urut]);
-  const [data, setData] = useState<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak: string; terpotong: boolean } | null>(null);
+  const [kategori, setKategori] = usePersistedState<string[]>("tl:kategori", []);
+  const [merek, setMerek] = usePersistedState<string[]>("tl:merek", []);
+  const [page, setPage, pageReady] = usePersistedPage("tl:page", [hari, q, urut, kategori, merek]);
+  const [data, setData] = useState<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak: string; terpotong: boolean; categories?: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -49,13 +52,22 @@ function BarangTidakLakuPage() {
     let alive = true;
     setLoading(true);
     const timer = setTimeout(() => {
-      void listBarangTidakLaku({ data: { hari, q, urut } })
+      void listBarangTidakLaku({ data: { hari, q, urut, kategori, merek } })
         .then((res) => { if (alive) { setData(res); setError(""); } })
         .catch((err: Error) => { if (alive) setError(err.message || "Gagal memuat laporan."); })
         .finally(() => { if (alive) setLoading(false); });
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
-  }, [pageReady, hari, q, urut]);
+  }, [pageReady, hari, q, urut, kategori, merek]);
+
+  // Merek terpilih yang tidak ada lagi di hasil (mis. kategori atau kata cari berganti) dibuang dari pilihan.
+  useEffect(() => {
+    if (!data?.mereks) return;
+    const ada = new Set(data.mereks.map((m) => m.toLowerCase()));
+    if (data.adaTanpaMerek) ada.add("tanpa merek");
+    const next = merek.filter((m) => ada.has(m.toLowerCase()));
+    if (next.length !== merek.length) setMerek(next);
+  }, [data?.mereks, data?.adaTanpaMerek]);
 
   // Urutan sudah dikerjakan server (lihat listBarangTidakLaku), jadi di sini tinggal dipakai.
   const sorted = useMemo(() => data?.items ?? [], [data]);
@@ -127,8 +139,12 @@ function BarangTidakLakuPage() {
             <option value="nama">Nama A-Z</option>
           </select>
         </div>
+        <div className="mt-2 grid gap-2 md:grid-cols-2">
+          <MultiFilter allLabel="Semua Kategori" noun="kategori" options={data?.categories ?? []} value={kategori} onChange={(next) => { setPage(1); setKategori(next); }} />
+          <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
+        </div>
         <ExpandGroup align="start" className="mt-2 self-start">
-          <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || hari !== 14 || urut !== "lama")} onClick={() => { setQ(""); setHari(14); setUrut("lama"); setPage(1); }} />
+          <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || hari !== 14 || urut !== "lama" || kategori.length > 0 || merek.length > 0)} onClick={() => { setQ(""); setHari(14); setUrut("lama"); setKategori([]); setMerek([]); setPage(1); }} />
         </ExpandGroup>
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
           <div className="rounded-2xl border border-slate-200/70 bg-rose-50 p-4"><p className="text-xs font-semibold text-slate-600">Barang Tidak Laku</p><p className="num font-black text-rose-700">{data ? grouped(data.jumlah) : "-"}</p></div>

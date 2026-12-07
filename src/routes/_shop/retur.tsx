@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Field, inputClass, Panel } from "@/components/shop/shell";
 import { CommentButton, useComments } from "@/components/shop/comment-ui";
 import { deleteRetur, getInvoice, listInvoices, listMasters, listShifts, returNota, searchProducts, shiftLedger } from "@/lib/shop/api";
+import { BarangFilterBar, useBarangFilter } from "@/components/shop/barang-filter";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { PeriodPicker } from "@/components/shop/period";
 import { PageBar, usePaged } from "@/components/shop/page-bar";
@@ -45,7 +46,9 @@ function ReturPage() {
   const [lines, setLines] = useState<Line[]>([]);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Product[]>([]);
-  const paging = useSearchPaging(q, hits, setHits);
+  const barangFilter = useBarangFilter(q);
+  const { kategori: fKategori, merek: fMerek, adaFilter: fAda } = barangFilter;
+  const paging = useSearchPaging(q, hits, setHits, { kategori: fKategori, merek: fMerek });
   const [exchange, setExchange] = useState<Array<{ product: Product; qty: number; isAlt: boolean }>>([]);
   const [metode, setMetode] = useState("Tunai");
   const [bank, setBank] = useState("");
@@ -69,12 +72,12 @@ function ReturPage() {
   }, [me.role, me.username]);
 
   useEffect(() => {
-    if (q.trim().length < 2) return setHits([]);
+    if (q.trim().length < 2 && !fAda) return setHits([]);
     const timer = setTimeout(() => {
-      void searchProducts({ data: { q } }).then((res) => { setHits(res.items); paging.setTotal(res.total); });
+      void searchProducts({ data: { q, kategori: fKategori, merek: fMerek } }).then((res) => { setHits(res.items); paging.setTotal(res.total); });
     }, 160);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, fKategori, fMerek]);
 
   const returValue = lines.reduce((sum, line) => sum + line.harga_satuan * line.qty, 0);
   const exchangeValue = exchange.reduce((sum, line) => {
@@ -227,6 +230,7 @@ function ReturPage() {
         <div>
           <h3 className="font-semibold">Tukar Dengan Barang (Opsional)</h3>
           <input className={`${inputClass} mt-3`} placeholder="Cari barang pengganti" value={q} onChange={(e) => setQ(e.target.value)} />
+          <BarangFilterBar filter={barangFilter} />
           {hits.length > 0 ? (
             <ul className="mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl">
               {hits.map((item) => (

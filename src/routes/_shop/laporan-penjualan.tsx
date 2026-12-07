@@ -4,6 +4,7 @@ import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
+import { MultiFilter } from "@/components/shop/multi-filter";
 import { PeriodPicker } from "@/components/shop/period";
 import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
@@ -23,6 +24,10 @@ function LaporanPenjualanPage() {
   const [end, setEnd] = usePersistedState("lapjual:end", todayInput());
   const [source, setSource] = usePersistedState("lapjual:source", "Kasir");
   const [q, setQ] = usePersistedState("lapjual:q", "");
+  const [kategori, setKategori] = usePersistedState<string[]>("lapjual:kategori", []);
+  const [merek, setMerek] = usePersistedState<string[]>("lapjual:merek", []);
+  const [opsi, setOpsi] = useState<{ categories: string[]; mereks: string[]; adaTanpaMerek: boolean } | null>(null);
+  const adaFilter = kategori.length > 0 || merek.length > 0;
   const [view, setView] = useState<"nota" | "barang" | "hari">("nota");
   const [items, setItems] = useState<Row[]>([]);
   const [days, setDays] = useState<Row[]>([]);
@@ -33,21 +38,30 @@ function LaporanPenjualanPage() {
   useEffect(() => {
     setLoading(true);
     const timer = setTimeout(() => {
-      void Promise.all([listSoldItems({ data: { start, end, source, q } }), listSalesNotes({ data: { start, end, source, q } })])
-        .then(([res, nts]) => { setItems(res.items); setDays(res.days); setSummary(res.summary); setNotes(nts); })
+      void Promise.all([listSoldItems({ data: { start, end, source, q, kategori, merek } }), listSalesNotes({ data: { start, end, source, q, kategori, merek } })])
+        .then(([res, nts]) => { setItems(res.items); setDays(res.days); setSummary(res.summary); setNotes(nts); setOpsi({ categories: res.categories, mereks: res.mereks, adaTanpaMerek: res.adaTanpaMerek }); })
         .catch((error: Error) => toast.error(error.message))
         .finally(() => setLoading(false));
     }, 200);
     return () => clearTimeout(timer);
-  }, [start, end, source, q]);
+  }, [start, end, source, q, kategori, merek]);
+
+  // Merek terpilih yang tidak ada lagi di penjualan periode/kategori ini dibuang dari pilihan.
+  useEffect(() => {
+    if (!opsi) return;
+    const ada = new Set(opsi.mereks.map((m) => m.toLowerCase()));
+    if (opsi.adaTanpaMerek) ada.add("tanpa merek");
+    const next = merek.filter((m) => ada.has(m.toLowerCase()));
+    if (next.length !== merek.length) setMerek(next);
+  }, [opsi]);
 
   const totalQty = useMemo(() => items.reduce((sum, row) => sum + Number(row.qty), 0), [items]);
   const totalNilai = useMemo(() => items.reduce((sum, row) => sum + Number(row.nilai), 0), [items]);
   const totalNota = useMemo(() => days.reduce((sum, row) => sum + Number(row.nota), 0), [days]);
   const periode = start === end ? start : `${start} s/d ${end}`;
-  const notesPaged = usePaged(notes, 10, [start, end, source, q]);
-  const itemsPaged = usePaged(items, 20, [start, end, source, q]);
-  const daysPaged = usePaged(days, 15, [start, end, source, q]);
+  const notesPaged = usePaged(notes, 10, [start, end, source, q, kategori, merek]);
+  const itemsPaged = usePaged(items, 20, [start, end, source, q, kategori, merek]);
+  const daysPaged = usePaged(days, 15, [start, end, source, q, kategori, merek]);
 
   function exportCsv() {
     const lines = view === "barang"
@@ -86,12 +100,17 @@ function LaporanPenjualanPage() {
             </select>
             <div className="flex gap-2">
               <ExpandGroup align="start" className="self-start">
-                <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || source !== "Kasir" || start !== todayInput() || end !== todayInput())} onClick={() => { setQ(""); setSource("Kasir"); setStart(todayInput()); setEnd(todayInput()); }} />
+                <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || adaFilter || source !== "Kasir" || start !== todayInput() || end !== todayInput())} onClick={() => { setQ(""); setKategori([]); setMerek([]); setSource("Kasir"); setStart(todayInput()); setEnd(todayInput()); }} />
               <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={exportCsv} disabled={!items.length} />
                 <ExpandButton size="md" label="Cetak / Simpan PDF" icon={<Printer />} onClick={cetak} disabled={!notes.length} />
               </ExpandGroup>
             </div>
           </div>
+          <div className="grid gap-2 md:grid-cols-3">
+            <MultiFilter allLabel="Semua Kategori" noun="kategori" options={opsi?.categories ?? []} value={kategori} onChange={setKategori} />
+            <MultiFilter allLabel="Semua Merek" noun="merek" options={opsi?.mereks ?? []} extraOption={opsi?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={setMerek} />
+          </div>
+          {adaFilter ? <p className="text-xs font-semibold text-amber-700">Filter kategori/merek aktif: daftar Per Nota hanya memuat nota yang berisi barang tersebut. Per Barang, Per Hari, Jumlah Nota, dan Nilai Penjualan hanya menghitung barang itu. Kartu Total Penjualan, Tunai, Transfer, dan Bon tetap menghitung semua nota pada periode.</p> : null}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
           <div className="rounded-2xl border border-slate-200/70 bg-emerald-50 p-4"><p className="text-xs font-semibold text-slate-600">Total Penjualan Kasir</p><p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(Number(summary.omzet ?? 0))}</p></div>

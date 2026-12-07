@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
 import { Field, MarkWords, PrimaryButton, inputClass } from "@/components/shop/shell";
-import { gudangEdit, gudangPindah, gudangSearchMaster, gudangSetor, gudangSesuaikan, gudangTambah, listKategoriBarang } from "@/lib/shop/api";
+import { gudangEdit, gudangFilterBarang, gudangPindah, gudangSearchMaster, gudangSetor, gudangSesuaikan, gudangTambah, listKategoriBarang } from "@/lib/shop/api";
 import { formatQtyPack, hasAltUnit, toBaseQty } from "@/lib/shop/format";
 import type { GudangItem, GudangLog, GudangPickItem, Product } from "@/lib/shop/types";
 
@@ -253,6 +253,8 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
   const [limit, setLimit] = useState(40);
   const [kategori, setKategori] = useState<string[]>([]);
   const [kategoriList, setKategoriList] = useState<string[]>([]);
+  const [merek, setMerek] = useState<string[]>([]);
+  const [merekOpsi, setMerekOpsi] = useState<{ mereks: string[]; adaTanpaMerek: boolean } | null>(null);
   const [picked, setPicked] = useState<GudangPickItem | null>(
     item
       ? {
@@ -284,6 +286,24 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
     void listKategoriBarang().then(setKategoriList).catch(() => undefined);
   }, [item]);
 
+  // Pilihan merek mengikuti kategori dan kata cari; merek terpilih yang tidak ada lagi di hasil dibuang.
+  useEffect(() => {
+    if (item || picked) return;
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      void gudangFilterBarang({ data: { kategori, q: q.trim() } })
+        .then((res) => {
+          if (!alive) return;
+          setMerekOpsi({ mereks: res.mereks, adaTanpaMerek: res.adaTanpaMerek });
+          const ada = new Set(res.mereks.map((m) => m.toLowerCase()));
+          if (res.adaTanpaMerek) ada.add("tanpa merek");
+          setMerek((prev) => { const next = prev.filter((m) => ada.has(m.toLowerCase())); return next.length === prev.length ? prev : next; });
+        })
+        .catch(() => undefined);
+    }, 250);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [item, picked, kategori, q]);
+
   useEffect(() => {
     if (picked) return;
     const term = q.trim();
@@ -291,7 +311,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
     setSearching(true);
     // Tanpa kata kunci langsung memuat semua barang; saat mengetik, tunggu sebentar supaya tidak menembak server tiap huruf.
     const timer = window.setTimeout(() => {
-      void gudangSearchMaster({ data: { q: term, limit, kategori } })
+      void gudangSearchMaster({ data: { q: term, limit, kategori, merek } })
         .then((rows) => alive && (setResults(rows), setError("")))
         .catch((err: Error) => alive && setError(err.message))
         .finally(() => alive && setSearching(false));
@@ -300,7 +320,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [q, picked, limit, kategori]);
+  }, [q, picked, limit, kategori, merek]);
 
   function pick(row: GudangPickItem) {
     // Barang yang sudah ada di gudang tidak didaftarkan lagi: arahkan ke kartunya di daftar Stok Gudang.
@@ -355,6 +375,9 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
             <div className="sm:w-56">
               <KategoriPicker alignRight value={kategori} options={kategoriList} onChange={(next) => { setLimit(40); setKategori(next); }} />
             </div>
+            <div className="sm:w-56">
+              <KategoriPicker alignRight noun="merek" value={merek} options={merekOpsi?.mereks ?? []} extraOption={merekOpsi?.adaTanpaMerek ? "Tanpa Merek" : undefined} onChange={(next) => { setLimit(40); setMerek(next); }} />
+            </div>
           </div>
           <ErrorLine text={error} />
           <p className="mt-2 text-xs font-medium text-slate-500" aria-live="polite">
@@ -362,14 +385,14 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
               ? "Memuat..."
               : q.trim()
                 ? `${results.length}${results.length >= limit ? "+" : ""} barang cocok. Ketuk untuk memilih.`
-                : kategori.length
-                  ? `${results.length}${results.length >= limit ? "+" : ""} barang kategori ${kategori.join(", ")}. Ketuk untuk memilih.`
+                : kategori.length || merek.length
+                  ? `${results.length}${results.length >= limit ? "+" : ""} barang ${[kategori.length ? `kategori ${kategori.join(", ")}` : "", merek.length ? `merek ${merek.join(", ")}` : ""].filter(Boolean).join(", ")}. Ketuk untuk memilih.`
                   : `${results.length}${results.length >= limit ? "+" : ""} barang, urut kategori. Pilih kategori atau ketik untuk menyaring.`}
           </p>
           <div className="mt-2 max-h-[55dvh] space-y-2 overflow-y-auto overscroll-contain sm:max-h-[50vh]">
             {!searching && results.length === 0 ? <p className="p-3 text-center text-sm text-slate-500">{q.trim() ? "Barang tidak ditemukan di Daftar Sparepart." : "Daftar Sparepart masih kosong."}</p> : null}
             {results.map((row, index) => {
-              const showKategori = !q.trim() && kategori.length === 0 && (index === 0 || (results[index - 1].kategori || "").toLowerCase() !== (row.kategori || "").toLowerCase());
+              const showKategori = !q.trim() && kategori.length === 0 && merek.length === 0 && (index === 0 || (results[index - 1].kategori || "").toLowerCase() !== (row.kategori || "").toLowerCase());
               return (
                 <Fragment key={row.productId}>
                   {showKategori ? (

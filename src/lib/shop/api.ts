@@ -164,6 +164,13 @@ export const listFilterBarang = createServerFn({ method: "GET" })
     return run(data);
   });
 
+export const gudangFilterBarang = createServerFn({ method: "GET" })
+  .validator((input: { kategori?: string[]; q?: string }) => ({ kategori: strList(input?.kategori), q: String(input?.q ?? "").trim() }))
+  .handler(async ({ data }) => {
+    const { gudangFilterBarang: run } = await import("./logic.server");
+    return run(data);
+  });
+
 export const listKategoriBarang = createServerFn({ method: "GET" })
   .handler(async () => {
     const { listKategoriBarang: run } = await import("./logic.server");
@@ -562,16 +569,20 @@ export const listTax = createServerFn({ method: "GET" })
     return run(data);
   });
 
+const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : []);
+
 export const listSoldItems = createServerFn({ method: "GET" })
-  .validator((input: { start?: string; end?: string; source?: string; q?: string }) => ({
+  .validator((input: { start?: string; end?: string; source?: string; q?: string; kategori?: string[]; merek?: string[] }) => ({
     start: String(input?.start ?? ""),
     end: String(input?.end ?? ""),
     source: String(input?.source ?? "Kasir"),
     q: String(input?.q ?? ""),
+    kategori: strList(input?.kategori),
+    merek: strList(input?.merek),
   }))
   .handler(async ({ data }) => {
     const { listSoldItems: run } = await import("./logic.server");
-    return run(data) as Promise<{ items: Array<Record<string, string | number>>; days: Array<Record<string, string | number>>; summary: Record<string, string | number> }>;
+    return run(data) as Promise<{ items: Array<Record<string, string | number>>; days: Array<Record<string, string | number>>; summary: Record<string, string | number>; categories: string[]; mereks: string[]; adaTanpaMerek: boolean }>;
   });
 
 export type SalesNote = {
@@ -580,11 +591,13 @@ export type SalesNote = {
 };
 
 export const listSalesNotes = createServerFn({ method: "GET" })
-  .validator((input: { start?: string; end?: string; source?: string; q?: string }) => ({
+  .validator((input: { start?: string; end?: string; source?: string; q?: string; kategori?: string[]; merek?: string[] }) => ({
     start: String(input?.start ?? ""),
     end: String(input?.end ?? ""),
     source: String(input?.source ?? "Kasir"),
     q: String(input?.q ?? ""),
+    kategori: strList(input?.kategori),
+    merek: strList(input?.merek),
   }))
   .handler(async ({ data }) => {
     const { listSalesNotes: run } = await import("./logic.server");
@@ -1008,23 +1021,24 @@ export const itemCommentTagged = createServerFn({ method: "GET" })
 
 /* ===== Stok Opname ===== */
 const opnameCats = (value: unknown) => (Array.isArray(value) ? value.map((v) => String(v).trim()).filter(Boolean) : []);
-const opnameFilters = (input: { q?: string; kategori?: string[]; filter?: string; dateFrom?: string; dateTo?: string }) => ({
+const opnameFilters = (input: { q?: string; kategori?: string[]; merek?: string[]; filter?: string; dateFrom?: string; dateTo?: string }) => ({
   q: String(input?.q ?? "").trim(),
   kategori: opnameCats(input?.kategori),
+  merek: opnameCats(input?.merek),
   filter: String(input?.filter ?? "semua"),
   dateFrom: String(input?.dateFrom ?? ""),
   dateTo: String(input?.dateTo ?? ""),
 });
 
 export const opnameSummary = createServerFn({ method: "GET" })
-  .validator((input: { kategori?: string[] }) => ({ kategori: opnameCats(input?.kategori) }))
+  .validator((input: { kategori?: string[]; merek?: string[] }) => ({ kategori: opnameCats(input?.kategori), merek: opnameCats(input?.merek) }))
   .handler(async ({ data }) => {
     const { opnameSummary: run } = await import("./logic.server");
     return run(data);
   });
 
 export const opnameList = createServerFn({ method: "GET" })
-  .validator((input: { q?: string; kategori?: string[]; filter?: string; dateFrom?: string; dateTo?: string; page?: number; all?: boolean }) => ({
+  .validator((input: { q?: string; kategori?: string[]; merek?: string[]; filter?: string; dateFrom?: string; dateTo?: string; page?: number; all?: boolean }) => ({
     ...opnameFilters(input),
     page: Math.max(1, Number(input?.page ?? 1) || 1),
     all: Boolean(input?.all),
@@ -1056,10 +1070,11 @@ export const opnameSave = createServerFn({ method: "POST" })
   });
 
 export const opnameNext = createServerFn({ method: "GET" })
-  .validator((input: { productId: number; q?: string; kategori?: string[]; filter?: string }) => ({
+  .validator((input: { productId: number; q?: string; kategori?: string[]; merek?: string[]; filter?: string }) => ({
     productId: Number(input?.productId),
     q: String(input?.q ?? "").trim(),
     kategori: opnameCats(input?.kategori),
+    merek: opnameCats(input?.merek),
     filter: String(input?.filter ?? "semua"),
   }))
   .handler(async ({ data }) => {
@@ -1161,11 +1176,12 @@ export const opnameDraftConfirm = createServerFn({ method: "POST" })
   });
 
 export const opnameReset = createServerFn({ method: "POST" })
-  .validator((input: { mode: "barang" | "filter" | "semua"; productId?: number; q?: string; kategori?: string[]; filter?: string; preview?: boolean }) => ({
+  .validator((input: { mode: "barang" | "filter" | "semua"; productId?: number; q?: string; kategori?: string[]; merek?: string[]; filter?: string; preview?: boolean }) => ({
     mode: input?.mode === "barang" || input?.mode === "semua" ? input.mode : ("filter" as const),
     productId: input?.productId == null ? undefined : Number(input.productId),
     q: String(input?.q ?? "").trim(),
     kategori: opnameCats(input?.kategori),
+    merek: opnameCats(input?.merek),
     filter: String(input?.filter ?? "semua"),
     preview: Boolean(input?.preview),
   }))
@@ -1196,9 +1212,10 @@ const gudangQtyInput = (input: GudangQtyInput) => ({
 });
 
 export const gudangList = createServerFn({ method: "GET" })
-  .validator((input: { q?: string; kategori?: string; hanyaStok?: boolean; page?: number }) => ({
+  .validator((input: { q?: string; kategori?: string; merek?: string[]; hanyaStok?: boolean; page?: number }) => ({
     q: String(input?.q ?? "").trim(),
     kategori: String(input?.kategori ?? "").trim(),
+    merek: strList(input?.merek),
     hanyaStok: Boolean(input?.hanyaStok),
     page: Math.max(1, Number(input?.page ?? 1) || 1),
   }))
@@ -1208,9 +1225,10 @@ export const gudangList = createServerFn({ method: "GET" })
   });
 
 export const gudangSearchMaster = createServerFn({ method: "GET" })
-  .validator((input: { q: string; limit?: number; kategori?: string[] }) => ({
+  .validator((input: { q: string; limit?: number; kategori?: string[]; merek?: string[] }) => ({
     q: String(input?.q ?? "").trim(),
     kategori: Array.isArray(input?.kategori) ? input.kategori.map((v) => String(v).trim()).filter(Boolean).slice(0, 100) : [],
+    merek: strList(input?.merek),
     limit: Math.min(Math.max(Number(input?.limit ?? 40) || 40, 1), 5000),
   }))
   .handler(async ({ data }) => {
@@ -1427,10 +1445,10 @@ export type BarangTidakLaku = {
 };
 
 export const listBarangTidakLaku = createServerFn({ method: "GET" })
-  .validator((input: { hari?: number; q?: string; urut?: string }) => ({ hari: Number(input?.hari ?? 90), q: String(input?.q ?? ""), urut: String(input?.urut ?? "lama") }))
+  .validator((input: { hari?: number; q?: string; urut?: string; kategori?: string[]; merek?: string[] }) => ({ hari: Number(input?.hari ?? 90), q: String(input?.q ?? ""), urut: String(input?.urut ?? "lama"), kategori: strList(input?.kategori), merek: strList(input?.merek) }))
   .handler(async ({ data }) => {
     const { listBarangTidakLaku: run } = await import("./logic.server");
-    return run(data) as Promise<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak: string; terpotong: boolean }>;
+    return run(data) as Promise<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak: string; terpotong: boolean; categories: string[]; mereks: string[]; adaTanpaMerek: boolean }>;
   });
 
 export const countBarangTidakLaku = createServerFn({ method: "GET" })

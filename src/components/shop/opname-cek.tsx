@@ -63,7 +63,7 @@ export function OpnameCek({
   /** Hanya Admin yang boleh menyimpan; Owner hanya melihat. */
   canSave: boolean;
   /** Filter daftar yang sedang dipakai (dipakai tombol "Lanjut ke Barang Berikutnya"). */
-  ctx: { q: string; kategori: string[]; filter: string };
+  ctx: { q: string; kategori: string[]; merek?: string[]; filter: string };
   onBack: () => void;
   onOpen: (id: number) => void;
   onHistory: (id: number) => void;
@@ -332,7 +332,7 @@ export function OpnameCek({
     if (moving) return;
     setMoving(true);
     try {
-      const res = await opnameNext({ data: { productId, q: ctx.q, kategori: ctx.kategori, filter: ctx.filter } });
+      const res = await opnameNext({ data: { productId, q: ctx.q, kategori: ctx.kategori, merek: ctx.merek ?? [], filter: ctx.filter } });
       if (!res.nextId || res.sisa === 0) {
         toast.success("Semua barang pada daftar ini sudah dicek.");
         onBack();

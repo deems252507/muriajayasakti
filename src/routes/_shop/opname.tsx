@@ -52,6 +52,7 @@ function OpnamePage() {
   // Filter daftar diingat selama tab browser terbuka (juga dipakai tombol "Lanjut ke Barang Berikutnya").
   const [q, setQ] = usePersistedState("opname:q", "");
   const [kategori, setKategori] = usePersistedState<string[]>("opname:kategori2", []);
+  const [merek, setMerek] = usePersistedState<string[]>("opname:merek", []);
   const [filter, setFilter] = usePersistedState<OpnameFilterKey>("opname:filter", "semua");
   const [categories, setCategories] = useState<string[]>([]);
   const [summaryTick, setSummaryTick] = useState(0);
@@ -60,7 +61,7 @@ function OpnamePage() {
   // Klik info stok di salah satu daftar: pindah ke daftar yang satunya, langsung mencari barang itu.
   const [gudangSeed, setGudangSeed] = useState<{ q: string; n: number } | null>(null);
   const goGudang = (item: { nama: string }) => { setGudangSeed({ q: item.nama, n: Date.now() }); setLokasiMode("gudang"); };
-  const goToko = (item: { nama: string }) => { setQ(item.nama); setKategori([]); setFilter("semua"); setLokasiMode("toko"); };
+  const goToko = (item: { nama: string }) => { setQ(item.nama); setKategori([]); setMerek([]); setFilter("semua"); setLokasiMode("toko"); };
 
   useEffect(() => {
     void listKategoriBarang()
@@ -77,7 +78,7 @@ function OpnamePage() {
       <OpnameCek
         productId={cek}
         canSave={canSave}
-        ctx={{ q: q.trim(), kategori: kategori, filter }}
+        ctx={{ q: q.trim(), kategori: kategori, merek, filter }}
         onBack={goList}
         onOpen={(id) => openCek(id, true)}
         onHistory={(id) => void navigate({ to: "/opname", search: { tab: "riwayat", hid: id } })}
@@ -149,6 +150,8 @@ function OpnamePage() {
           q={q}
           setQ={setQ}
           kategori={kategori}
+          merek={merek}
+          setMerek={setMerek}
           setKategori={setKategori}
           filter={filter}
           setFilter={setFilter}
@@ -191,6 +194,8 @@ function Daftar({
   setQ,
   kategori,
   setKategori,
+  merek,
+  setMerek,
   filter,
   setFilter,
   summaryTick,
@@ -204,6 +209,8 @@ function Daftar({
   setQ: (v: string) => void;
   kategori: string[];
   setKategori: (v: string[]) => void;
+  merek: string[];
+  setMerek: (v: string[]) => void;
   filter: OpnameFilterKey;
   setFilter: (v: OpnameFilterKey) => void;
   summaryTick: number;
@@ -211,9 +218,9 @@ function Daftar({
   onGoGudang?: (item: OpnameItem) => void;
   onHistory: (id: number) => void;
 }) {
-  const [page, setPage, pageReady] = usePersistedPage("opname:page", [q, kategori, filter]);
+  const [page, setPage, pageReady] = usePersistedPage("opname:page", [q, kategori, merek, filter]);
   const [summary, setSummary] = useState<OpnameSummary | null>(null);
-  const [data, setData] = useState<{ total: number; perPage: number; items: OpnameItem[] } | null>(null);
+  const [data, setData] = useState<{ total: number; perPage: number; items: OpnameItem[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [error, setError] = useState("");
   useClampPage(page, setPage, data?.total, data?.perPage);
   const dq = useDebounced(q.trim());
@@ -233,7 +240,7 @@ function Daftar({
 
   useEffect(() => {
     let alive = true;
-    void opnameSummary({ data: { kategori: kategori } })
+    void opnameSummary({ data: { kategori: kategori, merek } })
       .then((res) => {
         if (alive) setSummary(res);
       })
@@ -243,12 +250,12 @@ function Daftar({
     return () => {
       alive = false;
     };
-  }, [kategori, summaryTick, reloadTick]);
+  }, [kategori, merek, summaryTick, reloadTick]);
 
   useEffect(() => {
     if (!pageReady) return;
     let alive = true;
-    void opnameList({ data: { q: dq, kategori: kategori, filter, page } })
+    void opnameList({ data: { q: dq, kategori: kategori, merek, filter, page } })
       .then((res) => {
         if (!alive) return;
         setError("");
@@ -261,7 +268,15 @@ function Daftar({
     return () => {
       alive = false;
     };
-  }, [pageReady, dq, kategori, filter, page, reloadTick]);
+  }, [pageReady, dq, kategori, merek, filter, page, reloadTick]);
+  // Merek terpilih yang tidak ada lagi di hasil pencarian/kategori dibuang dari pilihan.
+  useEffect(() => {
+    if (!data?.mereks) return;
+    const ada = new Set(data.mereks.map((m) => m.toLowerCase()));
+    if (data.adaTanpaMerek) ada.add("tanpa merek");
+    const next = merek.filter((m) => ada.has(m.toLowerCase()));
+    if (next.length !== merek.length) setMerek(next);
+  }, [data?.mereks, data?.adaTanpaMerek]);
 
   const changePage = (next: number) => {
     setPage(next);
@@ -274,10 +289,11 @@ function Daftar({
   const reset = () => {
     setQ("");
     setKategori([]);
+    setMerek([]);
     setFilter("semua");
     setPage(1);
   };
-  const dirty = Boolean(q || kategori.length > 0 || filter !== "semua");
+  const dirty = Boolean(q || kategori.length > 0 || merek.length > 0 || filter !== "semua");
 
   const cards: Array<{ key: OpnameFilterKey; label: string; value: number | null; tone: OpnameTone; span?: boolean }> = [
     { key: "semua", label: "Total Barang", value: summary?.total ?? null, tone: "blue", span: true },
@@ -319,13 +335,13 @@ function Daftar({
             <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${summary?.progress ?? 0}%` }} />
           </div>
           <p className="mt-1 text-xs text-slate-600">
-            {summary ? `${summary.sudah.toLocaleString("id-ID")} dari ${summary.total.toLocaleString("id-ID")} barang sudah dicek${kategori.length ? ` (kategori ${kategori.join(", ")})` : ""}` : "Memuat..."}
+            {summary ? `${summary.sudah.toLocaleString("id-ID")} dari ${summary.total.toLocaleString("id-ID")} barang sudah dicek${kategori.length || merek.length ? ` (${[kategori.length ? `kategori ${kategori.join(", ")}` : "", merek.length ? `merek ${merek.join(", ")}` : ""].filter(Boolean).join("; ")})` : ""}` : "Memuat..."}
           </p>
         </div>
       </Panel>
 
       <Panel>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <div className="relative sm:col-span-2 xl:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -345,6 +361,7 @@ function Daftar({
             ) : null}
           </div>
           <KategoriPicker value={kategori} options={categories} onChange={(next) => { setPage(1); setKategori(next); }} />
+          <KategoriPicker noun="merek" value={merek} options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} onChange={(next) => { setPage(1); setMerek(next); }} />
           <select className={inputClass} aria-label="Status pemeriksaan" value={filter} onChange={(e) => pick(e.target.value as OpnameFilterKey)}>
             {FILTER_OPTIONS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
           </select>
@@ -366,7 +383,7 @@ function Daftar({
         {data ? <Pager page={page} total={data.total} perPage={data.perPage} onPage={changePage} /> : null}
       </Panel>
 
-      {canSave ? <CekUlangPanel q={dq} kategori={kategori} filter={filter} tick={summaryTick + reloadTick} onDone={refresh} /> : null}
+      {canSave ? <CekUlangPanel q={dq} kategori={kategori} merek={merek} filter={filter} tick={summaryTick + reloadTick} onDone={refresh} /> : null}
       {canSave ? <SyncSetting /> : null}
     </>
   );
@@ -415,10 +432,10 @@ function SyncSetting() {
 type ResetInfo = { jumlah: number; cakupan: string; pada: string | null; oleh: string } | null;
 
 /** Admin: tandai barang yang sudah dicek menjadi "Perlu Cek Ulang" (hanya status, stok tidak berubah). */
-function CekUlangPanel({ q, kategori, filter, tick, onDone }: { q: string; kategori: string[]; filter: OpnameFilterKey; tick: number; onDone: () => void }) {
+function CekUlangPanel({ q, kategori, merek, filter, tick, onDone }: { q: string; kategori: string[]; merek: string[]; filter: OpnameFilterKey; tick: number; onDone: () => void }) {
   const [info, setInfo] = useState<ResetInfo>(null);
   const [busy, setBusy] = useState(false);
-  const adaFilter = Boolean(q || kategori.length > 0 || (filter !== "semua" && filter !== "sudah"));
+  const adaFilter = Boolean(q || kategori.length > 0 || merek.length > 0 || (filter !== "semua" && filter !== "sudah"));
 
   useEffect(() => {
     void opnameResetInfo()
@@ -429,7 +446,7 @@ function CekUlangPanel({ q, kategori, filter, tick, onDone }: { q: string; kateg
   const run = async (mode: "filter" | "semua") => {
     setBusy(true);
     try {
-      const base = { mode, q, kategori, filter } as const;
+      const base = { mode, q, kategori, merek, filter } as const;
       const pre = await opnameReset({ data: { ...base, preview: true } });
       if (pre.jumlah === 0) {
         toast.info("Tidak ada barang berstatus Sudah Dicek yang bisa ditandai pada cakupan ini.");
@@ -489,7 +506,7 @@ function CekUlangPanel({ q, kategori, filter, tick, onDone }: { q: string; kateg
           <RefreshCw className="size-4" /> Mulai Putaran Baru (semua)
         </button>
       </div>
-      {!adaFilter ? <p className="mt-1.5 text-[11px] text-slate-500">Pilih kategori atau isi pencarian dulu untuk menandai sebagian barang.</p> : null}
+      {!adaFilter ? <p className="mt-1.5 text-[11px] text-slate-500">Pilih kategori / merek atau isi pencarian dulu untuk menandai sebagian barang.</p> : null}
       {info ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">
           <span className="min-w-0">

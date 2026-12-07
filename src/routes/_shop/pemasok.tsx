@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/shop/alokasi-badge";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { PageBar, useIsWide } from "@/components/shop/page-bar";
 import { createSupplierReceipt, deleteSupplierReceipt, listPartners, listSupplierReceipts, searchProducts, updateSupplierReceipt } from "@/lib/shop/api";
+import { BarangFilterBar, useBarangFilter } from "@/components/shop/barang-filter";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { digits, fakturLineNet, grouped, rupiah, todayInput, tglPendek } from "@/lib/shop/format";
 import { printSupplierInvoice, printSupplierReceiptReport, shopBrand } from "@/lib/shop/print";
@@ -216,7 +217,9 @@ function PemasokPage() {
   const [editingId, setEditingId] = usePersistedState<number | null>("pemasok:form:editingId", null);
   const [productQ, setProductQ] = usePersistedState("pemasok:form:productQ", "");
   const [hits, setHits] = useState<Product[]>([]);
-  const paging = useSearchPaging(productQ, hits, setHits);
+  const barangFilter = useBarangFilter(productQ, open);
+  const { kategori: fKategori, merek: fMerek, adaFilter: fAda } = barangFilter;
+  const paging = useSearchPaging(productQ, hits, setHits, { kategori: fKategori, merek: fMerek });
   const [items, setItems] = usePersistedState<Draft[]>("pemasok:form:items", []);
   const [invoiceNo, setInvoiceNo] = usePersistedState("pemasok:form:invoiceNo", "");
   const [receivedAt, setReceivedAt] = usePersistedState("pemasok:form:receivedAt", todayInput());
@@ -263,10 +266,10 @@ function PemasokPage() {
   useEffect(() => { if (inv) { setSupplierIds([]); setStart(""); setEnd(""); setPage(1); setQ(inv); } }, [inv]);
 
   useEffect(() => {
-    if (!productQ.trim()) return setHits([]);
-    const timer = setTimeout(() => void searchProducts({ data: { q: productQ } }).then((res) => { setHits(res.items); paging.setTotal(res.total); }).catch((error: Error) => toast.error(error.message)), 160);
+    if (!productQ.trim() && !fAda) { setHits([]); paging.setTotal(0); return; }
+    const timer = setTimeout(() => void searchProducts({ data: { q: productQ, kategori: fKategori, merek: fMerek } }).then((res) => { setHits(res.items); paging.setTotal(res.total); }).catch((error: Error) => toast.error(error.message)), 160);
     return () => clearTimeout(timer);
-  }, [productQ]);
+  }, [productQ, fKategori, fMerek]);
 
   useEffect(() => { setActiveHit(0); }, [hits]);
   useEffect(() => {
@@ -558,10 +561,11 @@ function PemasokPage() {
                       else if (e.key === "Enter" && hits[activeHit]) { e.preventDefault(); addProduct(hits[activeHit]); }
                     }}
                   />
+                  <BarangFilterBar filter={barangFilter} />
                   <p className="mt-2 text-xs text-muted">Tips: panah atas/bawah untuk memilih, Enter untuk menambah. Kursor langsung pindah ke kolom Qty.</p>
                   <div className="mt-3 max-h-[52vh] overflow-y-auto rounded-lg border border-line bg-white">
-                    {!productQ.trim() ? <p className="px-3 py-6 text-center text-sm text-muted">Hasil pencarian muncul di sini.</p> : null}
-                    {productQ.trim() && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted">Barang tidak ditemukan.</p> : null}
+                    {!productQ.trim() && !fAda ? <p className="px-3 py-6 text-center text-sm text-muted">Hasil pencarian muncul di sini. Pilih kategori / merek untuk menyaring.</p> : null}
+                    {(productQ.trim() || fAda) && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted">Barang tidak ditemukan.</p> : null}
                     {hits.map((product, index) => (
                       <button
                         key={product.id}
