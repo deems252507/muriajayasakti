@@ -134,9 +134,9 @@ export function OpnameRows({
       </div>
 
       {/* Layar lebar: tabel */}
-      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white xl:block">
+      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white xl:block xl:overflow-visible">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-slate-900">
+          <thead className="sticky top-[var(--shell-header-h,0px)] z-10 bg-slate-900">
             <tr>
               <th className={th}>Nama Barang</th>
               <th className={th}>Kategori</th>
