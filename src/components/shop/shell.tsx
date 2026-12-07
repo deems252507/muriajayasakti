@@ -504,6 +504,10 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     const onWorkerMessage = (event: MessageEvent) => {
       if (event.data?.type !== "open-chat") return;
       const target = String(event.data.target ?? "");
+      if (target === "g:persetujuan") {
+        window.location.href = "/gudang?tab=persetujuan";
+        return;
+      }
       if (target.startsWith("r:")) {
         // Alokasi faktur: buka faktur yang dimaksud (r:ID).
         const rid = Number(target.slice(2));

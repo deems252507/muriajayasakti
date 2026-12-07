@@ -1,4 +1,5 @@
-import { ArrowRightLeft } from "lucide-react";
+import { useNavigate, useRouteContext } from "@tanstack/react-router";
+import { ArrowRightLeft, ClipboardCheck, Clock } from "lucide-react";
 import { Fragment, type HTMLAttributes, type ReactNode } from "react";
 import { Mark } from "@/components/shop/shell";
 import { rupiah } from "@/lib/shop/format";
@@ -22,23 +23,68 @@ export const GUDANG_HINT_BUTTON = "inline-flex items-center gap-1.5 rounded-lg b
 /** Stok toko sudah 0: tombol solid supaya barang paling mendesak langsung terlihat. */
 export const GUDANG_HINT_BUTTON_HABIS = "inline-flex items-center gap-1.5 rounded-lg border border-amber-600 bg-amber-600 px-2.5 py-1 text-xs font-bold text-white transition-colors hover:bg-amber-700 focus-visible:outline-2 focus-visible:outline-amber-500";
 
+/** Tanda permintaan pindah stok yang masih menunggu persetujuan Admin (hanya untuk dilihat). */
+export function PindahMenungguTanda({ item, className = "" }: { item: Product; className?: string }) {
+  const m = item.pindahMenunggu;
+  if (!m) return null;
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-800 ${className}`} title={`Diajukan ${m.nama}. Stok berpindah setelah Admin menyetujui.`}>
+      <Clock className="size-3" aria-hidden />
+      Menunggu persetujuan Admin ({m.jumlah.toLocaleString("id-ID")} {item.satuan})
+    </span>
+  );
+}
+
+/**
+ * Tombol pindah stok Gudang -> Toko, menyesuaikan akun dan keadaan barang:
+ * - Admin: "Pindahkan ke toko" (langsung pindah). Kalau ada permintaan staf yang menunggu: "Tinjau permintaan" (buka tab Persetujuan).
+ * - Staf yang diberi izin: "Ajukan ke toko" (diajukan ke Admin). Kalau sudah ada permintaan menunggu: tanda "Menunggu persetujuan Admin".
+ */
+export function PindahTombol({ item, onAmbil, habis, className, children }: { item: Product; onAmbil: (item: Product) => void; habis?: boolean; className?: string; children?: ReactNode }) {
+  const role = useRouteContext({ from: "/_shop", select: (c) => (c as unknown as { me: { role: string } }).me.role });
+  const navigate = useNavigate();
+  const admin = role === "Admin";
+  const m = item.pindahMenunggu;
+  const cls = className ?? (habis ?? item.stok <= 0 ? GUDANG_HINT_BUTTON_HABIS : GUDANG_HINT_BUTTON);
+  if (m && admin) {
+    return (
+      <button
+        type="button"
+        className={cls}
+        title={`${m.nama} mengajukan ${m.jumlah.toLocaleString("id-ID")} ${item.satuan}. Buka tab Persetujuan untuk menyetujui atau menolak.`}
+        onClick={(event) => { event.stopPropagation(); void navigate({ to: "/gudang", search: { tab: "persetujuan" } }); }}
+      >
+        <ClipboardCheck className="size-3.5" aria-hidden />
+        Tinjau permintaan ({m.jumlah.toLocaleString("id-ID")} {item.satuan})
+      </button>
+    );
+  }
+  if (m) return <PindahMenungguTanda item={item} />;
+  return (
+    <button
+      type="button"
+      className={cls}
+      title={`Ada ${(item.stokGudang ?? 0).toLocaleString("id-ID")} ${item.satuan} di gudang. Kasir hanya bisa menjual stok toko.${admin ? "" : " Permintaan dikirim ke Admin untuk disetujui."}`}
+      onClick={(event) => { event.stopPropagation(); onAmbil(item); }}
+    >
+      <ArrowRightLeft className="size-3.5" aria-hidden />
+      {children ?? (admin ? "Pindahkan ke toko" : "Ajukan ke toko")}
+    </button>
+  );
+}
+
 export function GudangHint({ item, onAmbil }: { item: Product; onAmbil?: (item: Product) => void }) {
   return (
     <div className="mt-1.5 flex flex-col items-center gap-1">
       {onAmbil ? (
-        <button
-          type="button"
-          className={item.stok <= 0 ? GUDANG_HINT_BUTTON_HABIS : GUDANG_HINT_BUTTON}
-          title={`Ada ${(item.stokGudang ?? 0).toLocaleString("id-ID")} ${item.satuan} di gudang. Kasir hanya bisa menjual stok toko.`}
-          onClick={(event) => { event.stopPropagation(); onAmbil(item); }}
-        >
-          <ArrowRightLeft className="size-3.5" aria-hidden />
-          Pindahkan ke toko
-        </button>
+        <PindahTombol item={item} onAmbil={onAmbil} />
       ) : (
-        <span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold ${GUDANG_HINT_CLASS}`} title="Kasir hanya bisa menjual stok toko. Minta petugas gudang memindahkannya ke toko.">
-          Ada di gudang: {(item.stokGudang ?? 0).toLocaleString("id-ID")} {item.satuan}
-        </span>
+        <>
+          <span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold ${GUDANG_HINT_CLASS}`} title="Kasir hanya bisa menjual stok toko. Minta petugas gudang memindahkannya ke toko.">
+            Ada di gudang: {(item.stokGudang ?? 0).toLocaleString("id-ID")} {item.satuan}
+          </span>
+          <PindahMenungguTanda item={item} />
+        </>
       )}
     </div>
   );

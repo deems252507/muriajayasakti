@@ -27,6 +27,8 @@ export type Product = {
   stok: number;
   /** Stok di gudang (info saja, tidak ikut Stok Akhir/Kasir). null/kosong = barang belum ada di daftar Stok Gudang. */
   stokGudang?: number | null;
+  /** Permintaan pindah Gudang -> Toko yang masih menunggu persetujuan Admin (jumlah gabungan, pemohon pertama). */
+  pindahMenunggu?: { jumlah: number; nama: string; oleh: string } | null;
   hargaBeli: number;
   hargaJual: number;
   satuanAlt: string;

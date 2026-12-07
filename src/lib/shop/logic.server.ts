@@ -146,6 +146,7 @@ function mapProduct(row: Record<string, unknown>): Product {
     stokMin: Number(row.stok_min ?? 0),
     stok: Number(row.stok ?? 0),
     stokGudang: row.stok_gudang == null ? null : Number(row.stok_gudang),
+    pindahMenunggu: Number(row.pindah_menunggu ?? 0) > 0 ? { jumlah: Number(row.pindah_menunggu), nama: String(row.pindah_nama ?? ""), oleh: String(row.pindah_oleh ?? "") } : null,
     hargaBeli: Number(row.harga_beli ?? 0),
     hargaJual: Number(row.harga_jual ?? 0),
     satuanAlt: String(row.satuan_alt ?? ""),
@@ -707,7 +708,10 @@ export async function searchProducts(data: any) {
     const db = await sql();
     const scan = data.q.match(/^(.*)-(pcs|dus)$/i);
     if (scan) {
-      const rows = await db.query(`select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang from products where lower(kode) = lower($1) limit 1`, [scan[1]]);
+      const rows = await db.query(`select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang,
+        (select coalesce(sum(r.jumlah), 0)::int from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu') as pindah_menunggu,
+        (select r.diminta_nama from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_nama,
+        (select r.diminta_oleh from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_oleh from products where lower(kode) = lower($1) limit 1`, [scan[1]]);
       return {
         unit: scan[2].toLowerCase() as "pcs" | "dus",
         exact: rows.length > 0,
@@ -747,7 +751,10 @@ export async function searchProducts(data: any) {
     const rank = relevanceCase(data.q, params);
     const orderBy = tokens.length ? `${rank}, nama, id` : `lower(btrim(kategori)), nama, id`;
     const rows = await db.query(
-      `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang, count(*) over() as total_count from products
+      `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang,
+        (select coalesce(sum(r.jumlah), 0)::int from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu') as pindah_menunggu,
+        (select r.diminta_nama from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_nama,
+        (select r.diminta_oleh from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_oleh, count(*) over() as total_count from products
        where ${cond}
        order by ${orderBy}
        limit $1 offset $${offsetN}`,
@@ -879,7 +886,10 @@ export async function listProducts(data: any) {
     const perPage = data.all ? 100000 : 15;
     const offset = (data.page - 1) * perPage;
     const rows = await db.query(
-      `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang
+      `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang,
+        (select coalesce(sum(r.jumlah), 0)::int from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu') as pindah_menunggu,
+        (select r.diminta_nama from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_nama,
+        (select r.diminta_oleh from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_oleh
        from products ${clause} order by ${order}${rel && !order.includes(rel) ? `, ${rel}` : ""}, lower(part_number) asc limit ${perPage} offset ${offset}`,
       rowParams,
     );
@@ -5718,8 +5728,9 @@ async function requireGudangView() {
 }
 
 /** Riwayat mutasi: Admin, Owner (lihat saja), dan staf yang diberi izin Stok Gudang. */
-function gudangRiwayatAllowed(me: Staff) {
-  return me.role === "Admin" || me.role === "Owner" || Boolean(me.canGudang);
+function gudangRiwayatAllowed(_me: Staff) {
+  // Semua akun boleh MELIHAT riwayat; mengubah/menghapus tetap hanya Admin (dicek di fungsi masing-masing).
+  return true;
 }
 
 /** Boleh menambah barang/stok dan mengambil dari gudang: Admin dan staf yang dipilih Admin. */
@@ -5954,13 +5965,48 @@ export async function gudangTambah(data: { productId: number; qty: number; unit:
   }
 }
 
-/** Ambil dari gudang: stok gudang berkurang, stok toko bertambah. */
+/** Pesan push ke Admin / pemohon untuk permintaan pindah stok. Gagal kirim tidak membatalkan data. */
+async function pushPindahReq(db: ChatDb, usernames: string[], id: number, title: string, body: string) {
+  if (!usernames.length) return;
+  try {
+    await Promise.race([
+      sendChatPush(db, usernames, { title, body, tag: `pindah-${id}`, target: "g:persetujuan", soft: true }),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
+  } catch {
+    /* notifikasi gagal tidak masalah; data tetap tersimpan */
+  }
+}
+
+/**
+ * Ambil dari gudang: stok gudang berkurang, stok toko bertambah.
+ * Admin: langsung dipindahkan. Staf yang diberi izin: hanya MENGAJUKAN; stok baru berpindah setelah Admin menyetujui.
+ */
 export async function gudangPindah(data: { productId: number; qty: number; unit: "base" | "alt"; catatan?: string }) {
   const me = await requireGudangOps();
   const c = await gudangQty(data?.productId, data?.qty, data?.unit);
   if (c.jumlah <= 0) throw new Error("Jumlah harus lebih dari 0.");
   const db = await sql();
   try {
+    if (me.role !== "Admin") {
+      const [g] = await db.query<{ stok: number }>(`select stok from gudang_items where product_id = $1`, [c.productId]);
+      if (!g) throw new Error("Barang ini belum ada di daftar gudang.");
+      if (c.jumlah > Number(g.stok)) throw new Error(`Stok gudang tidak cukup. Sisa ${gudangFmt(Number(g.stok), c.units)}.`);
+      const [ada] = await db.query<{ n: number }>(
+        `select count(*)::int as n from gudang_pindah_req where product_id = $1 and diminta_oleh = $2 and status = 'menunggu'`,
+        [c.productId, me.username],
+      );
+      if (Number(ada?.n ?? 0) > 0) throw new Error("Permintaan pindah untuk barang ini masih menunggu persetujuan Admin. Batalkan dulu kalau ingin mengubahnya.");
+      const [req] = await db.query<{ id: number }>(
+        `insert into gudang_pindah_req (product_id, jumlah, qty_input, satuan_input, catatan, diminta_oleh, diminta_nama)
+         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        [c.productId, c.jumlah, c.qty, c.unit, String(data?.catatan ?? "").trim().slice(0, 300), me.username, me.name],
+      );
+      await audit(me, `Stok Gudang ajukan pindah ke toko ${c.units.kode} ${c.units.nama}: ${gudangFmt(c.jumlah, c.units)} (menunggu Admin)`);
+      const admins = await db.query<{ username: string }>(`select username from staff where status = 'Aktif' and role = 'Admin'`);
+      await pushPindahReq(db, admins.map((a) => String(a.username)), Number(req.id), "Permintaan pindah stok", `${me.name}: ${c.units.nama} ${gudangFmt(c.jumlah, c.units)} dari gudang ke toko.`);
+      return { ok: true as const, menunggu: true as const, requestId: Number(req.id) };
+    }
     const [row] = await db.query<{ r: unknown }>(`select shop_gudang_pindah($1::jsonb) as r`, [
       JSON.stringify({
         productId: c.productId,
@@ -5970,13 +6016,160 @@ export async function gudangPindah(data: { productId: number; qty: number; unit:
         catatan: String(data?.catatan ?? ""),
         actor: me.username,
         actorName: me.name,
-        autoCek: me.role === "Admin",
+        autoCek: true,
       }),
     ]);
     const r = gudangJson<{ ok: boolean; alasan?: string; sisa?: number; stokGudang?: number; stokToko?: number }>(row?.r);
     if (!r?.ok) throw new Error(gudangFail(r ?? {}, c.units));
     await audit(me, `Stok Gudang ambil ke toko ${c.units.kode} ${c.units.nama}: ${gudangFmt(c.jumlah, c.units)}, sisa gudang ${gudangFmt(Number(r.stokGudang), c.units)}`);
+    return { ok: true as const, menunggu: false as const, stokGudang: Number(r.stokGudang), stokToko: Number(r.stokToko) };
+  } catch (error) {
+    throw new Error(cleanError(error));
+  }
+}
+
+function gudangReqRow(row: Record<string, unknown>) {
+  const u: GudangUnits = {
+    kode: String(row.kode ?? ""),
+    nama: String(row.nama ?? ""),
+    satuan: String(row.satuan ?? "Pcs"),
+    satuanAlt: String(row.satuan_alt ?? ""),
+    isiSatuanAlt: Number(row.isi_satuan_alt ?? 0),
+  };
+  const jumlah = Number(row.jumlah);
+  const stokGudang = Number(row.stok_gudang ?? 0);
+  const stokToko = Number(row.stok_toko ?? 0);
+  const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : "");
+  return {
+    id: Number(row.id),
+    productId: Number(row.product_id),
+    kode: u.kode,
+    nama: u.nama,
+    kodePajak: String(row.kode_pajak ?? ""),
+    partNumber: String(row.part_number ?? ""),
+    partNumbersAlt: String(row.part_numbers_alt ?? ""),
+    kategori: String(row.kategori ?? ""),
+    merek: String(row.merek ?? ""),
+    satuan: u.satuan,
+    satuanAlt: u.satuanAlt,
+    isiSatuanAlt: u.isiSatuanAlt,
+    jumlah,
+    jumlahLabel: gudangFmt(jumlah, u),
+    stokGudang,
+    stokToko,
+    stokGudangLabel: gudangFmt(stokGudang, u),
+    stokTokoLabel: gudangFmt(stokToko, u),
+    /** Stok gudang sekarang kurang dari yang diminta: Admin perlu mengurangi jumlah atau menolak. */
+    gudangKurang: String(row.status) === "menunggu" && jumlah > stokGudang,
+    catatan: String(row.catatan ?? ""),
+    status: String(row.status ?? "menunggu") as "menunggu" | "disetujui" | "ditolak" | "dibatalkan",
+    dimintaOleh: String(row.diminta_oleh ?? ""),
+    dimintaNama: String(row.diminta_nama ?? ""),
+    dimintaPada: iso(row.diminta_pada),
+    diprosesNama: String(row.diproses_nama ?? ""),
+    diprosesPada: iso(row.diproses_pada),
+    alasanTolak: String(row.alasan_tolak ?? ""),
+  };
+}
+
+const GUDANG_REQ_SELECT = `select r.*, p.kode, p.nama, p.kode_pajak, p.part_number, p.part_numbers_alt, p.kategori, p.merek, p.satuan, p.satuan_alt, p.isi_satuan_alt,
+       p.stok as stok_toko, coalesce(g.stok, 0) as stok_gudang
+     from gudang_pindah_req r
+     join products p on p.id = r.product_id
+     left join gudang_items g on g.product_id = r.product_id`;
+
+/** Permintaan pindah stok. Admin melihat semua; staf berizin hanya miliknya sendiri. */
+export async function gudangReqList() {
+  // Semua akun boleh melihat daftar permintaan; hanya Admin yang memproses, dan pemohon membatalkan miliknya sendiri.
+  const me = await requireGudangView();
+  const db = await sql();
+  const own = "";
+  const params: unknown[] = [];
+  const menunggu = await db.query<Record<string, unknown>>(
+    `${GUDANG_REQ_SELECT} where r.status = 'menunggu' ${own} order by r.diminta_pada asc, r.id asc`,
+    params,
+  );
+  const selesai = await db.query<Record<string, unknown>>(
+    `${GUDANG_REQ_SELECT} where r.status <> 'menunggu' ${own} order by coalesce(r.diproses_pada, r.diminta_pada) desc, r.id desc limit 30`,
+    params,
+  );
+  const tandai = (rows: Array<Record<string, unknown>>) => rows.map((r) => ({ ...gudangReqRow(r), milikSaya: String(r.diminta_oleh) === me.username }));
+  return { admin: me.role === "Admin", bisaAjukan: Boolean(me.canGudang), menunggu: tandai(menunggu), selesai: tandai(selesai) };
+}
+
+/** Jumlah permintaan yang menunggu (untuk penanda di tab). */
+export async function gudangReqCount() {
+  const me = await readStaff();
+  if (!me) return { menunggu: 0 };
+  const db = await sql();
+  const [row] = await db.query<{ n: number }>(`select count(*)::int as n from gudang_pindah_req where status = 'menunggu'`);
+  return { menunggu: Number(row?.n ?? 0) };
+}
+
+/** Admin menyetujui: stok dipindahkan saat itu juga (dicek ulang di database). jumlah boleh dikurangi, tidak boleh ditambah. */
+export async function gudangReqSetujui(data: { id: number; jumlah?: number }) {
+  const me = await requireGudangAdmin();
+  const id = Number(data?.id);
+  if (!Number.isInteger(id) || id <= 0) throw new Error("Permintaan tidak valid.");
+  const db = await sql();
+  try {
+    const [req] = await db.query<Record<string, unknown>>(`${GUDANG_REQ_SELECT} where r.id = $1`, [id]);
+    if (!req) throw new Error("Permintaan tidak ditemukan.");
+    const units = gudangReqRow(req);
+    const jumlah = data?.jumlah == null ? units.jumlah : Number(data.jumlah);
+    if (!Number.isInteger(jumlah) || jumlah <= 0 || jumlah > units.jumlah) throw new Error(`Jumlah persetujuan harus 1 sampai ${units.jumlahLabel}.`);
+    const [row] = await db.query<{ r: unknown }>(`select shop_gudang_req_setujui($1::jsonb) as r`, [
+      JSON.stringify({ id, jumlah, actor: me.username, actorName: me.name }),
+    ]);
+    const r = gudangJson<{ ok: boolean; alasan?: string; sisa?: number; stokGudang?: number; stokToko?: number }>(row?.r);
+    const u: GudangUnits = { kode: units.kode, nama: units.nama, satuan: units.satuan, satuanAlt: units.satuanAlt, isiSatuanAlt: units.isiSatuanAlt };
+    if (!r?.ok) throw new Error(gudangFail(r ?? {}, u) + " Permintaan tetap menunggu: kurangi jumlahnya atau tolak.");
+    await audit(me, `Stok Gudang setujui pindah ke toko ${units.kode} ${units.nama}: ${gudangFmt(jumlah, u)} (diajukan ${units.dimintaNama}), sisa gudang ${gudangFmt(Number(r.stokGudang), u)}`);
+    await pushPindahReq(db, [units.dimintaOleh], id, "Permintaan pindah stok disetujui", `${units.nama}: ${gudangFmt(jumlah, u)} sudah dipindah ke toko.`);
     return { ok: true as const, stokGudang: Number(r.stokGudang), stokToko: Number(r.stokToko) };
+  } catch (error) {
+    throw new Error(cleanError(error));
+  }
+}
+
+export async function gudangReqTolak(data: { id: number; alasan?: string }) {
+  const me = await requireGudangAdmin();
+  const id = Number(data?.id);
+  if (!Number.isInteger(id) || id <= 0) throw new Error("Permintaan tidak valid.");
+  const alasan = String(data?.alasan ?? "").trim().slice(0, 300);
+  const db = await sql();
+  try {
+    const [req] = await db.query<Record<string, unknown>>(
+      `update gudang_pindah_req set status = 'ditolak', diproses_oleh = $2, diproses_nama = $3, diproses_pada = now(), alasan_tolak = $4
+       where id = $1 and status = 'menunggu' returning id, product_id, diminta_oleh, jumlah`,
+      [id, me.username, me.name, alasan],
+    );
+    if (!req) throw new Error("Permintaan sudah diproses atau tidak ditemukan.");
+    const [p] = await db.query<{ nama: string }>(`select nama from products where id = $1`, [Number(req.product_id)]);
+    await audit(me, `Stok Gudang tolak permintaan pindah ke toko ${p?.nama ?? ""}${alasan ? `: ${alasan}` : ""}`);
+    await pushPindahReq(db, [String(req.diminta_oleh)], id, "Permintaan pindah stok ditolak", `${p?.nama ?? "Barang"}${alasan ? `: ${alasan}` : ""}`);
+    return { ok: true as const };
+  } catch (error) {
+    throw new Error(cleanError(error));
+  }
+}
+
+/** Pemohon membatalkan permintaannya sendiri selama masih menunggu (Admin boleh membatalkan milik siapa pun). */
+export async function gudangReqBatal(data: { id: number }) {
+  const me = await requireGudangOps();
+  const id = Number(data?.id);
+  if (!Number.isInteger(id) || id <= 0) throw new Error("Permintaan tidak valid.");
+  const db = await sql();
+  try {
+    const [req] = await db.query<{ id: number }>(
+      me.role === "Admin"
+        ? `update gudang_pindah_req set status = 'dibatalkan', diproses_oleh = $2, diproses_nama = $3, diproses_pada = now() where id = $1 and status = 'menunggu' returning id`
+        : `update gudang_pindah_req set status = 'dibatalkan', diproses_oleh = $2, diproses_nama = $3, diproses_pada = now() where id = $1 and status = 'menunggu' and diminta_oleh = $2 returning id`,
+      [id, me.username, me.name],
+    );
+    if (!req) throw new Error("Permintaan sudah diproses atau bukan milik Anda.");
+    await audit(me, `Stok Gudang batalkan permintaan pindah ke toko #${id}`);
+    return { ok: true as const };
   } catch (error) {
     throw new Error(cleanError(error));
   }

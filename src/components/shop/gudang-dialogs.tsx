@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowRightLeft, Search, Store, Warehouse, X } from "lucide-react";
+import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
@@ -458,8 +459,13 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
 
 /** Ambil dari gudang: stok gudang berkurang, stok toko bertambah. */
 export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: GudangItem; onClose: () => void; onDone: () => void; /** Saran jumlah dalam satuan dasar (mis. dari daftar Perlu Diambil). */ initialQty?: number }) {
-  const [qty, setQty] = useState(initialQty && initialQty > 0 ? String(initialQty) : "");
-  const [unit, setUnit] = useState<Unit>(initialQty && initialQty > 0 ? "base" : defaultUnit(item));
+  // Staf yang diberi izin hanya mengajukan; stok baru berpindah setelah Admin menyetujui.
+  const navigate = useNavigate();
+  const ajukan = useRouteContext({ from: "/_shop", select: (c) => (c as unknown as { me: { role: string } }).me.role !== "Admin" });
+  // Saran jumlah tidak boleh melebihi stok gudang.
+  const saranAwal = initialQty && initialQty > 0 ? Math.min(initialQty, item.stokGudang) : 0;
+  const [qty, setQty] = useState(saranAwal > 0 ? String(saranAwal) : "");
+  const [unit, setUnit] = useState<Unit>(saranAwal > 0 ? "base" : defaultUnit(item));
   const [catatan, setCatatan] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -479,7 +485,11 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
     setError("");
     try {
       const res = await gudangPindah({ data: { productId: item.productId, qty: Number(qty), unit, catatan } });
-      toast.success("Barang dipindahkan ke toko", { description: `${item.nama}: gudang ${fmt(res.stokGudang, item)}, toko ${fmt(res.stokToko, item)}` });
+      if (res.menunggu) {
+        toast.success("Permintaan dikirim ke Admin", { description: `${item.nama}: ${fmt(base, item)} menunggu persetujuan. Stok belum berubah.` });
+      } else {
+        toast.success("Barang dipindahkan ke toko", { description: `${item.nama}: gudang ${fmt(res.stokGudang, item)}, toko ${fmt(res.stokToko, item)}` });
+      }
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memindahkan barang.");
@@ -495,7 +505,7 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
       : { judul: "Siap Dipindahkan", box: "border-slate-200 bg-slate-50", teks: "text-slate-800", ikon: "text-slate-500", pesan: `Gudang memiliki ${fmt(item.stokGudang, item)}.` };
 
   return (
-    <Modal title="Pindahkan Stok ke Toko" wide onClose={onClose} hero={{ icon: <ArrowRightLeft className="size-6" />, subtitle: "Atur jumlah barang yang akan dipindahkan dari Gudang ke Toko" }}>
+    <Modal title={ajukan ? "Ajukan Pindah Stok ke Toko" : "Pindahkan Stok ke Toko"} wide onClose={onClose} hero={{ icon: <ArrowRightLeft className="size-6" />, subtitle: ajukan ? "Permintaan dikirim ke Admin. Stok berpindah setelah disetujui." : "Atur jumlah barang yang akan dipindahkan dari Gudang ke Toko" }}>
       <form onSubmit={(event) => void submit(event)}>
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <ItemIdentity item={item} />
@@ -534,7 +544,7 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
           ) : null}
           {valid ? (
             <p className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900">
-              Setelah dipindahkan: Gudang <b>{fmt(sesudahGudang, item)}</b> | Toko <b>{fmt(sesudahToko, item)}</b>
+              {ajukan ? "Jika disetujui Admin" : "Setelah dipindahkan"}: Gudang <b>{fmt(sesudahGudang, item)}</b> | Toko <b>{fmt(sesudahToko, item)}</b>
             </p>
           ) : null}
           <Field label="Catatan (opsional)">
@@ -562,13 +572,17 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
           </div>
         </div>
 
+        {ajukan ? <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Stok belum berubah sampai Admin menyetujui. Admin akan mendapat notifikasi dan Anda diberi tahu hasilnya.</p> : null}
         <ErrorLine text={error} />
+        <button type="button" onClick={() => { onClose(); void navigate({ to: "/gudang", search: { tab: "perlu" } }); }} className="mt-3 text-xs font-bold text-blue-700 underline-offset-2 hover:underline">
+          Lihat semua yang perlu diambil
+        </button>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50">
             <X className="size-4" aria-hidden />Batal
           </button>
-          <PrimaryButton type="submit" disabled={busy}>
-            <ArrowRightLeft className="size-4" aria-hidden />{busy ? "Memindahkan..." : "Pindahkan Sekarang"}
+          <PrimaryButton type="submit" disabled={busy || melebihi || (qty !== "" && !valid)}>
+            <ArrowRightLeft className="size-4" aria-hidden />{busy ? (ajukan ? "Mengirim..." : "Memindahkan...") : ajukan ? "Ajukan ke Admin" : "Pindahkan Sekarang"}
           </PrimaryButton>
         </div>
       </form>

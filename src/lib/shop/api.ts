@@ -1298,6 +1298,37 @@ export const gudangPindah = createServerFn({ method: "POST" })
     return run(data);
   });
 
+export const gudangReqList = createServerFn({ method: "GET" }).handler(async () => {
+  const { gudangReqList: run } = await import("./logic.server");
+  return run();
+});
+
+export const gudangReqCount = createServerFn({ method: "GET" }).handler(async () => {
+  const { gudangReqCount: run } = await import("./logic.server");
+  return run();
+});
+
+export const gudangReqSetujui = createServerFn({ method: "POST" })
+  .validator((input: { id: number; jumlah?: number }) => ({ id: Number(input?.id), jumlah: input?.jumlah == null ? undefined : Number(input.jumlah) }))
+  .handler(async ({ data }) => {
+    const { gudangReqSetujui: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const gudangReqTolak = createServerFn({ method: "POST" })
+  .validator((input: { id: number; alasan?: string }) => ({ id: Number(input?.id), alasan: String(input?.alasan ?? "") }))
+  .handler(async ({ data }) => {
+    const { gudangReqTolak: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const gudangReqBatal = createServerFn({ method: "POST" })
+  .validator((input: { id: number }) => ({ id: Number(input?.id) }))
+  .handler(async ({ data }) => {
+    const { gudangReqBatal: run } = await import("./logic.server");
+    return run(data);
+  });
+
 export const gudangSetor = createServerFn({ method: "POST" })
   .validator(gudangQtyInput)
   .handler(async ({ data }) => {

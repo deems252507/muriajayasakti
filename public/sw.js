@@ -63,6 +63,11 @@ self.addEventListener("notificationclick", (event) => {
           return;
         }
       }
+      if (target === "g:persetujuan") {
+        // Permintaan pindah stok Gudang -> Toko: buka tab Persetujuan.
+        await self.clients.openWindow("/gudang?tab=persetujuan");
+        return;
+      }
       if (target.indexOf("r:") === 0) {
         // Alokasi faktur: buka faktur yang dimaksud (r:ID).
         await self.clients.openWindow("/alokasi?faktur=" + encodeURIComponent(target.slice(2)));

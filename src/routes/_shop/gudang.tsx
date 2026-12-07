@@ -4,17 +4,18 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AmbilDialog, EditLogDialog, ItemIdentity, SesuaikanDialog, SetorDialog, TambahDialog, fmt } from "@/components/shop/gudang-dialogs";
 import { GudangHitungDialog } from "@/components/shop/gudang-hitung";
+import { PersetujuanTab } from "@/components/shop/gudang-persetujuan";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
 import { PageBar } from "@/components/shop/page-bar";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
-import { gudangCek, gudangHapusItem, gudangHapusLog, gudangList, gudangLogs, gudangPerluDiambil } from "@/lib/shop/api";
+import { gudangCek, gudangHapusItem, gudangHapusLog, gudangList, gudangLogs, gudangPerluDiambil, gudangReqCount } from "@/lib/shop/api";
 import { printSuratMutasi } from "@/lib/shop/print";
 import { formatQtyPack, when } from "@/lib/shop/format";
 import type { GudangItem, GudangLog } from "@/lib/shop/types";
 
-type Tab = "stok" | "riwayat" | "perlu";
+type Tab = "stok" | "riwayat" | "perlu" | "persetujuan";
 type ListData = Awaited<ReturnType<typeof gudangList>>;
 type LogData = Awaited<ReturnType<typeof gudangLogs>>;
 
@@ -25,8 +26,8 @@ const asId = (value: unknown) => {
 
 export const Route = createFileRoute("/_shop/gudang")({
   // ?tab=riwayat membuka riwayat; ?hid=ID menyaring riwayat satu barang.
-  validateSearch: (search: Record<string, unknown>): { tab?: "riwayat" | "perlu"; hid?: number } => ({
-    tab: search.tab === "riwayat" || search.tab === "perlu" ? search.tab : undefined,
+  validateSearch: (search: Record<string, unknown>): { tab?: "riwayat" | "perlu" | "persetujuan"; hid?: number } => ({
+    tab: search.tab === "riwayat" || search.tab === "perlu" || search.tab === "persetujuan" ? search.tab : undefined,
     hid: asId(search.hid),
   }),
   component: GudangPage,
@@ -48,8 +49,18 @@ function GudangPage() {
   const me = Route.useRouteContext().me;
   const navigate = useNavigate();
   // Akun yang hanya boleh melihat (tanpa izin Stok Gudang) hanya mendapat daftar stok, seperti Daftar Sparepart.
-  const showRiwayat = me.role === "Admin" || me.role === "Owner" || Boolean(me.canGudang);
-  const tab: Tab = showRiwayat ? (tabParam ?? "stok") : "stok";
+  // Semua akun boleh melihat semua tab (hanya melihat); tombol aksi muncul sesuai izin masing-masing.
+  const showRiwayat = true;
+  const bisaPersetujuan = true;
+  const tabAwal: Tab = tabParam === "persetujuan" && !bisaPersetujuan ? "stok" : (tabParam ?? "stok");
+  // "Perlu Diambil" boleh dilihat semua akun (hanya melihat); Riwayat dan Persetujuan hanya untuk yang berhak.
+  const tab: Tab = tabAwal === "perlu" || showRiwayat ? tabAwal : "stok";
+  const [jumlahMenunggu, setJumlahMenunggu] = useState(0);
+  const muatJumlah = useCallback(() => {
+    if (!bisaPersetujuan) return;
+    void gudangReqCount().then((r) => setJumlahMenunggu(r.menunggu)).catch(() => undefined);
+  }, [bisaPersetujuan]);
+  useEffect(() => { muatJumlah(); }, [muatJumlah, tab]);
   const goTab = (next: Tab) => void navigate({ to: "/gudang", search: next === "stok" ? {} : { tab: next } });
 
   return (
@@ -64,12 +75,12 @@ function GudangPage() {
             <p className="text-xs text-slate-600">Penyimpanan stok berlebih. Barang diambil ke toko, stok toko di Daftar Sparepart langsung bertambah.</p>
           </div>
         </div>
-        {showRiwayat ? (
-        <div role="tablist" aria-label="Menu Stok Gudang" className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+        <div role="tablist" aria-label="Menu Stok Gudang" className={`mt-3 grid gap-1 rounded-xl bg-slate-100 p-1 ${bisaPersetujuan ? "grid-cols-2 sm:grid-cols-4" : showRiwayat ? "grid-cols-3" : "grid-cols-2"}`}>
           {([
             { key: "stok", label: "Stok Gudang" },
             { key: "perlu", label: "Perlu Diambil" },
-            { key: "riwayat", label: "Riwayat Mutasi" },
+            ...(showRiwayat ? [{ key: "riwayat" as Tab, label: "Riwayat Mutasi" }] : []),
+            ...(bisaPersetujuan ? [{ key: "persetujuan" as Tab, label: "Persetujuan" }] : []),
           ] as Array<{ key: Tab; label: string }>).map((t) => (
             <button
               key={t.key}
@@ -80,12 +91,12 @@ function GudangPage() {
               className={`h-11 rounded-lg text-sm font-bold transition ${tab === t.key ? "bg-white text-accent shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
             >
               {t.label}
+              {t.key === "persetujuan" && jumlahMenunggu > 0 ? <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">{jumlahMenunggu}</span> : null}
             </button>
           ))}
         </div>
-        ) : null}
       </Panel>
-      {tab === "perlu" ? <PerluTab /> : tab === "stok" ? <StokTab canHistory={showRiwayat} onHistory={(id) => void navigate({ to: "/gudang", search: { tab: "riwayat", hid: id } })} /> : <RiwayatTab hid={hid} onClearHid={() => void navigate({ to: "/gudang", search: { tab: "riwayat" }, replace: true })} />}
+      {tab === "persetujuan" ? <PersetujuanTab onChanged={muatJumlah} /> : tab === "perlu" ? <PerluTab /> : tab === "stok" ? <StokTab canHistory={showRiwayat} onHistory={(id) => void navigate({ to: "/gudang", search: { tab: "riwayat", hid: id } })} /> : <RiwayatTab hid={hid} onClearHid={() => void navigate({ to: "/gudang", search: { tab: "riwayat" }, replace: true })} />}
     </div>
   );
 }
