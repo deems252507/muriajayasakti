@@ -54,6 +54,7 @@ function ManualPage() {
   const price = useCustomPrice();
   const [busy, setBusy] = useState(false);
   const [justAdded, setJustAdded] = useState<{ key: string; n: number } | null>(null);
+  const opsiSiap = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const qtyRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -62,10 +63,18 @@ function ManualPage() {
     const timer = setTimeout(() => void searchProducts({ data: { q, kategori, merek } }).then((res) => { setHits(res.items); paging.setTotal(res.total); }).catch((error: Error) => toast.error(error.message)), 160);
     return () => clearTimeout(timer);
   }, [q, kategori, merek]);
-  // Pilihan merek mengikuti kategori yang dipilih (kategori OLI -> hanya merek yang ada di OLI).
+  // Pilihan merek mengikuti kategori yang dipilih DAN kata cari (cari part number -> hanya merek barang itu).
   useEffect(() => {
-    void listFilterBarang({ data: { kategori } }).then(setOpsi).catch(() => undefined);
-  }, [kategori]);
+    const timer = setTimeout(() => void listFilterBarang({ data: { kategori, q } }).then((res) => { opsiSiap.current = true; setOpsi(res); }).catch(() => undefined), 160);
+    return () => clearTimeout(timer);
+  }, [kategori, q]);
+  // Merek terpilih yang tidak ada lagi di hasil pencarian dibuang dari pilihan.
+  useEffect(() => {
+    if (!opsiSiap.current) return;
+    const ada = new Set(opsi.mereks.map((m) => m.toLowerCase()));
+    if (opsi.adaTanpaMerek) ada.add("tanpa merek");
+    setMerek((prev) => { const next = prev.filter((m) => ada.has(m.toLowerCase())); return next.length === prev.length ? prev : next; });
+  }, [opsi]);
   useEffect(() => { setActiveHit(0); }, [hits]);
   useEffect(() => {
     if (me.role === "Owner" || me.role === "Kasir") return;

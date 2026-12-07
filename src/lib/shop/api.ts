@@ -158,7 +158,7 @@ export const listMasters = createServerFn({ method: "GET" })
   });
 
 export const listFilterBarang = createServerFn({ method: "GET" })
-  .validator((input: { kategori?: string[] }) => ({ kategori: Array.isArray(input?.kategori) ? input.kategori.map((v) => String(v)) : [] }))
+  .validator((input: { kategori?: string[]; q?: string }) => ({ kategori: Array.isArray(input?.kategori) ? input.kategori.map((v) => String(v)) : [], q: String(input?.q ?? "").trim() }))
   .handler(async ({ data }) => {
     const { listFilterBarang: run } = await import("./logic.server");
     return run(data);

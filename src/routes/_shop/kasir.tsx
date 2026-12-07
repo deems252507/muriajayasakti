@@ -7,10 +7,11 @@ import { toast } from "sonner";
 import { AmbilDialog } from "@/components/shop/gudang-dialogs";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { GUDANG_HINT_BUTTON_HABIS, GUDANG_HINT_CLASS } from "@/components/shop/stock-table";
-import { checkout, listMasters, listPartners, listShifts, savePartner, saveProduct, searchProducts } from "@/lib/shop/api";
+import { checkout, listFilterBarang, listMasters, listPartners, listShifts, savePartner, saveProduct, searchProducts } from "@/lib/shop/api";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 import { useCustomPrice, type CustomLine } from "@/lib/shop/custom-price";
 import { printSaleReceipt } from "@/lib/shop/print";
+import { MultiFilter } from "@/components/shop/multi-filter";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import type { Bank, Partner, Product, Shift } from "@/lib/shop/types";
 
@@ -47,7 +48,12 @@ function KasirPage() {
   const [banks, setBanks] = useState<Bank[]>([]);
   const [q, setQ] = usePersistedState("kasir:q", "");
   const [hits, setHits] = useState<Product[]>([]);
-  const paging = useSearchPaging(q, hits, setHits);
+  const [kategori, setKategori] = usePersistedState<string[]>("kasir:kategori", []);
+  const [merek, setMerek] = usePersistedState<string[]>("kasir:merek", []);
+  const [opsi, setOpsi] = useState<{ categories: string[]; mereks: string[]; adaTanpaMerek: boolean }>({ categories: [], mereks: [], adaTanpaMerek: false });
+  const opsiSiap = useRef(false);
+  const adaFilter = kategori.length > 0 || merek.length > 0;
+  const paging = useSearchPaging(q, hits, setHits, { kategori, merek });
   const [cart, setCart] = usePersistedState<CartLine[]>("kasir:cart", []);
   const [customer, setCustomer] = usePersistedState("kasir:customer", "Umum");
   const [metode, setMetode] = usePersistedState("kasir:metode", "Tunai");
@@ -108,12 +114,14 @@ function KasirPage() {
   }, []);
 
   useEffect(() => {
-    if (q.trim().length < 1) {
+    if (q.trim().length < 1 && !adaFilter) {
       setHits([]);
+      paging.setTotal(0);
       return;
     }
     const timer = setTimeout(() => {
-      void searchProducts({ data: { q } }).then((res) => {
+      // Hasil scan barcode selalu dicari tanpa filter supaya barang tidak "hilang" karena filter yang masih aktif.
+      void searchProducts({ data: scanLike.current ? { q } : { q, kategori, merek } }).then((res) => {
         // Popup konfirmasi otomatis hanya untuk hasil scan (kode-pcs/dus atau kode/PN persis).
         // Mengetik kode pajak (mis. "S") atau nama barang tidak memicu popup.
         if (res.items[0] && scanLike.current && (res.unit || (res.exact && !/\s/.test(q)))) {
@@ -129,7 +137,19 @@ function KasirPage() {
       });
     }, /[\s]/.test(q) ? 160 : 40);
     return () => clearTimeout(timer);
-  }, [q, searchTick]);
+  }, [q, searchTick, kategori, merek]);
+  // Pilihan merek mengikuti kategori dan kata cari (cari part number -> hanya merek barang itu).
+  useEffect(() => {
+    const timer = setTimeout(() => void listFilterBarang({ data: { kategori, q } }).then((res) => { opsiSiap.current = true; setOpsi(res); }).catch(() => undefined), 160);
+    return () => clearTimeout(timer);
+  }, [kategori, q]);
+  // Merek terpilih yang tidak ada lagi di hasil pencarian dibuang dari pilihan.
+  useEffect(() => {
+    if (!opsiSiap.current) return;
+    const ada = new Set(opsi.mereks.map((m) => m.toLowerCase()));
+    if (opsi.adaTanpaMerek) ada.add("tanpa merek");
+    setMerek((prev) => { const next = prev.filter((m) => ada.has(m.toLowerCase())); return next.length === prev.length ? prev : next; });
+  }, [opsi]);
 
   useEffect(() => {
     if (!camera) return;
@@ -310,6 +330,11 @@ function KasirPage() {
             }).catch((err: Error) => toast.error(err.message));
           }}
         />
+        </div>
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1"><MultiFilter allLabel="Semua Kategori" noun="kategori" options={opsi.categories} value={kategori} onChange={setKategori} /></div>
+          <div className="min-w-0 flex-1"><MultiFilter allLabel="Semua Merek" noun="merek" options={opsi.mereks} extraOption={opsi.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={setMerek} /></div>
+          {adaFilter ? <button type="button" className="h-11 shrink-0 rounded-lg border border-line bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => { setKategori([]); setMerek([]); }}>Reset filter</button> : null}
         </div>
         {camera ? (
           <div className="relative mt-3 overflow-hidden rounded-lg bg-slate-900">

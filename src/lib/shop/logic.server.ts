@@ -811,18 +811,6 @@ export async function listProducts(data: any) {
       params.push(categories);
       where.push(`lower(btrim(kategori)) = any($${params.length}::text[])`);
     }
-    // Filter merek (boleh lebih dari satu, mis. Toyota + Daihatsu). "Tanpa Merek" = barang yang kolom mereknya kosong.
-    const mereks: string[] = Array.isArray(data.merek) ? data.merek.map((v: unknown) => String(v).trim().toLowerCase()).filter(Boolean) : [];
-    if (mereks.length) {
-      const named = mereks.filter((v) => v !== "tanpa merek");
-      const ors: string[] = [];
-      if (named.length) {
-        params.push(named);
-        ors.push(`lower(btrim(merek)) = any($${params.length}::text[])`);
-      }
-      if (mereks.includes("tanpa merek")) ors.push(`btrim(coalesce(merek, '')) = ''`);
-      where.push(`(${ors.join(" or ")})`);
-    }
     // Filter harga jual: "45" atau "45.000" -> Rp 45.000; "45-60" -> Rp 45.000 s/d 60.000.
     // Angka di bawah 1.000 dianggap ribuan (45 = 45.000), tapi harga persis 45 juga tetap ikut.
     const hargaRange = parseHargaFilter(data.harga);
@@ -843,6 +831,22 @@ export async function listProducts(data: any) {
     const sorts: string[] = data.sorts?.length ? data.sorts : [data.sort || "nama"];
     if (sorts.includes("pajak")) {
       where.push(`(pajak_status = 'Pajak' or btrim(coalesce(kode_pajak, '')) <> '')`);
+    }
+    // Pilihan merek di dropdown = merek yang ADA di hasil pencarian/filter saat ini (kata cari, kategori, harga, status, dll),
+    // tanpa filter merek itu sendiri supaya bisa centang beberapa merek sekaligus.
+    const optWhere = [...where];
+    const optParams = [...params];
+    // Filter merek (boleh lebih dari satu, mis. Toyota + Daihatsu). "Tanpa Merek" = barang yang kolom mereknya kosong.
+    const mereks: string[] = Array.isArray(data.merek) ? data.merek.map((v: unknown) => String(v).trim().toLowerCase()).filter(Boolean) : [];
+    if (mereks.length) {
+      const named = mereks.filter((v) => v !== "tanpa merek");
+      const ors: string[] = [];
+      if (named.length) {
+        params.push(named);
+        ors.push(`lower(btrim(merek)) = any($${params.length}::text[])`);
+      }
+      if (mereks.includes("tanpa merek")) ors.push(`btrim(coalesce(merek, '')) = ''`);
+      where.push(`(${ors.join(" or ")})`);
     }
     const clause = where.length ? `where ${where.join(" and ")}` : "";
     // Kata kunci: di dalam tiap kategori, barang yang paling cocok didahulukan (lihat relevanceCase). Parameter relevansi
@@ -887,21 +891,20 @@ export async function listProducts(data: any) {
        ) cats
        order by lower(kategori)`,
     );
-    // Pilihan merek mengikuti kategori yang dipilih (kategori B/M KIT -> hanya merek yang ada di B/M KIT).
-    const katParams: unknown[] = [];
-    const katWhere = categories.length ? (katParams.push(categories), `and lower(btrim(kategori)) = any($1::text[])`) : "";
+    // Pilihan merek mengikuti hasil pencarian/filter saat ini (mis. cari "90311-T0011" -> hanya merek barang itu).
+    const optClause = optWhere.length ? `and ${optWhere.join(" and ")}` : "";
     const mereksAll = await db.query<{ merek: string }>(
       `select merek from (
          select distinct btrim(merek) as merek
          from products
-         where btrim(coalesce(merek, '')) <> '' ${katWhere}
+         where btrim(coalesce(merek, '')) <> '' ${optClause}
        ) m
        order by lower(merek)`,
-      katParams,
+      optParams,
     );
     const [tanpa] = await db.query<{ n: number }>(
-      `select count(*)::int as n from products where btrim(coalesce(merek, '')) = '' ${katWhere}`,
-      katParams,
+      `select count(*)::int as n from products where btrim(coalesce(merek, '')) = '' ${optClause}`,
+      optParams,
     );
     return {
       total: Number(countRow?.n ?? 0),
@@ -1269,15 +1272,27 @@ export async function listFilterBarang(data: any) {
   const cats = await db.query<{ kategori: string }>(
     `select distinct btrim(kategori) as kategori from products where btrim(coalesce(kategori, '')) <> '' order by 1`,
   );
-  const katParams: unknown[] = [];
-  const katWhere = categories.length ? (katParams.push(categories), `and lower(btrim(kategori)) = any($1::text[])`) : "";
+  // Pilihan merek mengikuti kategori DAN kata cari (sama seperti pencarian barang), supaya hanya merek yang ada di hasil yang tampil.
+  const optParams: unknown[] = [];
+  const optWhere: string[] = [];
+  for (const token of String(data?.q ?? "").split(/\s+/).filter(Boolean)) {
+    optParams.push(`%${token}%`);
+    optWhere.push(
+      `(nama ilike $${optParams.length} or part_number ilike $${optParams.length} or part_numbers_alt ilike $${optParams.length} or kode ilike $${optParams.length} or merek ilike $${optParams.length} or kode_pajak ilike $${optParams.length} or kategori ilike $${optParams.length})`,
+    );
+  }
+  if (categories.length) {
+    optParams.push(categories);
+    optWhere.push(`lower(btrim(kategori)) = any($${optParams.length}::text[])`);
+  }
+  const optClause = optWhere.length ? `and ${optWhere.join(" and ")}` : "";
   const mereksAll = await db.query<{ merek: string }>(
-    `select merek from (select distinct btrim(merek) as merek from products where btrim(coalesce(merek, '')) <> '' ${katWhere}) m order by lower(merek)`,
-    katParams,
+    `select merek from (select distinct btrim(merek) as merek from products where btrim(coalesce(merek, '')) <> '' ${optClause}) m order by lower(merek)`,
+    optParams,
   );
   const [tanpa] = await db.query<{ n: number }>(
-    `select count(*)::int as n from products where btrim(coalesce(merek, '')) = '' ${katWhere}`,
-    katParams,
+    `select count(*)::int as n from products where btrim(coalesce(merek, '')) = '' ${optClause}`,
+    optParams,
   );
   return {
     categories: cats.map((row) => String(row.kategori ?? "")).filter(Boolean),
