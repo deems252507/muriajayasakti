@@ -7016,6 +7016,19 @@ export async function alokasiInbox() {
 /** Barang yang stok tokonya sudah di bawah (atau sama dengan) stok minimum tetapi masih ada di gudang.
  *  Saran jumlah: isi toko sampai 2x stok minimum, paling banyak sebesar stok gudang (satuan dasar). */
 const GUDANG_PERLU_PER_PAGE = 12;
+/** Jumlah barang yang perlu diambil dari gudang (untuk tanda di tab). Aturannya sama dengan daftar Perlu Diambil. Boleh dilihat semua akun. */
+export async function gudangPerluCount() {
+  const me = await readStaff();
+  if (!me) return { habis: 0, menipis: 0 };
+  const db = await sql();
+  const [cnt] = await db.query<{ habis: number; menipis: number }>(
+    `select (count(*) filter (where p.stok <= 0))::int as habis, (count(*) filter (where p.stok > 0))::int as menipis
+     from gudang_items g join products p on p.id = g.product_id
+     where g.stok > 0 and p.stok_min > 0 and p.stok <= p.stok_min`,
+  );
+  return { habis: Number(cnt?.habis ?? 0), menipis: Number(cnt?.menipis ?? 0) };
+}
+
 export async function gudangPerluDiambil(data: { q?: string; page?: number; status?: string }) {
   const me = await requireGudangView();
   const db = await sql();

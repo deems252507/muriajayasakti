@@ -1298,6 +1298,11 @@ export const gudangPindah = createServerFn({ method: "POST" })
     return run(data);
   });
 
+export const gudangPerluCount = createServerFn({ method: "GET" }).handler(async () => {
+  const { gudangPerluCount: run } = await import("./logic.server");
+  return run();
+});
+
 export const gudangReqList = createServerFn({ method: "GET" }).handler(async () => {
   const { gudangReqList: run } = await import("./logic.server");
   return run();

@@ -10,7 +10,7 @@ import { PageBar } from "@/components/shop/page-bar";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
-import { gudangCek, gudangHapusItem, gudangHapusLog, gudangList, gudangLogs, gudangPerluDiambil, gudangReqCount } from "@/lib/shop/api";
+import { gudangCek, gudangHapusItem, gudangHapusLog, gudangList, gudangLogs, gudangPerluCount, gudangPerluDiambil, gudangReqCount } from "@/lib/shop/api";
 import { printSuratMutasi } from "@/lib/shop/print";
 import { formatQtyPack, when } from "@/lib/shop/format";
 import type { GudangItem, GudangLog } from "@/lib/shop/types";
@@ -56,11 +56,20 @@ function GudangPage() {
   // "Perlu Diambil" boleh dilihat semua akun (hanya melihat); Riwayat dan Persetujuan hanya untuk yang berhak.
   const tab: Tab = tabAwal === "perlu" || showRiwayat ? tabAwal : "stok";
   const [jumlahMenunggu, setJumlahMenunggu] = useState(0);
+  // Tanda di tab Perlu Diambil: merah = ada barang toko habis (gudang masih ada), kuning = hanya menipis.
+  const [perlu, setPerlu] = useState({ habis: 0, menipis: 0 });
   const muatJumlah = useCallback(() => {
-    if (!bisaPersetujuan) return;
-    void gudangReqCount().then((r) => setJumlahMenunggu(r.menunggu)).catch(() => undefined);
+    if (bisaPersetujuan) void gudangReqCount().then((r) => setJumlahMenunggu(r.menunggu)).catch(() => undefined);
+    void gudangPerluCount().then((r) => setPerlu({ habis: r.habis, menipis: r.menipis })).catch(() => undefined);
   }, [bisaPersetujuan]);
   useEffect(() => { muatJumlah(); }, [muatJumlah, tab]);
+  // Angka ikut diperbarui saat Admin kembali ke halaman ini dari tab/aplikasi lain.
+  useEffect(() => {
+    const onShow = () => { if (document.visibilityState === "visible") muatJumlah(); };
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+    return () => { document.removeEventListener("visibilitychange", onShow); window.removeEventListener("focus", onShow); };
+  }, [muatJumlah]);
   const goTab = (next: Tab) => void navigate({ to: "/gudang", search: next === "stok" ? {} : { tab: next } });
 
   return (
@@ -91,12 +100,19 @@ function GudangPage() {
               className={`h-11 rounded-lg text-sm font-bold transition ${tab === t.key ? "bg-white text-accent shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
             >
               {t.label}
+              {t.key === "perlu" && perlu.habis > 0 ? (
+                <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white" title={`${perlu.habis} barang stok tokonya habis, gudang masih ada`} aria-label={`${perlu.habis} barang toko habis, gudang masih ada`}>
+                  <span className="size-1.5 animate-pulse rounded-full bg-white" aria-hidden />{perlu.habis}
+                </span>
+              ) : t.key === "perlu" && perlu.menipis > 0 ? (
+                <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-950" title={`${perlu.menipis} barang menipis, gudang masih ada`} aria-label={`${perlu.menipis} barang menipis, gudang masih ada`}>{perlu.menipis}</span>
+              ) : null}
               {t.key === "persetujuan" && jumlahMenunggu > 0 ? <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">{jumlahMenunggu}</span> : null}
             </button>
           ))}
         </div>
       </Panel>
-      {tab === "persetujuan" ? <PersetujuanTab onChanged={muatJumlah} /> : tab === "perlu" ? <PerluTab /> : tab === "stok" ? <StokTab canHistory={showRiwayat} onHistory={(id) => void navigate({ to: "/gudang", search: { tab: "riwayat", hid: id } })} /> : <RiwayatTab hid={hid} onClearHid={() => void navigate({ to: "/gudang", search: { tab: "riwayat" }, replace: true })} />}
+      {tab === "persetujuan" ? <PersetujuanTab onChanged={muatJumlah} /> : tab === "perlu" ? <PerluTab onLoaded={muatJumlah} /> : tab === "stok" ? <StokTab canHistory={showRiwayat} onHistory={(id) => void navigate({ to: "/gudang", search: { tab: "riwayat", hid: id } })} /> : <RiwayatTab hid={hid} onClearHid={() => void navigate({ to: "/gudang", search: { tab: "riwayat" }, replace: true })} />}
     </div>
   );
 }
@@ -573,7 +589,7 @@ function RiwayatTab({ hid, onClearHid }: { hid?: number; onClearHid: () => void 
 type PerluData = Awaited<ReturnType<typeof gudangPerluDiambil>>;
 
 /** Barang yang stok tokonya sudah di bawah minimum tetapi masih ada di gudang. Saran: isi toko sampai 2x stok minimum. */
-function PerluTab() {
+function PerluTab({ onLoaded }: { onLoaded?: () => void }) {
   const [q, setQ] = useState("");
   const dq = useDebounced(q.trim());
   const [status, setStatus] = useState<"" | "habis" | "menipis">("");
@@ -591,10 +607,11 @@ function PerluTab() {
     let alive = true;
     setLoading(true);
     void gudangPerluDiambil({ data: { q: dq, page, status } })
-      .then((res) => { if (alive) { setData(res); setError(""); } })
+      .then((res) => { if (alive) { setData(res); setError(""); onLoaded?.(); } })
       .catch((err: Error) => alive && setError(err.message))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageReady, dq, page, status, tick]);
 
   const filters: Array<["" | "habis" | "menipis", string, number | null, string]> = [
