@@ -113,7 +113,9 @@ export function ItemComments({ kind, refId, label, locate, onClose, onChanged }:
 
   async function remove(c: Comment) {
     const hasReplies = c.parentId == null && repliesOf(c.id).length > 0;
-    if (!(await confirmDialog(hasReplies ? "Hapus komentar ini beserta semua balasannya?" : (c.mine ? "Hapus komentar ini?" : `Hapus komentar milik ${c.authorName}?`), { title: "Hapus komentar?", danger: true }))) return;
+    const preview = `${c.authorName}: ${c.body.slice(0, 80)}${c.body.length > 80 ? "..." : ""}`;
+    const msg = `${hasReplies ? "Hapus komentar ini beserta semua balasannya" : c.mine ? "Hapus komentar ini" : `Hapus komentar milik ${c.authorName}`}? ${preview}. Hapus tidak bisa dibatalkan. Kalau hanya sudah beres, lebih baik pakai "Tandai selesai" supaya riwayatnya tetap ada.`;
+    if (!(await confirmDialog(msg, { title: "Yakin hapus komentar ini?", danger: true, confirmText: "Ya, hapus", cancelText: "Batal, simpan dulu" }))) return;
     void itemCommentDelete({ data: { id: c.id } })
       .then(() => { if (replyTo?.id === c.id) setReplyTo(null); load(); onChanged(); })
       .catch((e: Error) => toast.error(e.message));

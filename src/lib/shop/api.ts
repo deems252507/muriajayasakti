@@ -1007,9 +1007,30 @@ export const itemCommentInbox = createServerFn({ method: "GET" })
   });
 
 export const itemCommentHistory = createServerFn({ method: "GET" })
-  .validator((input: { scope: string; q?: string; kind?: string }) => ({ scope: String(input?.scope ?? "mine"), q: String(input?.q ?? ""), kind: String(input?.kind ?? "") }))
+  .validator((input: { scope: string; q?: string; kind?: string; status?: string }) => ({ scope: String(input?.scope ?? "mine"), q: String(input?.q ?? ""), kind: String(input?.kind ?? ""), status: String(input?.status ?? "") }))
   .handler(async ({ data }) => {
     const { itemCommentHistory: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const itemCommentResolveTarget = createServerFn({ method: "POST" })
+  .validator((input: { kind: string; ref: string }) => ({ kind: String(input?.kind ?? ""), ref: String(input?.ref ?? "") }))
+  .handler(async ({ data }) => {
+    const { itemCommentResolveTarget: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const itemCommentDeleteTarget = createServerFn({ method: "POST" })
+  .validator((input: { kind: string; ref: string; onlyDone?: boolean }) => ({ kind: String(input?.kind ?? ""), ref: String(input?.ref ?? ""), onlyDone: Boolean(input?.onlyDone) }))
+  .handler(async ({ data }) => {
+    const { itemCommentDeleteTarget: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const itemCommentPurgeDone = createServerFn({ method: "POST" })
+  .validator((input: { kind?: string }) => ({ kind: String(input?.kind ?? "") }))
+  .handler(async ({ data }) => {
+    const { itemCommentPurgeDone: run } = await import("./logic.server");
     return run(data);
   });
 

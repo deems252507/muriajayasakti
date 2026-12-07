@@ -1,12 +1,12 @@
 import { useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
-import { MessageSquare, MessageSquareText, X } from "lucide-react";
-import { Check } from "lucide-react";
+import { Check, MessageSquare, MessageSquareText, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ItemComments } from "@/components/shop/item-comments";
 import { dateTime } from "@/components/shop/chat-time";
-import { itemCommentHistory, itemCommentSummary, itemCommentTagged } from "@/lib/shop/api";
+import { confirmDialog } from "@/lib/confirm";
+import { itemCommentDelete, itemCommentDeleteTarget, itemCommentHistory, itemCommentPurgeDone, itemCommentResolve, itemCommentResolveTarget, itemCommentSummary, itemCommentTagged } from "@/lib/shop/api";
 
 export type CommentTarget = { kind: string; ref: string; label: string };
 /** count = komentar yang belum selesai (dipakai untuk warna), total = semua termasuk yang sudah selesai (riwayat). */
@@ -371,104 +371,187 @@ export function CommentHost({ unread }: { unread: number }) {
 }
 
 type HistoryRow = Awaited<ReturnType<typeof itemCommentHistory>>[number];
+type TagRow = Awaited<ReturnType<typeof itemCommentTagged>>[number];
+type Status = "open" | "done" | "all";
 const KIND_FILTERS: Array<[string, string]> = [["", "Semua jenis"], ["barang", "Barang"], ["nota", "Nota"], ["mitra", "Pelanggan/Supplier"], ["masuk", "Barang Masuk"], ["retur", "Retur"], ["shift", "Shift Kas"]];
+const STATUS_FILTERS: Array<[Status, string]> = [["open", "Belum selesai"], ["done", "Selesai"], ["all", "Semua"]];
 
-/** Kotak komentar: tab "Men-tag saya", "Komentar saya" (riwayat yang pernah saya tulis) dan "Semua" (semua Admin), bisa dicari. */
+/** Kartu satu baris di Kotak Komentar. Memakai <div role="button">, BUKAN <button>: CSS global membuat semua <button> menjadi inline-flex sehingga isinya melebar keluar kotak. */
+function InboxCard({ tone, onOpen, children }: { tone: "open" | "new" | "done"; onOpen: () => void; children: ReactNode }) {
+  const style = tone === "new" ? "border-violet-300 bg-violet-50 shadow-[inset_4px_0_0_#7c3aed]" : tone === "open" ? "border-amber-200 bg-white shadow-[inset_4px_0_0_#f59e0b]" : "border-emerald-200 bg-emerald-50/40 shadow-[inset_4px_0_0_#10b981]";
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={`block w-full min-w-0 cursor-pointer overflow-hidden rounded-xl border p-3 pl-4 text-left hover:brightness-95 ${style}`}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); } }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Chip({ tone, children }: { tone: "open" | "new" | "done"; children: ReactNode }) {
+  const c = tone === "done" ? "bg-emerald-100 text-emerald-800" : tone === "new" ? "bg-violet-600 text-white" : "bg-amber-100 text-amber-800";
+  return <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${c}`}>{children}</span>;
+}
+
+function ActBtn({ label, tone, onClick, children }: { label: string; tone: "green" | "amber" | "red"; onClick: () => void; children: ReactNode }) {
+  const c = tone === "green" ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" : tone === "amber" ? "border-amber-300 bg-white text-amber-800 hover:bg-amber-50" : "border-red-200 bg-white text-danger hover:bg-red-50";
+  return (
+    <button type="button" aria-label={label} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold ${c}`} onClick={(e) => { e.stopPropagation(); onClick(); }}>
+      {children}
+    </button>
+  );
+}
+
+/** Kotak komentar: tab "Men-tag saya", "Komentar saya" (riwayat yang pernah saya tulis) dan "Semua" (semua Admin), bisa dicari dan disaring Belum selesai / Selesai. */
 function InboxModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<"tag" | "mine" | "all">("tag");
+  const [status, setStatus] = useState<Status>("open");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("");
-  const [tagRows, setTagRows] = useState<Awaited<ReturnType<typeof itemCommentTagged>> | null>(null);
+  const [tagRows, setTagRows] = useState<TagRow[] | null>(null);
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = () => { setTick((n) => n + 1); window.dispatchEvent(new CustomEvent("mjs-comment-changed")); };
 
   useEffect(() => {
     void itemCommentTagged().then(setTagRows).catch((e: Error) => setError(e.message));
-  }, []);
+  }, [tick]);
   useEffect(() => {
     if (tab === "tag") return;
     let alive = true;
-    setHistory(null);
     const timer = window.setTimeout(() => {
-      void itemCommentHistory({ data: { scope: tab, q, kind } })
+      void itemCommentHistory({ data: { scope: tab, q, kind, status: status === "all" ? "" : status } })
         .then((rows) => { if (alive) { setError(""); setHistory(rows); } })
         .catch((e: Error) => { if (alive) setError(e.message); });
     }, q ? 250 : 0);
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [tab, q, kind]);
+  }, [tab, q, kind, status, tick]);
+  useEffect(() => { setHistory(null); }, [tab, status]);
+
+  async function run(fn: () => Promise<unknown>, okMsg?: string) {
+    if (busy) return;
+    setBusy(true);
+    try { await fn(); if (okMsg) toast.success(okMsg); refresh(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
 
   const tabs: Array<["tag" | "mine" | "all", string]> = [["tag", "Men-tag saya"], ["mine", "Komentar saya"], ["all", "Semua komentar"]];
   const needle = q.trim().toLowerCase();
-  const shownTags = (tagRows ?? []).filter((r) => (!kind || r.kind === kind) && (!needle || `${r.label} ${r.body} ${r.fromName}`.toLowerCase().includes(needle)));
+  const tagOpen = (tagRows ?? []).filter((r) => !r.resolved).length;
+  const shownTags = (tagRows ?? []).filter((r) =>
+    (status === "all" || (status === "open" ? !r.resolved : r.resolved)) &&
+    (!kind || r.kind === kind) &&
+    (!needle || `${r.label} ${r.body} ${r.fromName}`.toLowerCase().includes(needle)));
+  const doneGroups = history?.reduce((n, r) => n + (r.doneCount > 0 ? 1 : 0), 0) ?? 0;
+
+  async function purge() {
+    const ok = await confirmDialog("Anda akan menghapus SEMUA komentar yang sudah selesai" + (kind ? ` (khusus ${KIND_FILTERS.find(([v]) => v === kind)?.[1] ?? ""})` : "") + `, dari ${doneGroups} bagian. Komentar yang belum selesai tidak ikut terhapus. Hapus tidak bisa dibatalkan. Yakin sudah tidak dibutuhkan?`, { title: "Hapus semua komentar selesai?", danger: true, confirmText: "Ya, hapus", cancelText: "Batal, simpan dulu" });
+    if (!ok) return;
+    await run(async () => { const r = await itemCommentPurgeDone({ data: { kind } }); toast.success(`${r.deleted} utas komentar selesai dihapus.`); });
+  }
 
   return (
     <Portal><div className="fixed inset-0 z-50 grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
-      <div className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-panel sm:max-w-lg sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[88dvh] w-full min-w-0 flex-col overflow-hidden rounded-t-2xl bg-panel sm:max-w-lg sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] font-bold text-violet-700">Kotak komentar</p>
-            <p className="text-sm font-extrabold text-slate-900">Tag untuk Anda dan riwayat komentar</p>
+            <p className="truncate text-sm font-extrabold text-slate-900">Tag untuk Anda dan riwayat komentar</p>
           </div>
-          <button type="button" aria-label="Tutup" className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" onClick={onClose}><X className="h-5 w-5" /></button>
+          <button type="button" aria-label="Tutup" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" onClick={onClose}><X className="h-5 w-5" /></button>
         </div>
         <div className="space-y-2 border-b border-line bg-white px-3 py-2">
           <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
             {tabs.map(([key, name]) => (
-              <button key={key} type="button" className={`h-9 flex-1 rounded-lg text-xs font-bold ${tab === key ? "bg-white text-violet-800 shadow-sm" : "text-slate-600"}`} onClick={() => setTab(key)}>
-                {name}{key === "tag" && tagRows ? ` (${tagRows.length})` : ""}
+              <button key={key} type="button" aria-label={name} className={`h-9 min-w-0 flex-1 rounded-lg px-1 text-xs font-bold ${tab === key ? "bg-white text-violet-800 shadow-sm" : "text-slate-600"}`} onClick={() => setTab(key)}>
+                {name}{key === "tag" && tagRows ? ` (${tagOpen})` : ""}
               </button>
             ))}
           </div>
+          <div className="flex gap-1.5">
+            {STATUS_FILTERS.map(([key, name]) => {
+              const on = status === key;
+              const color = key === "done" ? (on ? "border-emerald-600 bg-emerald-600 text-white" : "border-emerald-200 bg-white text-emerald-800") : key === "open" ? (on ? "border-amber-500 bg-amber-500 text-white" : "border-amber-200 bg-white text-amber-800") : (on ? "border-slate-700 bg-slate-700 text-white" : "border-slate-200 bg-white text-slate-600");
+              return <button key={key} type="button" aria-label={name} className={`h-8 flex-1 rounded-full border text-xs font-bold ${color}`} onClick={() => setStatus(key)}>{name}</button>;
+            })}
+          </div>
           <div className="flex gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama barang, nota, isi komentar, nama Admin..." className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-blue-100" />
-            <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Jenis" className="h-10 w-32 shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari barang, nota, isi komentar, nama Admin..." className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-blue-100" />
+            <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Jenis" className="h-10 w-28 shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-xs">
               {KIND_FILTERS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
             </select>
           </div>
         </div>
-        <div className="flex-1 space-y-2 overflow-y-auto p-3">
+        <div className="min-w-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden p-3">
           {error ? <p className="text-sm text-danger">{error}</p> : null}
+          {tab !== "tag" && status === "done" && doneGroups > 0 ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+              <p className="min-w-0 text-xs text-red-900">{doneGroups} bagian punya komentar selesai. Sudah tidak perlu? Bersihkan sekaligus.</p>
+              <ActBtn label="Bersihkan semua yang selesai" tone="red" onClick={() => void purge()}><Trash2 className="h-3.5 w-3.5" /> Bersihkan</ActBtn>
+            </div>
+          ) : null}
           {tab === "tag" ? (
             <>
-              {tagRows && shownTags.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">{tagRows.length ? "Tidak ada yang cocok." : "Belum ada komentar yang men-tag Anda."}</p> : null}
+              {tagRows && shownTags.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">{tagRows.length ? (status === "open" ? "Tidak ada yang belum selesai. Mantap!" : "Tidak ada yang cocok.") : "Belum ada komentar yang men-tag Anda."}</p> : null}
+              {!tagRows && !error ? <p className="py-8 text-center text-sm text-slate-500">Memuat...</p> : null}
               {shownTags.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  className={`block w-full rounded-xl border p-3 text-left hover:bg-violet-50 ${r.unseen ? "border-violet-400 bg-violet-50 ring-2 ring-violet-300" : "border-slate-200 bg-white"}`}
-                  onClick={() => goToComment({ kind: r.kind, ref: r.ref, label: r.label })}
-                >
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{r.kindName}</span>
-                    <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-slate-900">{r.label}</span>
-                    {r.unseen ? <span className="rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">Baru</span> : null}
-                    {r.resolved ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Selesai</span> : null}
+                <InboxCard key={r.id} tone={r.resolved ? "done" : r.unseen ? "new" : "open"} onOpen={() => goToComment({ kind: r.kind, ref: r.ref, label: r.label })}>
+                  <div className="flex items-center gap-2">
+                    <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{r.kindName}</span>
+                    <span className="min-w-0 flex-1" />
+                    {r.unseen && !r.resolved ? <Chip tone="new">Baru</Chip> : null}
+                    {r.resolved ? <Chip tone="done">Selesai</Chip> : <Chip tone="open">Belum selesai</Chip>}
                   </div>
-                  <p className="mt-1 line-clamp-2 break-words text-xs text-slate-700"><b>{r.fromName}</b>: {r.body}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">{dateTime(r.createdAt)}</p>
-                </button>
+                  <p className="mt-1 line-clamp-2 break-words text-sm font-extrabold text-slate-900 [overflow-wrap:anywhere]">{r.label}</p>
+                  <p className="mt-1 line-clamp-2 break-words text-xs text-slate-700 [overflow-wrap:anywhere]"><b>{r.fromName}</b>: {r.body}</p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-slate-500">{dateTime(r.createdAt)}</span>
+                    <div className="flex gap-1.5">
+                      {r.resolved ? (
+                        <>
+                          <ActBtn label="Buka lagi" tone="amber" onClick={() => void run(() => itemCommentResolve({ data: { id: r.rootId, done: false } }))}><RotateCcw className="h-3.5 w-3.5" /> Buka lagi</ActBtn>
+                          <ActBtn label="Hapus" tone="red" onClick={() => void (async () => { if (await confirmDialog(`Hapus komentar selesai pada "${r.label}" beserta balasannya? Komentar: ${r.fromName}: ${r.body.slice(0, 80)}${r.body.length > 80 ? "..." : ""}. Hapus tidak bisa dibatalkan, pastikan sudah tidak dibutuhkan.`, { title: "Yakin hapus komentar ini?", danger: true, confirmText: "Ya, hapus", cancelText: "Batal, simpan dulu" })) await run(() => itemCommentDelete({ data: { id: r.rootId } }), "Komentar dihapus."); })()}><Trash2 className="h-3.5 w-3.5" /> Hapus</ActBtn>
+                        </>
+                      ) : (
+                        <ActBtn label="Tandai selesai" tone="green" onClick={() => void run(() => itemCommentResolve({ data: { id: r.rootId, done: true } }), "Ditandai selesai.")}><Check className="h-3.5 w-3.5" /> Selesai</ActBtn>
+                      )}
+                    </div>
+                  </div>
+                </InboxCard>
               ))}
             </>
           ) : (
             <>
-              {history && history.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">{q || kind ? "Tidak ada yang cocok." : tab === "mine" ? "Anda belum pernah menulis komentar." : "Belum ada komentar."}</p> : null}
+              {history && history.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">{q || kind ? "Tidak ada yang cocok." : status === "open" ? "Tidak ada komentar yang belum selesai. Mantap!" : status === "done" ? "Belum ada komentar yang selesai." : tab === "mine" ? "Anda belum pernah menulis komentar." : "Belum ada komentar."}</p> : null}
               {!history && !error ? <p className="py-8 text-center text-sm text-slate-500">Memuat...</p> : null}
-              {history?.map((r) => (
-                <button
-                  key={`${r.kind}:${r.ref}`}
-                  type="button"
-                  className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-left hover:bg-violet-50"
-                  onClick={() => goToComment({ kind: r.kind, ref: r.ref, label: r.label })}
-                >
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{r.kindName}</span>
-                    <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-slate-900">{r.label}</span>
-                    <span className="shrink-0 text-[11px] font-semibold text-slate-500">{r.count} komentar{tab === "all" && r.mineCount ? ` · ${r.mineCount} milik Anda` : ""}</span>
-                  </div>
-                  <p className="mt-1 line-clamp-2 break-words text-xs text-slate-700"><b>{r.fromName}</b>: {r.body}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">{dateTime(r.createdAt)}</p>
-                </button>
-              ))}
+              {history?.map((r) => {
+                const allDone = r.openCount === 0;
+                return (
+                  <InboxCard key={`${r.kind}:${r.ref}`} tone={allDone ? "done" : "open"} onOpen={() => goToComment({ kind: r.kind, ref: r.ref, label: r.label })}>
+                    <div className="flex items-center gap-2">
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{r.kindName}</span>
+                      <span className="min-w-0 flex-1" />
+                      {r.openCount > 0 ? <Chip tone="open">{r.openCount} belum selesai</Chip> : null}
+                      {r.doneCount > 0 ? <Chip tone="done">{r.openCount > 0 ? `${r.doneCount} selesai` : "Selesai"}</Chip> : null}
+                    </div>
+                    <p className="mt-1 line-clamp-2 break-words text-sm font-extrabold text-slate-900 [overflow-wrap:anywhere]">{r.label}</p>
+                    <p className="mt-1 line-clamp-2 break-words text-xs text-slate-700 [overflow-wrap:anywhere]"><b>{r.fromName}</b>: {r.body}</p>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-500">{dateTime(r.createdAt)} · {r.count} komentar{tab === "all" && r.mineCount ? ` · ${r.mineCount} milik Anda` : ""}</span>
+                      <div className="flex gap-1.5">
+                        {r.openCount > 0 ? <ActBtn label="Tandai semua selesai" tone="green" onClick={() => void run(() => itemCommentResolveTarget({ data: { kind: r.kind, ref: r.ref } }), "Ditandai selesai.")}><Check className="h-3.5 w-3.5" /> Selesai</ActBtn> : null}
+                        {r.doneCount > 0 ? <ActBtn label="Hapus yang selesai" tone="red" onClick={() => void (async () => { if (await confirmDialog(`Hapus ${r.doneCount} komentar selesai pada "${r.label}"${r.openCount > 0 ? ` (${r.openCount} yang belum selesai tetap ada)` : ""}? Hapus tidak bisa dibatalkan, pastikan sudah tidak dibutuhkan.`, { title: "Yakin hapus komentar selesai?", danger: true, confirmText: "Ya, hapus", cancelText: "Batal, simpan dulu" })) await run(() => itemCommentDeleteTarget({ data: { kind: r.kind, ref: r.ref, onlyDone: true } }), "Komentar selesai dihapus."); })()}><Trash2 className="h-3.5 w-3.5" /> Hapus selesai</ActBtn> : null}
+                      </div>
+                    </div>
+                  </InboxCard>
+                );
+              })}
             </>
           )}
         </div>

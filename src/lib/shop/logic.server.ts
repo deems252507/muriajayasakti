@@ -4553,6 +4553,51 @@ export async function itemCommentDelete(data: { id: number }) {
   return { ok: true };
 }
 
+/** Tandai SEMUA utas yang belum selesai pada satu bagian (satu barang/nota/dst) menjadi selesai. Isi komentar tetap tersimpan. */
+export async function itemCommentResolveTarget(data: { kind: string; ref: string }) {
+  const me = await requireStaff();
+  assertCommentAdmin(me);
+  const db = await sql();
+  const { kind, ref } = commentTarget(data);
+  const open = await db.query<{ id: number }>(
+    `select id from item_comments where kind = $1 and ref = $2 and parent_id is null and resolved_at is null`,
+    [kind, ref],
+  );
+  for (const r of open) {
+    const id = Number(r.id);
+    await db.query(`update item_comments set resolved_at = now(), resolved_by = $2, resolved_name = $3 where id = $1`, [id, me.username, me.name]);
+    await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name) values ($1, $2, $3, 'selesai', $4, $5)`, [id, kind, ref, me.username, me.name]);
+    await db.query(`update item_comment_tags set seen_at = now() where seen_at is null and comment_id in (select id from item_comments where id = $1 or parent_id = $1)`, [id]);
+  }
+  return { ok: true, resolved: open.length };
+}
+
+/** Hapus komentar satu bagian. onlyDone = hanya utas yang sudah selesai (utas yang masih berjalan tidak disentuh). Balasan ikut terhapus. */
+export async function itemCommentDeleteTarget(data: { kind: string; ref: string; onlyDone?: boolean }) {
+  const me = await requireStaff();
+  assertCommentAdmin(me);
+  const db = await sql();
+  const { kind, ref } = commentTarget(data);
+  const rows = await db.query<{ id: number }>(
+    `delete from item_comments where kind = $1 and ref = $2 and parent_id is null ${data.onlyDone ? "and resolved_at is not null" : ""} returning id`,
+    [kind, ref],
+  );
+  return { ok: true, deleted: rows.length };
+}
+
+/** Bersihkan: hapus semua utas yang SUDAH selesai (opsional hanya satu jenis). Utas yang belum selesai tidak disentuh. */
+export async function itemCommentPurgeDone(data: { kind?: string }) {
+  const me = await requireStaff();
+  assertCommentAdmin(me);
+  const db = await sql();
+  const kind = COMMENT_KINDS[String(data.kind ?? "")] ? String(data.kind) : "";
+  const rows = await db.query<{ id: number }>(
+    `delete from item_comments where parent_id is null and resolved_at is not null ${kind ? "and kind = $1" : ""} returning id`,
+    kind ? [kind] : [],
+  );
+  return { ok: true, deleted: rows.length };
+}
+
 const COMMENT_LABEL_SQL = `coalesce(nullif(c.label, ''), p.nama, c.kind || ' ' || c.ref)`;
 
 /** Jumlah tag untuk saya yang belum dibuka (untuk lencana) dan yang terbaru (untuk bunyi + kartu pemberitahuan). */
@@ -4582,13 +4627,14 @@ export async function itemCommentInbox() {
   };
 }
 
-/** Riwayat komentar per barang/nota/dst: scope "mine" = yang pernah saya tulis, "all" = semua. Terbaru dulu, bisa dicari. */
-export async function itemCommentHistory(data: { scope: string; q?: string; kind?: string }) {
+/** Riwayat komentar per barang/nota/dst: scope "mine" = yang pernah saya tulis, "all" = semua. Terbaru dulu, bisa dicari. status: "open" = masih ada utas belum selesai, "done" = semua utas sudah selesai, "" = semua. */
+export async function itemCommentHistory(data: { scope: string; q?: string; kind?: string; status?: string }) {
   const me = await requireStaff();
   assertCommentAdmin(me);
   const db = await sql();
   const mineOnly = data.scope !== "all";
   const kind = COMMENT_KINDS[String(data.kind ?? "")] ? String(data.kind) : "";
+  const status = data.status === "open" || data.status === "done" ? data.status : "";
   const q = String(data.q ?? "").trim().slice(0, 80);
   const params: unknown[] = [me.username];
   const where: string[] = [];
@@ -4597,17 +4643,28 @@ export async function itemCommentHistory(data: { scope: string; q?: string; kind
     const kataSql = kataClause(q, params, (n) => `(c.body ilike $${n} or c.label ilike $${n} or p.nama ilike $${n} or c.ref ilike $${n} or s.name ilike $${n})`);
     if (kataSql) where.push(kataSql);
   }
+  const having: string[] = [];
+  if (mineOnly) having.push("count(*) filter (where c.author = $1) > 0");
+  if (status === "open") having.push("count(*) filter (where rt.resolved_at is null) > 0");
+  if (status === "done") having.push("count(*) filter (where rt.resolved_at is null) = 0");
+  const lastFilter = status === "open" ? "filter (where rt.resolved_at is null)" : status === "done" ? "filter (where rt.resolved_at is not null)" : "";
   const groups = await db.query<Record<string, unknown>>(
-    `select c.kind, c.ref, max(c.id) as last_id, count(*)::int as n, (count(*) filter (where c.author = $1))::int as mine_n
-     from item_comments c left join products p on p.id = c.product_id join staff s on s.username = c.author
+    `select c.kind, c.ref, max(c.id) ${lastFilter} as last_id, count(*)::int as n,
+            (count(*) filter (where c.author = $1))::int as mine_n,
+            (count(*) filter (where rt.resolved_at is null))::int as open_n,
+            (count(*) filter (where rt.resolved_at is not null))::int as done_n
+     from item_comments c
+     join item_comments rt on rt.id = coalesce(c.parent_id, c.id)
+     left join products p on p.id = c.product_id join staff s on s.username = c.author
      ${where.length ? `where ${where.join(" and ")}` : ""}
      group by c.kind, c.ref
-     ${mineOnly ? "having count(*) filter (where c.author = $1) > 0" : ""}
-     order by max(c.id) desc limit 100`,
+     ${having.length ? `having ${having.join(" and ")}` : ""}
+     order by max(c.id) ${lastFilter} desc nulls last limit 100`,
     params,
   );
-  if (!groups.length) return [] as Array<{ kind: string; ref: string; kindName: string; label: string; count: number; mineCount: number; fromName: string; body: string; createdAt: string }>;
-  const ids = groups.map((g) => Number(g.last_id));
+  type HistRow = { kind: string; ref: string; kindName: string; label: string; count: number; mineCount: number; openCount: number; doneCount: number; fromName: string; body: string; createdAt: string };
+  if (!groups.length) return [] as HistRow[];
+  const ids = groups.map((g) => Number(g.last_id)).filter((n) => Number.isFinite(n));
   const lasts = await db.query<Record<string, unknown>>(
     `select c.id, ${COMMENT_LABEL_SQL} as label, s.name as from_name, c.body, c.created_at
      from item_comments c left join products p on p.id = c.product_id join staff s on s.username = c.author
@@ -4615,7 +4672,7 @@ export async function itemCommentHistory(data: { scope: string; q?: string; kind
     [ids],
   );
   const byId = new Map(lasts.map((l) => [Number(l.id), l]));
-  return groups.map((g) => {
+  return groups.map((g): HistRow => {
     const l = byId.get(Number(g.last_id)) ?? {};
     return {
       kind: String(g.kind),
@@ -4624,6 +4681,8 @@ export async function itemCommentHistory(data: { scope: string; q?: string; kind
       label: String(l.label ?? `${COMMENT_KINDS[String(g.kind)] ?? ""} ${g.ref}`),
       count: Number(g.n),
       mineCount: Number(g.mine_n),
+      openCount: Number(g.open_n),
+      doneCount: Number(g.done_n),
       fromName: String(l.from_name ?? ""),
       body: String(l.body ?? ""),
       createdAt: isoDate(l.created_at),
@@ -4637,7 +4696,7 @@ export async function itemCommentTagged() {
   const db = await sql();
   const rows = await db.query<Record<string, unknown>>(
     `select c.id, c.kind, c.ref, ${COMMENT_LABEL_SQL} as label, s.name as from_name, c.body, c.created_at, (t.seen_at is null) as unseen,
-            (rt.resolved_at is not null) as resolved
+            (rt.resolved_at is not null) as resolved, rt.id as root_id
      from item_comment_tags t join item_comments c on c.id = t.comment_id
      join item_comments rt on rt.id = coalesce(c.parent_id, c.id)
      left join products p on p.id = c.product_id join staff s on s.username = c.author
@@ -4655,6 +4714,7 @@ export async function itemCommentTagged() {
     createdAt: isoDate(r.created_at),
     unseen: Boolean(r.unseen),
     resolved: Boolean(r.resolved),
+    rootId: Number(r.root_id),
   }));
 }
 
