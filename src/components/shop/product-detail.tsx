@@ -1,6 +1,6 @@
-import { X } from "lucide-react";
+import { ArrowRightLeft, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { stockLevel } from "@/components/shop/stock-table";
+import { GUDANG_HINT_BUTTON, GUDANG_HINT_CLASS, stockLevel } from "@/components/shop/stock-table";
 import { rupiah } from "@/lib/shop/format";
 import type { Product } from "@/lib/shop/types";
 
@@ -9,7 +9,7 @@ import type { Product } from "@/lib/shop/types";
  * Urutan sengaja mengutamakan stok: angka STOK AKHIR toko besar di atas, stok gudang di sebelahnya,
  * baru rincian barang. Di HP kartu stok langsung terlihat tanpa menggulir.
  */
-export function ProductDetailModal({ item, onClose, showHargaBeli = false }: { item: Product; onClose: () => void; showHargaBeli?: boolean }) {
+export function ProductDetailModal({ item, onClose, showHargaBeli = false, onAmbil }: { item: Product; onClose: () => void; showHargaBeli?: boolean; /** Diisi hanya untuk akun yang boleh memindahkan stok gudang ke toko. */ onAmbil?: (item: Product) => void }) {
   const level = stockLevel(item);
   const dus = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);
   const dusQty = dus ? Math.floor(item.stok / item.isiSatuanAlt) : 0;
@@ -68,20 +68,23 @@ export function ProductDetailModal({ item, onClose, showHargaBeli = false }: { i
             {dus ? <p className="mt-1 text-xs font-semibold text-blue-700">= {dusQty} {item.satuanAlt}{sisa ? ` + ${sisa} ${item.satuan}` : ""}</p> : null}
             <span className={`status-badge mt-2 ${tone.badge}`}>{level === "MENIPIS" ? "MENIPIS" : level}</span>
           </div>
-          <div className="rounded-2xl border border-violet-200 bg-violet-50 p-3.5 text-center">
-            <p className="text-[11px] font-extrabold tracking-wide text-violet-800 uppercase">Stok gudang</p>
-            <p className={`num mt-1 text-3xl leading-none font-extrabold ${gudang > 0 ? "text-violet-900" : "text-slate-300"}`}>{gudang.toLocaleString("id-ID")}</p>
-            <p className="mt-0.5 text-sm font-bold text-violet-800">{item.satuan}</p>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-center">
+            <p className="text-[11px] font-extrabold tracking-wide text-amber-800 uppercase">Stok gudang</p>
+            <p className={`num mt-1 text-3xl leading-none font-extrabold ${gudang > 0 ? "text-amber-900" : "text-slate-300"}`}>{gudang.toLocaleString("id-ID")}</p>
+            <p className="mt-0.5 text-sm font-bold text-amber-800">{item.satuan}</p>
             {dus && gudang >= item.isiSatuanAlt ? (
-              <p className="mt-1 text-xs font-semibold text-violet-700">= {Math.floor(gudang / item.isiSatuanAlt)} {item.satuanAlt}{gudang % item.isiSatuanAlt ? ` + ${gudang % item.isiSatuanAlt} ${item.satuan}` : ""}</p>
+              <p className="mt-1 text-xs font-semibold text-amber-700">= {Math.floor(gudang / item.isiSatuanAlt)} {item.satuanAlt}{gudang % item.isiSatuanAlt ? ` + ${gudang % item.isiSatuanAlt} ${item.satuan}` : ""}</p>
             ) : null}
-            <p className="mt-2 text-[10px] font-medium text-violet-700">Tidak dijual langsung</p>
+            <p className="mt-2 text-[10px] font-medium text-amber-700">Tidak dijual langsung</p>
           </div>
         </div>
 
         <p className={`mt-2.5 rounded-xl px-3 py-2 text-center text-xs font-bold ${tone.card} ${tone.num}`}>{tone.text}</p>
         {level !== "AMAN" && gudang > 0 ? (
-          <p className="mt-2 rounded-xl bg-violet-100 px-3 py-2 text-center text-xs font-bold text-violet-900">Masih ada di gudang. Minta dipindahkan ke toko.</p>
+          <div className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${GUDANG_HINT_CLASS}`}>
+            <span>{onAmbil ? `Masih ada ${gudang.toLocaleString("id-ID")} ${item.satuan} di gudang.` : "Masih ada di gudang. Minta dipindahkan ke toko."}</span>
+            {onAmbil ? <button type="button" className={GUDANG_HINT_BUTTON} onClick={() => onAmbil(item)}><ArrowRightLeft className="size-3.5" aria-hidden />Pindahkan ke toko</button> : null}
+          </div>
         ) : null}
 
         <dl className="mt-3 divide-y divide-line text-sm">

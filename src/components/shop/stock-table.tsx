@@ -1,3 +1,4 @@
+import { ArrowRightLeft } from "lucide-react";
 import { Fragment, type HTMLAttributes, type ReactNode } from "react";
 import { Mark } from "@/components/shop/shell";
 import { rupiah } from "@/lib/shop/format";
@@ -9,6 +10,36 @@ export function stockLevel(item: Product): StockLevel {
   if (item.stok <= 0) return "HABIS";
   if (item.stokMin > 0 && item.stok <= item.stokMin) return "MENIPIS";
   return "AMAN";
+}
+
+
+/**
+ * Petunjuk "stok toko menipis/habis tetapi masih ada di gudang". Warna amber disamakan di semua halaman
+ * (Daftar Sparepart, Laporan Stok, Detail, Kasir). Kalau akun boleh memindahkan stok, tampil tombol Pindahkan ke toko.
+ */
+export const GUDANG_HINT_CLASS = "border-amber-200 bg-amber-50 text-amber-900";
+export const GUDANG_HINT_BUTTON = "inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-amber-500";
+
+export function GudangHint({ item, onAmbil }: { item: Product; onAmbil?: (item: Product) => void }) {
+  return (
+    <div className="mt-1.5 flex flex-col items-center gap-1">
+      {onAmbil ? (
+        <button
+          type="button"
+          className={GUDANG_HINT_BUTTON}
+          title={`Ada ${(item.stokGudang ?? 0).toLocaleString("id-ID")} ${item.satuan} di gudang. Kasir hanya bisa menjual stok toko.`}
+          onClick={(event) => { event.stopPropagation(); onAmbil(item); }}
+        >
+          <ArrowRightLeft className="size-3.5" aria-hidden />
+          Pindahkan ke toko
+        </button>
+      ) : (
+        <span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold ${GUDANG_HINT_CLASS}`} title="Kasir hanya bisa menjual stok toko. Minta petugas gudang memindahkannya ke toko.">
+          Ada di gudang: {(item.stokGudang ?? 0).toLocaleString("id-ID")} {item.satuan}
+        </span>
+      )}
+    </div>
+  );
 }
 
 const th = "whitespace-nowrap px-4 py-3.5 text-[15px] font-extrabold text-white";
@@ -28,6 +59,7 @@ export function StockTable({
   actions,
   rowProps,
   variant,
+  onAmbil,
   empty = "Tidak ada barang pada filter yang dipilih.",
 }: {
   items: Product[];
@@ -42,6 +74,8 @@ export function StockTable({
   rowProps?: (item: Product) => HTMLAttributes<HTMLElement>;
   /** "barang": status KRITIS, rincian dus lengkap, harga dus. "stok": status MENIPIS, dus ringkas. */
   variant: "barang" | "stok";
+  /** Diisi hanya untuk akun yang boleh memindahkan stok gudang ke toko. Kosong = hanya tampil info. */
+  onAmbil?: (item: Product) => void;
   empty?: string;
 }) {
   let previous = "";
@@ -101,9 +135,9 @@ export function StockTable({
                   <td className={`${td} whitespace-nowrap text-center`} title="Stok di gudang (info, tidak ikut dijual lewat Kasir)">
                     {item.stokGudang != null ? (
                       <>
-                        <div className="num font-bold text-violet-900">{item.stokGudang.toLocaleString("id-ID")} {item.satuan}</div>
+                        <div className="num font-bold text-amber-900">{item.stokGudang.toLocaleString("id-ID")} {item.satuan}</div>
                         {dus && item.stokGudang >= item.isiSatuanAlt ? (
-                          <div className="text-[11px] font-medium text-violet-700">
+                          <div className="text-[11px] font-medium text-amber-700">
                             {Math.floor(item.stokGudang / item.isiSatuanAlt)} {item.satuanAlt}
                             {variant === "barang" && item.stokGudang % item.isiSatuanAlt ? ` + ${item.stokGudang % item.isiSatuanAlt} ${item.satuan}` : ""}
                           </div>
@@ -118,9 +152,7 @@ export function StockTable({
                     {dus ? (
                       <div className="mt-0.5 text-[11px] font-medium text-blue-700">{dusQty} {item.satuanAlt}{variant === "barang" && sisa ? ` + ${sisa} ${item.satuan}` : ""}</div>
                     ) : null}
-                    {level !== "AMAN" && (item.stokGudang ?? 0) > 0 ? (
-                      <div className="mt-1 inline-block rounded bg-violet-100 px-1.5 py-px text-[10px] font-bold text-violet-800" title="Kasir hanya bisa menjual stok toko. Pindahkan barang dari gudang ke toko lewat menu Stok Gudang.">Ada di gudang, pindahkan ke toko</div>
-                    ) : null}
+                    {level !== "AMAN" && (item.stokGudang ?? 0) > 0 ? <GudangHint item={item} onAmbil={onAmbil} /> : null}
                   </td>
                   <td className={`${td} num whitespace-nowrap font-extrabold text-slate-900`}>
                     {rupiah(item.hargaJual)}

@@ -5,7 +5,7 @@ import { KategoriPicker } from "@/components/shop/opname-kategori";
 import { Field, MarkWords, PrimaryButton, inputClass } from "@/components/shop/shell";
 import { gudangEdit, gudangPindah, gudangSearchMaster, gudangSetor, gudangSesuaikan, gudangTambah, listKategoriBarang } from "@/lib/shop/api";
 import { formatQtyPack, hasAltUnit, toBaseQty } from "@/lib/shop/format";
-import type { GudangItem, GudangLog, GudangPickItem } from "@/lib/shop/types";
+import type { GudangItem, GudangLog, GudangPickItem, Product } from "@/lib/shop/types";
 
 type Units = { satuan: string; satuanAlt: string; isiSatuanAlt: number };
 type Unit = "base" | "alt";
@@ -172,9 +172,9 @@ function StokPair({ item }: { item: GudangPickItem }) {
   const terdaftar = item.sudahDiGudang;
   return (
     <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-      <div className={`rounded-lg px-2.5 py-1.5 ${terdaftar ? "bg-violet-50" : "border border-dashed border-slate-300 bg-white"}`}>
-        <span className="block text-[10px] font-bold uppercase tracking-wide text-violet-800">Gudang</span>
-        <b className={`num text-sm ${terdaftar ? "text-violet-900" : "text-slate-400"}`}>{terdaftar ? fmt(item.stokGudang ?? 0, item) : "Belum di gudang"}</b>
+      <div className={`rounded-lg px-2.5 py-1.5 ${terdaftar ? "bg-amber-50" : "border border-dashed border-slate-300 bg-white"}`}>
+        <span className="block text-[10px] font-bold uppercase tracking-wide text-amber-800">Gudang</span>
+        <b className={`num text-sm ${terdaftar ? "text-amber-900" : "text-slate-400"}`}>{terdaftar ? fmt(item.stokGudang ?? 0, item) : "Belum di gudang"}</b>
       </div>
       <div className="rounded-lg bg-slate-100 px-2.5 py-1.5">
         <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-600">Toko</span>
@@ -463,6 +463,21 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
         <Actions onClose={onClose} busy={busy} label="Pindahkan ke toko" />
       </form>
     </Modal>
+  );
+}
+
+/** Ambil dari gudang untuk baris Product (Daftar Sparepart, Laporan Stok): memetakan Product ke GudangItem. */
+export function AmbilProdukDialog({ product, onClose, onDone }: { product: Product; onClose: () => void; onDone: () => void }) {
+  return (
+    <AmbilDialog
+      item={{
+        productId: product.id, kode: product.kode, partNumber: product.partNumber, partNumbersAlt: product.partNumbersAlt, nama: product.nama,
+        kategori: product.kategori, merek: product.merek, kodePajak: product.kodePajak, satuan: product.satuan, satuanAlt: product.satuanAlt,
+        isiSatuanAlt: product.isiSatuanAlt, stokGudang: product.stokGudang ?? 0, stokToko: product.stok, opnamePada: null, opnameSelisih: null,
+      }}
+      onClose={onClose}
+      onDone={onDone}
+    />
   );
 }
 

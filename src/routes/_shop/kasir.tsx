@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { BadgePercent, CheckCircle2, Info, Plus, RotateCcw, ScanBarcode, Search, Store, Trash2, Wrench } from "lucide-react";
+import { ArrowRightLeft, BadgePercent, CheckCircle2, Info, Plus, RotateCcw, ScanBarcode, Search, Store, Trash2, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { AmbilDialog } from "@/components/shop/gudang-dialogs";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
+import { GUDANG_HINT_BUTTON, GUDANG_HINT_CLASS } from "@/components/shop/stock-table";
 import { checkout, listMasters, listPartners, listShifts, savePartner, saveProduct, searchProducts } from "@/lib/shop/api";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 import { useCustomPrice, type CustomLine } from "@/lib/shop/custom-price";
@@ -351,9 +352,9 @@ function KasirPage() {
                   <span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-bold ${habis ? "bg-red-600 text-white" : "bg-emerald-100 text-emerald-800"}`}>{habis ? "HABIS" : "CUKUP"}</span>
                 </div>
                 {(item.stokGudang ?? 0) > 0 ? (
-                  <div className={`mt-2 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs font-bold ${habis ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600"}`} onClick={(e) => e.stopPropagation()}>
+                  <div className={`mt-2 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${habis ? GUDANG_HINT_CLASS : "border-slate-200 bg-slate-100 text-slate-600"}`} onClick={(e) => e.stopPropagation()}>
                     <span>{habis ? "Toko habis, ada di gudang" : "Gudang"}: {item.stokGudang} {item.satuan}</span>
-                    {habis && me.canGudang ? <button type="button" className="rounded bg-amber-600 px-2.5 py-1 text-xs text-white" onClick={() => setAmbil(item)}>Ambil dari gudang</button> : null}
+                    {habis && me.canGudang ? <button type="button" className={GUDANG_HINT_BUTTON} onClick={() => setAmbil(item)}><ArrowRightLeft className="size-3.5" aria-hidden />Pindahkan ke toko</button> : null}
                   </div>
                 ) : null}
                 <div className="mt-2 flex items-end justify-between gap-2">

@@ -1,6 +1,7 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { StockTable } from "@/components/shop/stock-table";
+import { AmbilProdukDialog } from "@/components/shop/gudang-dialogs";
 import { ProductDetailModal } from "@/components/shop/product-detail";
 import { Barcode, Download, Eye, History, Pencil, Plus, RefreshCw, RotateCcw, Trash2, Truck, Upload, X } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -49,6 +50,7 @@ function BarangPage() {
   // Staf (pengecek barang): hanya melihat daftar; klik baris / tombol Detail membuka rincian tanpa bisa mengubah apa pun.
   const isStaf = me.role === "Staf";
   const [detail, setDetail] = useState<Product | null>(null);
+  const [ambil, setAmbil] = useState<Product | null>(null);
   const [q, setQ] = usePersistedState("barang:q", "");
   // Staf langsung masuk ke halaman ini (bukan Dashboard), jadi notifikasi "Staf masuk · nama" ditampilkan di sini.
   useEffect(() => {
@@ -385,6 +387,7 @@ function BarangPage() {
         {loadError ? <p className="mb-3 text-sm text-danger">{loadError}</p> : null}
         <StockTable
           variant="barang"
+          onAmbil={me.canGudang ? setAmbil : undefined}
           rowProps={(item) => comments.row(item.id, item.nama)}
           items={data?.items ?? []}
           q={q}
@@ -450,7 +453,7 @@ function BarangPage() {
               {form.id ? (
                 <>
                   <Field label="Stok gudang (baca saja)">
-                    <div className={`${inputClass} num flex items-center bg-violet-50 font-bold text-violet-900`} title="Stok gudang diubah lewat menu Stok Gudang atau Stok Opname">
+                    <div className={`${inputClass} num flex items-center bg-amber-50 font-bold text-amber-900`} title="Stok gudang diubah lewat menu Stok Gudang atau Stok Opname">
                       {form.stokGudang != null ? `${form.stokGudang.toLocaleString("id-ID")} ${form.satuan || "Pcs"}` : "–"}
                     </div>
                   </Field>
@@ -501,7 +504,8 @@ function BarangPage() {
           </form>
         </div>
       ) : null}
-      {detail ? <ProductDetailModal item={detail} onClose={() => setDetail(null)} /> : null}
+      {detail ? <ProductDetailModal item={detail} onClose={() => setDetail(null)} onAmbil={me.canGudang ? (item) => { setDetail(null); setAmbil(item); } : undefined} /> : null}
+      {ambil ? <AmbilProdukDialog product={ambil} onClose={() => setAmbil(null)} onDone={() => { setAmbil(null); load(); }} /> : null}
       {origin ? <OriginModal item={origin.item} data={origin.data} onClose={() => setOrigin(null)} onGoInvoice={(inv) => { setOrigin(null); void navigate({ to: "/pemasok", search: { inv } }); }} /> : null}
       {history ? <PriceHistoryModal item={history.item} rows={history.rows} showBeli={me.role !== "Kasir" && !isStaf} showSumber={me.role !== "Kasir"} onGoInvoice={me.role === "Admin" ? (inv) => { setHistory(null); void navigate({ to: "/pemasok", search: { inv } }); } : undefined} onClose={() => setHistory(null)} /> : null}
     </div>
