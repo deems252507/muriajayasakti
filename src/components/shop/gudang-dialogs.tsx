@@ -81,7 +81,8 @@ export function Modal({ title, onClose, children, sheet = false, hero, wide = fa
  * (mis. 10 Dus + 2 Pcs). Hasilnya selalu dikirim ke pemanggil sebagai total satuan dasar (unit "base"),
  * jadi semua dialog yang memakai komponen ini otomatis ikut.
  */
-export function QtyField({ label, qty, unit, units, onQty, onUnit }: { label: string; qty: string; unit: Unit; units: Units; onQty: (v: string) => void; onUnit: (u: Unit) => void }) {
+export function QtyField({ label, qty, unit, units, onQty, onUnit, invalid = false }: { label: string; qty: string; unit: Unit; units: Units; onQty: (v: string) => void; onUnit: (u: Unit) => void; /** Tandai kolom merah (mis. jumlah melebihi stok). */ invalid?: boolean }) {
+  const bad = invalid ? "border-red-500! ring-2 ring-red-200" : "";
   const alt = hasAltUnit(units.satuanAlt, units.isiSatuanAlt);
   const isi = units.isiSatuanAlt;
   const [dus, setDus] = useState("");
@@ -112,7 +113,8 @@ export function QtyField({ label, qty, unit, units, onQty, onUnit }: { label: st
       <Field label={label}>
         <div className="flex gap-2">
           <input
-            className={inputClass}
+            className={`${inputClass} ${bad}`}
+            aria-invalid={invalid || undefined}
             inputMode="numeric"
             placeholder="0"
             aria-label={label}
@@ -130,11 +132,11 @@ export function QtyField({ label, qty, unit, units, onQty, onUnit }: { label: st
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-[11px] font-bold text-slate-600">
           {units.satuanAlt} <span className="font-medium text-slate-500">(isi {isi} {units.satuan})</span>
-          <input className={`${inputClass} mt-0.5`} inputMode="numeric" placeholder="0" aria-label={`${label} (${units.satuanAlt})`} value={dus} onFocus={(e) => e.target.select()} onChange={(event) => change(clean(event.target.value), pcs)} />
+          <input className={`${inputClass} ${bad} mt-0.5`} aria-invalid={invalid || undefined} inputMode="numeric" placeholder="0" aria-label={`${label} (${units.satuanAlt})`} value={dus} onFocus={(e) => e.target.select()} onChange={(event) => change(clean(event.target.value), pcs)} />
         </label>
         <label className="block text-[11px] font-bold text-slate-600">
           {units.satuan} <span className="font-medium text-slate-500">(sisa / satuan)</span>
-          <input className={`${inputClass} mt-0.5`} inputMode="numeric" placeholder="0" aria-label={`${label} (${units.satuan})`} value={pcs} onFocus={(e) => e.target.select()} onChange={(event) => change(dus, clean(event.target.value))} />
+          <input className={`${inputClass} ${bad} mt-0.5`} aria-invalid={invalid || undefined} inputMode="numeric" placeholder="0" aria-label={`${label} (${units.satuan})`} value={pcs} onFocus={(e) => e.target.select()} onChange={(event) => change(dus, clean(event.target.value))} />
         </label>
       </div>
       {localBase != null ? (
@@ -158,6 +160,16 @@ export function baseOf(qty: string, unit: Unit, units: Units) {
 
 export function fmt(base: number, units: Units) {
   return formatQtyPack(base, units.satuan, units.satuanAlt, units.isiSatuanAlt);
+}
+
+/** Peringatan merah langsung saat jumlah yang diketik melebihi stok yang tersedia, dengan tombol Isi maksimal. */
+function BatasStokAlert({ text, onMax }: { text: string; onMax: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+      <span className="flex items-center gap-1.5"><AlertTriangle className="size-4 shrink-0" aria-hidden />{text}</span>
+      <button type="button" className="rounded-md border border-red-300 bg-white px-2 py-1 text-xs font-bold text-red-700 hover:bg-red-100" onClick={onMax}>Isi maksimal</button>
+    </div>
+  );
 }
 
 function Actions({ onClose, busy, label }: { onClose: () => void; busy: boolean; label: string }) {
@@ -430,6 +442,7 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
   const [busy, setBusy] = useState(false);
   const base = baseOf(qty, unit, item);
   const valid = base != null && base > 0 && base <= item.stokGudang;
+  const melebihi = base != null && base > item.stokGudang;
   const sesudahGudang = valid ? item.stokGudang - base : item.stokGudang;
   const sesudahToko = valid ? item.stokToko + base : item.stokToko;
   const habis = item.stokToko <= 0;
@@ -492,7 +505,10 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
         </div>
 
         <div className="mt-4 space-y-2">
-          <QtyField label="Jumlah yang Dipindahkan" qty={qty} unit={unit} units={item} onQty={setQty} onUnit={setUnit} />
+          <QtyField label="Jumlah yang Dipindahkan" qty={qty} unit={unit} units={item} onQty={setQty} onUnit={setUnit} invalid={melebihi} />
+          {melebihi && base != null ? (
+            <BatasStokAlert text={`Jumlah ${fmt(base, item)} melebihi stok gudang. Stok gudang hanya ${fmt(item.stokGudang, item)}.`} onMax={() => { setUnit("base"); setQty(String(item.stokGudang)); }} />
+          ) : null}
           {valid ? (
             <p className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900">
               Setelah dipindahkan: Gudang <b>{fmt(sesudahGudang, item)}</b> | Toko <b>{fmt(sesudahToko, item)}</b>
@@ -503,8 +519,8 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
           </Field>
         </div>
 
-        <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
-          <p className="text-sm font-extrabold text-slate-900">Ringkasan Perubahan</p>
+        <div className={`mt-3 rounded-xl border p-3 ${melebihi ? "border-red-200 bg-red-50/60" : "border-blue-100 bg-blue-50/60"}`}>
+          <p className="text-sm font-extrabold text-slate-900">Ringkasan Perubahan{melebihi ? <span className="ml-2 text-xs font-bold text-red-700">Belum bisa diproses</span> : null}</p>
           <div className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 sm:divide-x sm:divide-blue-100">
             <div className="flex items-center gap-2.5 sm:pr-3">
               <Warehouse className="size-6 shrink-0 text-blue-600" aria-hidden />
@@ -560,6 +576,7 @@ export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClo
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const base = baseOf(qty, unit, item);
+  const melebihi = base != null && base > item.stokToko;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -595,7 +612,10 @@ export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClo
           </div>
         </div>
         <div className="mt-3 space-y-2">
-          <QtyField label="Jumlah disimpan" qty={qty} unit={unit} units={item} onQty={setQty} onUnit={setUnit} />
+          <QtyField label="Jumlah disimpan" qty={qty} unit={unit} units={item} onQty={setQty} onUnit={setUnit} invalid={melebihi} />
+          {melebihi && base != null ? (
+            <BatasStokAlert text={`Jumlah ${fmt(base, item)} melebihi stok toko. Stok toko hanya ${fmt(item.stokToko, item)}.`} onMax={() => { setUnit("base"); setQty(String(item.stokToko)); }} />
+          ) : null}
           {base != null && base > 0 && base <= item.stokToko ? (
             <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
               Setelah dipindahkan: toko <b>{fmt(item.stokToko - base, item)}</b>, gudang <b>{fmt(item.stokGudang + base, item)}</b>.
