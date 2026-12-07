@@ -9,7 +9,6 @@ import { inputClass, Panel } from "@/components/shop/shell";
 import { NumberPager, SearchField } from "@/components/shop/page-ui";
 import { MultiFilter } from "@/components/shop/multi-filter";
 import { StockTable } from "@/components/shop/stock-table";
-import { AmbilProdukDialog } from "@/components/shop/gudang-dialogs";
 import { ProductDetailModal } from "@/components/shop/product-detail";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { listProducts } from "@/lib/shop/api";
@@ -20,9 +19,6 @@ import type { Product } from "@/lib/shop/types";
 export const Route = createFileRoute("/_shop/stok")({ component: StokPage });
 
 function StokPage() {
-  const me = Route.useRouteContext().me;
-  const [ambil, setAmbil] = useState<Product | null>(null);
-  const [reload, setReload] = useState(0);
   const [q, setQ] = usePersistedState("stok:q", "");
   const [sorts, setSorts] = usePersistedState<string[]>("stok:sorts", DEFAULT_SORTS);
   const [dupOnly, setDupOnly] = usePersistedState("stok:dupOnly", false);
@@ -67,7 +63,7 @@ function StokPage() {
       .then((res) => { if (!alive) return; setLoadError(""); setData(res); })
       .catch((error: Error) => { if (alive) setLoadError(error.message || "Gagal memuat laporan stok."); });
     return () => { alive = false; };
-  }, [pageReady, q, dupOnly, sorts, page, kategori, merek, status, harga, reload]);
+  }, [pageReady, q, dupOnly, sorts, page, kategori, merek, status, harga]);
   // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
   useEffect(() => {
     if (!data?.mereks) return;
@@ -213,7 +209,6 @@ function StokPage() {
         {loadError ? <p className="mb-3 text-sm text-danger">{loadError}</p> : null}
         <StockTable
           variant="stok"
-          onAmbil={me.canGudang ? setAmbil : undefined}
           rowProps={(item) => comments.row(item.id, item.nama)}
           items={data?.items ?? []}
           q={q}
@@ -230,8 +225,7 @@ function StokPage() {
       </div>
       <div className="mt-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} /></div>
       {printOpen ? <PrintColumnsDialog selected={printCols} mereks={data?.mereks ?? []} adaTanpaMerek={data?.adaTanpaMerek ?? false} selectedMerek={merek} onCancel={() => setPrintOpen(false)} onConfirm={(keys, printMerek) => { setPrintCols(keys); setPrintOpen(false); cetakStok(keys, printMerek); }} /> : null}
-      {detail ? <ProductDetailModal item={detail} showHargaBeli onClose={() => setDetail(null)} onAmbil={me.canGudang ? (item) => { setDetail(null); setAmbil(item); } : undefined} /> : null}
-      {ambil ? <AmbilProdukDialog product={ambil} onClose={() => setAmbil(null)} onDone={() => { setAmbil(null); setReload((n) => n + 1); }} /> : null}
+      {detail ? <ProductDetailModal item={detail} showHargaBeli onClose={() => setDetail(null)} /> : null}
     </Panel>
   );
 }

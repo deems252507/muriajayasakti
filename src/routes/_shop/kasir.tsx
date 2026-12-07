@@ -6,7 +6,7 @@ import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { AmbilDialog } from "@/components/shop/gudang-dialogs";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
-import { GUDANG_HINT_BUTTON, GUDANG_HINT_CLASS } from "@/components/shop/stock-table";
+import { GUDANG_HINT_BUTTON_HABIS, GUDANG_HINT_CLASS } from "@/components/shop/stock-table";
 import { checkout, listMasters, listPartners, listShifts, savePartner, saveProduct, searchProducts } from "@/lib/shop/api";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 import { useCustomPrice, type CustomLine } from "@/lib/shop/custom-price";
@@ -354,7 +354,7 @@ function KasirPage() {
                 {(item.stokGudang ?? 0) > 0 ? (
                   <div className={`mt-2 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${habis ? GUDANG_HINT_CLASS : "border-slate-200 bg-slate-100 text-slate-600"}`} onClick={(e) => e.stopPropagation()}>
                     <span>{habis ? "Toko habis, ada di gudang" : "Gudang"}: {item.stokGudang} {item.satuan}</span>
-                    {habis && me.canGudang ? <button type="button" className={GUDANG_HINT_BUTTON} onClick={() => setAmbil(item)}><ArrowRightLeft className="size-3.5" aria-hidden />Pindahkan ke toko</button> : null}
+                    {habis && me.canGudang ? <button type="button" className={GUDANG_HINT_BUTTON_HABIS} onClick={() => setAmbil(item)}><ArrowRightLeft className="size-3.5" aria-hidden />Pindahkan ke toko</button> : null}
                   </div>
                 ) : null}
                 <div className="mt-2 flex items-end justify-between gap-2">
@@ -606,7 +606,7 @@ function KasirPage() {
           item={{
             productId: ambil.id, kode: ambil.kode, partNumber: ambil.partNumber, partNumbersAlt: ambil.partNumbersAlt, nama: ambil.nama,
             kategori: ambil.kategori, merek: ambil.merek, kodePajak: ambil.kodePajak, satuan: ambil.satuan, satuanAlt: ambil.satuanAlt,
-            isiSatuanAlt: ambil.isiSatuanAlt, stokGudang: ambil.stokGudang ?? 0, stokToko: ambil.stok, opnamePada: null, opnameSelisih: null,
+            isiSatuanAlt: ambil.isiSatuanAlt, stokGudang: ambil.stokGudang ?? 0, stokToko: ambil.stok, stokMin: ambil.stokMin, opnamePada: null, opnameSelisih: null,
           }}
           onClose={() => setAmbil(null)}
           onDone={() => {

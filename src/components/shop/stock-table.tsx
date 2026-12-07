@@ -19,6 +19,8 @@ export function stockLevel(item: Product): StockLevel {
  */
 export const GUDANG_HINT_CLASS = "border-amber-200 bg-amber-50 text-amber-900";
 export const GUDANG_HINT_BUTTON = "inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-amber-500";
+/** Stok toko sudah 0: tombol solid supaya barang paling mendesak langsung terlihat. */
+export const GUDANG_HINT_BUTTON_HABIS = "inline-flex items-center gap-1.5 rounded-lg border border-amber-600 bg-amber-600 px-2.5 py-1 text-xs font-bold text-white transition-colors hover:bg-amber-700 focus-visible:outline-2 focus-visible:outline-amber-500";
 
 export function GudangHint({ item, onAmbil }: { item: Product; onAmbil?: (item: Product) => void }) {
   return (
@@ -26,7 +28,7 @@ export function GudangHint({ item, onAmbil }: { item: Product; onAmbil?: (item: 
       {onAmbil ? (
         <button
           type="button"
-          className={GUDANG_HINT_BUTTON}
+          className={item.stok <= 0 ? GUDANG_HINT_BUTTON_HABIS : GUDANG_HINT_BUTTON}
           title={`Ada ${(item.stokGudang ?? 0).toLocaleString("id-ID")} ${item.satuan} di gudang. Kasir hanya bisa menjual stok toko.`}
           onClick={(event) => { event.stopPropagation(); onAmbil(item); }}
         >

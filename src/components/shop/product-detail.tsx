@@ -1,6 +1,6 @@
 import { ArrowRightLeft, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { GUDANG_HINT_BUTTON, GUDANG_HINT_CLASS, stockLevel } from "@/components/shop/stock-table";
+import { GUDANG_HINT_BUTTON, GUDANG_HINT_BUTTON_HABIS, GUDANG_HINT_CLASS, stockLevel } from "@/components/shop/stock-table";
 import { rupiah } from "@/lib/shop/format";
 import type { Product } from "@/lib/shop/types";
 
@@ -83,7 +83,7 @@ export function ProductDetailModal({ item, onClose, showHargaBeli = false, onAmb
         {level !== "AMAN" && gudang > 0 ? (
           <div className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${GUDANG_HINT_CLASS}`}>
             <span>{onAmbil ? `Masih ada ${gudang.toLocaleString("id-ID")} ${item.satuan} di gudang.` : "Masih ada di gudang. Minta dipindahkan ke toko."}</span>
-            {onAmbil ? <button type="button" className={GUDANG_HINT_BUTTON} onClick={() => onAmbil(item)}><ArrowRightLeft className="size-3.5" aria-hidden />Pindahkan ke toko</button> : null}
+            {onAmbil ? <button type="button" className={level === "HABIS" ? GUDANG_HINT_BUTTON_HABIS : GUDANG_HINT_BUTTON} onClick={() => onAmbil(item)}><ArrowRightLeft className="size-3.5" aria-hidden />Pindahkan ke toko</button> : null}
           </div>
         ) : null}
 

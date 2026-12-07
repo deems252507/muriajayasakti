@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Search, Store, Warehouse, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
@@ -38,7 +38,7 @@ export function ItemIdentity({ item }: { item: { nama: string; kode: string; par
   );
 }
 
-export function Modal({ title, onClose, children, sheet = false }: { title: string; onClose: () => void; children: React.ReactNode; sheet?: boolean }) {
+export function Modal({ title, onClose, children, sheet = false, hero, wide = false }: { title: string; onClose: () => void; children: React.ReactNode; sheet?: boolean; /** Header biru berikon dengan subjudul (dipakai dialog Pindahkan Stok ke Toko). */ hero?: { icon: React.ReactNode; subtitle: string }; wide?: boolean }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -48,14 +48,29 @@ export function Modal({ title, onClose, children, sheet = false }: { title: stri
   }, [onClose]);
   return (
     <div className={`fixed inset-0 z-50 grid overflow-y-auto bg-ink/40 ${sheet ? "place-items-end p-0 sm:place-items-center sm:p-4" : "place-items-center p-4"}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full max-w-lg bg-panel p-4 shadow-xl ${sheet ? "max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:my-6 sm:rounded-2xl" : "my-6 rounded-2xl"}`}>
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="font-extrabold text-slate-900">{title}</h3>
-          <button type="button" aria-label="Tutup" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">
-            <X className="size-5" />
-          </button>
-        </div>
-        {children}
+      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full ${wide ? "max-w-2xl" : "max-w-lg"} bg-panel shadow-xl ${hero ? "overflow-hidden" : "p-4"} ${sheet ? "max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:my-6 sm:rounded-2xl" : "my-6 rounded-2xl"}`}>
+        {hero ? (
+          <div className="flex items-start justify-between gap-3 bg-accent px-4 py-4 text-white sm:px-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15" aria-hidden>{hero.icon}</span>
+              <div className="min-w-0">
+                <h3 className="text-lg leading-tight font-extrabold">{title}</h3>
+                <p className="mt-0.5 text-xs text-blue-100 sm:text-sm">{hero.subtitle}</p>
+              </div>
+            </div>
+            <button type="button" aria-label="Tutup" onClick={onClose} className="grid size-9 shrink-0 place-items-center rounded-lg text-white hover:bg-white/15">
+              <X className="size-5" />
+            </button>
+          </div>
+        ) : (
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="font-extrabold text-slate-900">{title}</h3>
+            <button type="button" aria-label="Tutup" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">
+              <X className="size-5" />
+            </button>
+          </div>
+        )}
+        {hero ? <div className="p-4 sm:p-5">{children}</div> : children}
       </div>
     </div>
   );
@@ -414,10 +429,15 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const base = baseOf(qty, unit, item);
+  const valid = base != null && base > 0 && base <= item.stokGudang;
+  const sesudahGudang = valid ? item.stokGudang - base : item.stokGudang;
+  const sesudahToko = valid ? item.stokToko + base : item.stokToko;
+  const habis = item.stokToko <= 0;
+  const menipis = !habis && (item.stokMin ?? 0) > 0 && item.stokToko <= (item.stokMin ?? 0);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (base == null || base <= 0) return setError("Isi jumlah yang diambil (lebih dari 0).");
+    if (base == null || base <= 0) return setError("Isi jumlah yang dipindahkan (lebih dari 0).");
     if (base > item.stokGudang) return setError(`Stok gudang tidak cukup. Sisa ${fmt(item.stokGudang, item)}.`);
     setBusy(true);
     setError("");
@@ -432,35 +452,86 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
     }
   }
 
+  const peringatan = habis
+    ? { judul: "Stok Toko Habis", box: "border-red-200 bg-red-50", teks: "text-red-700", ikon: "text-red-600", pesan: `Gudang masih memiliki ${fmt(item.stokGudang, item)}. Segera pindahkan.` }
+    : menipis
+      ? { judul: "Stok Toko Hampir Habis", box: "border-amber-200 bg-amber-50", teks: "text-amber-900", ikon: "text-amber-600", pesan: `Gudang masih memiliki ${fmt(item.stokGudang, item)}. Segera pindahkan.` }
+      : { judul: "Siap Dipindahkan", box: "border-slate-200 bg-slate-50", teks: "text-slate-800", ikon: "text-slate-500", pesan: `Gudang memiliki ${fmt(item.stokGudang, item)}.` };
+
   return (
-    <Modal title="Ambil dari gudang" onClose={onClose}>
+    <Modal title="Pindahkan Stok ke Toko" wide onClose={onClose} hero={{ icon: <ArrowRightLeft className="size-6" />, subtitle: "Atur jumlah barang yang akan dipindahkan dari Gudang ke Toko" }}>
       <form onSubmit={(event) => void submit(event)}>
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <ItemIdentity item={item} />
-          <div className="mt-2 grid grid-cols-2 gap-2 text-center text-xs">
-            <div className="rounded-lg bg-slate-100 p-2">
-              <p className="text-slate-600">Stok gudang</p>
-              <p className="text-sm font-extrabold text-slate-900">{fmt(item.stokGudang, item)}</p>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 p-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-700" aria-hidden><Warehouse className="size-5" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-800">Stok Gudang</p>
+              <p className="num text-lg leading-tight font-extrabold text-blue-700">{fmt(item.stokGudang, item)}</p>
+              <p className="text-[11px] text-slate-600">Tersedia di Gudang</p>
             </div>
-            <div className="rounded-lg bg-slate-100 p-2">
-              <p className="text-slate-600">Stok toko</p>
-              <p className="text-sm font-extrabold text-slate-900">{fmt(item.stokToko, item)}</p>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden><Store className="size-5" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-800">Stok Toko</p>
+              <p className="num text-lg leading-tight font-extrabold text-emerald-700">{fmt(item.stokToko, item)}</p>
+              <p className="text-[11px] text-slate-600">Saat ini di Toko</p>
+            </div>
+          </div>
+          <div className={`col-span-2 flex items-center gap-3 rounded-xl border p-3 sm:col-span-1 ${peringatan.box}`}>
+            <AlertTriangle className={`size-7 shrink-0 ${peringatan.ikon}`} aria-hidden />
+            <div className="min-w-0">
+              <p className={`text-xs font-extrabold ${peringatan.teks}`}>{peringatan.judul}</p>
+              <p className="text-[11px] leading-snug text-slate-700">{peringatan.pesan}</p>
             </div>
           </div>
         </div>
-        <div className="mt-3 space-y-2">
-          <QtyField label="Jumlah diambil" qty={qty} unit={unit} units={item} onQty={setQty} onUnit={setUnit} />
-          {base != null && base > 0 && base <= item.stokGudang ? (
-            <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
-              Setelah dipindahkan: gudang <b>{fmt(item.stokGudang - base, item)}</b>, toko <b>{fmt(item.stokToko + base, item)}</b>.
+
+        <div className="mt-4 space-y-2">
+          <QtyField label="Jumlah yang Dipindahkan" qty={qty} unit={unit} units={item} onQty={setQty} onUnit={setUnit} />
+          {valid ? (
+            <p className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+              Setelah dipindahkan: Gudang <b>{fmt(sesudahGudang, item)}</b> | Toko <b>{fmt(sesudahToko, item)}</b>
             </p>
           ) : null}
           <Field label="Catatan (opsional)">
             <input className={inputClass} maxLength={300} value={catatan} onChange={(event) => setCatatan(event.target.value)} />
           </Field>
         </div>
+
+        <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+          <p className="text-sm font-extrabold text-slate-900">Ringkasan Perubahan</p>
+          <div className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 sm:divide-x sm:divide-blue-100">
+            <div className="flex items-center gap-2.5 sm:pr-3">
+              <Warehouse className="size-6 shrink-0 text-blue-600" aria-hidden />
+              <div className="min-w-0">
+                <p className="text-xs text-slate-600">Stok Gudang</p>
+                <p className="num font-semibold text-slate-800">{fmt(item.stokGudang, item)} <span aria-hidden>→</span> <span className="font-extrabold text-blue-700">{fmt(sesudahGudang, item)}</span></p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 sm:pl-3">
+              <Store className="size-6 shrink-0 text-emerald-600" aria-hidden />
+              <div className="min-w-0">
+                <p className="text-xs text-slate-600">Stok Toko</p>
+                <p className="num font-semibold text-slate-800">{fmt(item.stokToko, item)} <span aria-hidden>→</span> <span className="font-extrabold text-emerald-700">{fmt(sesudahToko, item)}</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <ErrorLine text={error} />
-        <Actions onClose={onClose} busy={busy} label="Pindahkan ke toko" />
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50">
+            <X className="size-4" aria-hidden />Batal
+          </button>
+          <PrimaryButton type="submit" disabled={busy}>
+            <ArrowRightLeft className="size-4" aria-hidden />{busy ? "Memindahkan..." : "Pindahkan Sekarang"}
+          </PrimaryButton>
+        </div>
       </form>
     </Modal>
   );
@@ -473,7 +544,7 @@ export function AmbilProdukDialog({ product, onClose, onDone }: { product: Produ
       item={{
         productId: product.id, kode: product.kode, partNumber: product.partNumber, partNumbersAlt: product.partNumbersAlt, nama: product.nama,
         kategori: product.kategori, merek: product.merek, kodePajak: product.kodePajak, satuan: product.satuan, satuanAlt: product.satuanAlt,
-        isiSatuanAlt: product.isiSatuanAlt, stokGudang: product.stokGudang ?? 0, stokToko: product.stok, opnamePada: null, opnameSelisih: null,
+        isiSatuanAlt: product.isiSatuanAlt, stokGudang: product.stokGudang ?? 0, stokToko: product.stok, stokMin: product.stokMin, opnamePada: null, opnameSelisih: null,
       }}
       onClose={onClose}
       onDone={onDone}
