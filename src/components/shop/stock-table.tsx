@@ -84,7 +84,7 @@ export function StockTable({
   return (
     <div className="table-scroll rounded-2xl border border-slate-200 bg-white">
       <table className="w-full text-left text-sm">
-        <thead className="sticky top-0 z-10 bg-slate-900">
+        <thead className="bg-slate-900">
           <tr>
             <th className={th}>Nama Barang</th>
             <th className={`${th} text-center`}>Kategori</th>

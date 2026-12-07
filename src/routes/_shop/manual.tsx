@@ -311,9 +311,9 @@ function ManualPage() {
             </h3>
             <ExpandGroup align="end"><ExpandButton icon={<Trash2 />} label="Kosongkan Nota" onClick={() => setItems([])} disabled={!items.length} /></ExpandGroup>
           </div>
-          <div className="mt-3 max-h-[60vh] overflow-auto rounded-lg border border-line">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-line xl:overflow-visible">
             <table className="w-full min-w-[820px] text-sm">
-              <thead className="sticky top-0 z-10 bg-slate-200 text-[11px] font-bold tracking-wide text-slate-900 uppercase">
+              <thead className="sticky top-[var(--shell-header-h,0px)] z-10 bg-slate-200 text-[11px] font-bold tracking-wide text-slate-900 uppercase">
                 <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2">Jenis</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga (opsional)</th><th className="px-2 py-2 text-right">Stok setelah</th><th className="w-20"></th></tr>
               </thead>
               <tbody>
