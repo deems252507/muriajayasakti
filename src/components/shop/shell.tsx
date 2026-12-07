@@ -284,6 +284,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [chatBadge, setChatBadge] = useState(0);
   const [tagBadge, setTagBadge] = useState(0);
+  const [dueBadge, setDueBadge] = useState(0);
   const [alokBadge, setAlokBadge] = useState(0);
   // Grup menu yang dilipat/dibuka sendiri oleh pengguna (diingat di perangkat ini). Grup yang berisi halaman aktif selalu terbuka.
   const [folded, setFolded] = useState<Record<string, boolean>>({});
@@ -392,10 +393,22 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     };
     // Komentar barang: lencana di menu Daftar Sparepart + kartu saat ada Admin lain yang men-tag saya.
     let tagSeen = -1;
+    let dueSeen = -1;
     const tickTag = () => {
       void itemCommentInbox().then((res) => {
         if (!alive) return;
         setTagBadge(res.unread);
+        setDueBadge(res.due);
+        // Pengingat: kartu muncul saat pertama dibuka dan setiap jumlah komentar yang perlu dicek bertambah (tanpa bunyi).
+        if (res.due > 0 && (dueSeen < 0 || res.due > dueSeen)) {
+          toast.warning(`${res.due} komentar perlu dicek`, {
+            id: "comment-due",
+            description: "Pengingat jatuh tempo atau komentar sudah lama belum selesai.",
+            duration: 10000,
+            action: { label: "Lihat", onClick: () => window.dispatchEvent(new CustomEvent("mjs-open-inbox", { detail: { tab: "all", status: "due" } })) },
+          });
+        }
+        dueSeen = res.due;
         const latest = res.latest;
         if (!latest) { if (tagSeen < 0) tagSeen = 0; return; }
         if (tagSeen < 0) { tagSeen = latest.ts; return; }
@@ -702,7 +715,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
                 <WhatsappLineIcon className={`size-[var(--mjs-ico-hdr)] ${iconAnim(WhatsappLineIcon)}`} />
                 {chatBadge > 0 ? <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-5 text-white ring-2 ring-white">{chatBadge > 99 ? "99+" : chatBadge}</span> : null}
               </Link>
-              {me.role === "Admin" ? <CommentHost unread={tagBadge} /> : null}
+              {me.role === "Admin" ? <CommentHost unread={tagBadge} due={dueBadge} /> : null}
               <button className="group grid size-10 place-items-center rounded-xl border border-line bg-white text-muted" onClick={() => window.location.reload()} aria-label="Muat ulang">
                 <RefreshCw className={`size-[var(--mjs-ico-hdr)] ${iconAnim(RefreshCw)}`} />
               </button>

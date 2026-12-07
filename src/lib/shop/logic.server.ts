@@ -4389,7 +4389,7 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
     label = String(l?.label || data.label || `${COMMENT_KINDS[kind]} ${ref}`).slice(0, 160);
   }
   const rows = await db.query<Record<string, unknown>>(
-    `select c.id, c.parent_id, c.author, s.name as author_name, s.photo as author_photo, c.body, c.created_at, c.resolved_at, c.resolved_name,
+    `select c.id, c.parent_id, c.author, s.name as author_name, s.photo as author_photo, c.body, c.created_at, c.resolved_at, c.resolved_name, c.resolved_note, c.remind_at,
             coalesce((select array_agg(t.username) from item_comment_tags t where t.comment_id = c.id), '{}') as tagged,
             exists (select 1 from item_comment_tags t where t.comment_id = c.id and t.username = $3 and t.seen_at is null) as tagged_me_new
      from item_comments c join staff s on s.username = c.author
@@ -4400,7 +4400,7 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
     `select username, name, photo from staff where status = 'Aktif' and role = 'Admin' order by name`,
   );
   const logs = await db.query<Record<string, unknown>>(
-    `select id, root_id, action, by_name, created_at from item_comment_log where kind = $1 and ref = $2 order by id asc`,
+    `select id, root_id, action, by_name, note, created_at from item_comment_log where kind = $1 and ref = $2 order by id asc`,
     [kind, ref],
   );
   await db.query(
@@ -4426,8 +4426,10 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
       taggedMeNew: Boolean(r.tagged_me_new),
       resolvedAt: r.resolved_at ? isoDate(r.resolved_at) : null,
       resolvedName: String(r.resolved_name ?? ""),
+      resolvedNote: String(r.resolved_note ?? ""),
+      remindAt: r.remind_at ? isoDate(r.remind_at) : null,
     })),
-    log: logs.map((l) => ({ id: Number(l.id), rootId: Number(l.root_id), action: String(l.action) as "selesai" | "dibuka", byName: String(l.by_name ?? ""), createdAt: isoDate(l.created_at) })),
+    log: logs.map((l) => ({ id: Number(l.id), rootId: Number(l.root_id), action: String(l.action) as "selesai" | "dibuka", byName: String(l.by_name ?? ""), note: String(l.note ?? ""), createdAt: isoDate(l.created_at) })),
   };
 }
 
@@ -4485,7 +4487,7 @@ export async function itemCommentAdd(data: { kind: string; ref: string; label?: 
   // Membalas utas yang sudah selesai = utasnya dibuka lagi (seperti Google Sheets), dan tercatat di riwayat.
   if (rootId) {
     const reopened = await db.query<{ id: number }>(
-      `update item_comments set resolved_at = null, resolved_by = '', resolved_name = '' where id = $1 and resolved_at is not null returning id`,
+      `update item_comments set resolved_at = null, resolved_by = '', resolved_name = '', resolved_note = '' where id = $1 and resolved_at is not null returning id`,
       [rootId],
     );
     if (reopened.length) {
@@ -4518,7 +4520,7 @@ export async function itemCommentAdd(data: { kind: string; ref: string; label?: 
 }
 
 /** Tandai utas komentar selesai / buka lagi. Komentarnya TIDAK dihapus: tetap bisa dibaca sebagai riwayat. Hanya komentar induk (utas) yang bisa ditandai. */
-export async function itemCommentResolve(data: { id: number; done: boolean }) {
+export async function itemCommentResolve(data: { id: number; done: boolean; note?: string }) {
   const me = await requireStaff();
   assertCommentAdmin(me);
   const db = await sql();
@@ -4530,31 +4532,72 @@ export async function itemCommentResolve(data: { id: number; done: boolean }) {
   const ref = String(c.ref);
   if (data.done) {
     if (c.resolved_at) return { ok: true };
-    await db.query(`update item_comments set resolved_at = now(), resolved_by = $2, resolved_name = $3 where id = $1`, [id, me.username, me.name]);
-    await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name) values ($1, $2, $3, 'selesai', $4, $5)`, [id, kind, ref, me.username, me.name]);
+    const note = String(data.note ?? "").trim().slice(0, 300);
+    await db.query(`update item_comments set resolved_at = now(), resolved_by = $2, resolved_name = $3, resolved_note = $4 where id = $1`, [id, me.username, me.name, note]);
+    await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name, note) values ($1, $2, $3, 'selesai', $4, $5, $6)`, [id, kind, ref, me.username, me.name, note]);
     // Utas yang sudah selesai tidak perlu lagi membuat lencana "belum dibaca" bagi siapa pun.
     await db.query(`update item_comment_tags set seen_at = now() where seen_at is null and comment_id in (select id from item_comments where id = $1 or parent_id = $1)`, [id]);
   } else {
     if (!c.resolved_at) return { ok: true };
-    await db.query(`update item_comments set resolved_at = null, resolved_by = '', resolved_name = '' where id = $1`, [id]);
+    await db.query(`update item_comments set resolved_at = null, resolved_by = '', resolved_name = '', resolved_note = '' where id = $1`, [id]);
     await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name) values ($1, $2, $3, 'dibuka', $4, $5)`, [id, kind, ref, me.username, me.name]);
   }
   return { ok: true };
 }
 
-/** Semua Admin boleh menghapus komentar siapa pun. Menghapus komentar induk ikut menghapus balasannya. */
+const TRASH_DAYS = 7;
+type CommentDb = Awaited<ReturnType<typeof sql>>;
+
+/** Buang salinan Sampah yang sudah lewat 7 hari. Dipanggil saat Sampah dibuka atau ada yang dihapus (tanpa tugas terjadwal). */
+async function expireCommentTrash(db: CommentDb) {
+  await db.query(`delete from item_comment_trash where deleted_at <= now() - interval '${TRASH_DAYS} days'`);
+}
+
+/**
+ * Pindahkan komentar ke Sampah lalu hapus dari daftar. ids = komentar utama (ikut balasannya) atau satu balasan.
+ * Salinan lengkap (komentar, tag, riwayat selesai) disimpan supaya bisa dipulihkan persis seperti semula.
+ */
+async function trashComments(db: CommentDb, me: Staff, ids: number[]) {
+  await expireCommentTrash(db);
+  let moved = 0;
+  for (const id of ids) {
+    const rows = await db.query<Record<string, unknown>>(`select to_jsonb(c) as j from item_comments c where c.id = $1 or c.parent_id = $1 order by c.id`, [id]);
+    if (!rows.length) continue;
+    const comments = rows.map((r) => r.j as Record<string, unknown>);
+    const cids = comments.map((c) => Number(c.id));
+    const tags = await db.query<Record<string, unknown>>(`select to_jsonb(t) as j from item_comment_tags t where t.comment_id = any($1::bigint[])`, [cids]);
+    const logs = await db.query<Record<string, unknown>>(`select to_jsonb(l) as j from item_comment_log l where l.root_id = any($1::bigint[])`, [cids]);
+    const [meta] = await db.query<Record<string, unknown>>(
+      `select c.kind, c.ref, ${COMMENT_LABEL_SQL} as label, c.body, (c.resolved_at is not null) as resolved, s.name as author_name
+       from item_comments c left join products p on p.id = c.product_id join staff s on s.username = c.author where c.id = $1`,
+      [id],
+    );
+    if (!meta) continue;
+    await db.query(
+      `insert into item_comment_trash (kind, ref, label, author_name, preview, n, resolved, snapshot, deleted_by, deleted_name)
+       values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)`,
+      [String(meta.kind), String(meta.ref), String(meta.label ?? "").slice(0, 160), String(meta.author_name ?? ""), String(meta.body ?? "").slice(0, 200), comments.length, Boolean(meta.resolved),
+        JSON.stringify({ comments, tags: tags.map((r) => r.j), log: logs.map((r) => r.j) }), me.username, me.name],
+    );
+    await db.query(`delete from item_comments where id = $1`, [id]);
+    moved++;
+  }
+  return moved;
+}
+
+/** Semua Admin boleh menghapus komentar siapa pun. Komentar masuk Sampah 7 hari (bisa dipulihkan). Menghapus komentar induk ikut memindahkan balasannya. */
 export async function itemCommentDelete(data: { id: number }) {
   const me = await requireStaff();
   const db = await sql();
   assertCommentAdmin(me);
   const [c] = await db.query<{ author: string }>(`select author from item_comments where id = $1`, [Number(data.id)]);
   if (!c) return { ok: true };
-  await db.query(`delete from item_comments where id = $1`, [Number(data.id)]);
+  await trashComments(db, me, [Number(data.id)]);
   return { ok: true };
 }
 
 /** Tandai SEMUA utas yang belum selesai pada satu bagian (satu barang/nota/dst) menjadi selesai. Isi komentar tetap tersimpan. */
-export async function itemCommentResolveTarget(data: { kind: string; ref: string }) {
+export async function itemCommentResolveTarget(data: { kind: string; ref: string; note?: string }) {
   const me = await requireStaff();
   assertCommentAdmin(me);
   const db = await sql();
@@ -4563,38 +4606,157 @@ export async function itemCommentResolveTarget(data: { kind: string; ref: string
     `select id from item_comments where kind = $1 and ref = $2 and parent_id is null and resolved_at is null`,
     [kind, ref],
   );
+  const note = String(data.note ?? "").trim().slice(0, 300);
   for (const r of open) {
     const id = Number(r.id);
-    await db.query(`update item_comments set resolved_at = now(), resolved_by = $2, resolved_name = $3 where id = $1`, [id, me.username, me.name]);
-    await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name) values ($1, $2, $3, 'selesai', $4, $5)`, [id, kind, ref, me.username, me.name]);
+    await db.query(`update item_comments set resolved_at = now(), resolved_by = $2, resolved_name = $3, resolved_note = $4 where id = $1`, [id, me.username, me.name, note]);
+    await db.query(`insert into item_comment_log (root_id, kind, ref, action, by_user, by_name, note) values ($1, $2, $3, 'selesai', $4, $5, $6)`, [id, kind, ref, me.username, me.name, note]);
     await db.query(`update item_comment_tags set seen_at = now() where seen_at is null and comment_id in (select id from item_comments where id = $1 or parent_id = $1)`, [id]);
   }
   return { ok: true, resolved: open.length };
 }
 
-/** Hapus komentar satu bagian. onlyDone = hanya utas yang sudah selesai (utas yang masih berjalan tidak disentuh). Balasan ikut terhapus. */
+/** Hapus komentar satu bagian (masuk Sampah 7 hari). onlyDone = hanya utas yang sudah selesai (utas yang masih berjalan tidak disentuh). */
 export async function itemCommentDeleteTarget(data: { kind: string; ref: string; onlyDone?: boolean }) {
   const me = await requireStaff();
   assertCommentAdmin(me);
   const db = await sql();
   const { kind, ref } = commentTarget(data);
-  const rows = await db.query<{ id: number }>(
-    `delete from item_comments where kind = $1 and ref = $2 and parent_id is null ${data.onlyDone ? "and resolved_at is not null" : ""} returning id`,
+  const roots = await db.query<{ id: number }>(
+    `select id from item_comments where kind = $1 and ref = $2 and parent_id is null ${data.onlyDone ? "and resolved_at is not null" : ""} order by id`,
     [kind, ref],
   );
-  return { ok: true, deleted: rows.length };
+  const deleted = await trashComments(db, me, roots.map((r) => Number(r.id)));
+  return { ok: true, deleted };
 }
 
-/** Bersihkan: hapus semua utas yang SUDAH selesai (opsional hanya satu jenis). Utas yang belum selesai tidak disentuh. */
+/** Bersihkan: pindahkan semua utas yang SUDAH selesai ke Sampah (opsional hanya satu jenis). Utas yang belum selesai tidak disentuh. */
 export async function itemCommentPurgeDone(data: { kind?: string }) {
   const me = await requireStaff();
   assertCommentAdmin(me);
   const db = await sql();
   const kind = COMMENT_KINDS[String(data.kind ?? "")] ? String(data.kind) : "";
-  const rows = await db.query<{ id: number }>(
-    `delete from item_comments where parent_id is null and resolved_at is not null ${kind ? "and kind = $1" : ""} returning id`,
+  const roots = await db.query<{ id: number }>(
+    `select id from item_comments where parent_id is null and resolved_at is not null ${kind ? "and kind = $1" : ""} order by id`,
     kind ? [kind] : [],
   );
+  const deleted = await trashComments(db, me, roots.map((r) => Number(r.id)));
+  return { ok: true, deleted };
+}
+
+/**
+ * Pengingat "cek lagi" pada utas yang belum selesai, diatur bebas oleh Admin.
+ * date (YYYY-MM-DD) + time (HH:MM, waktu WITA) = tanggal dan jam pilihan; atau days = N hari dari hari ini pukul 07.00; kosong/0 = hapus pengingat.
+ */
+export async function itemCommentRemind(data: { id: number; days?: number; date?: string; time?: string }) {
+  const me = await requireStaff();
+  assertCommentAdmin(me);
+  const db = await sql();
+  const id = Number(data.id);
+  const [c] = await db.query<Record<string, unknown>>(`select id, parent_id, resolved_at from item_comments where id = $1`, [id]);
+  if (!c) throw new Error("Komentar tidak ditemukan. Mungkin sudah dihapus.");
+  if (c.parent_id != null) throw new Error("Pengingat dipasang pada komentar utama, bukan balasan.");
+  if (c.resolved_at) throw new Error("Komentar ini sudah selesai. Buka lagi dulu kalau perlu pengingat.");
+  const date = String(data.date ?? "").trim();
+  if (date) {
+    const time = String(data.time ?? "").trim() || "07:00";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) throw new Error("Tanggal atau jam pengingat tidak valid.");
+    let chk: { ok: boolean; near: boolean } | undefined;
+    try {
+      [chk] = await db.query<{ ok: boolean; near: boolean }>(
+        `select ts > now() - interval '1 minute' as ok, ts < now() + interval '366 days' as near
+         from (select (($1::date + $2::time)::timestamp at time zone 'Asia/Makassar') as ts) x`,
+        [date, time],
+      );
+    } catch {
+      throw new Error("Tanggal atau jam pengingat tidak valid.");
+    }
+    if (!chk?.ok) throw new Error("Waktu pengingat sudah lewat. Pilih tanggal/jam yang akan datang.");
+    if (!chk.near) throw new Error("Pengingat maksimal 1 tahun ke depan.");
+    await db.query(`update item_comments set remind_at = (($2::date + $3::time)::timestamp at time zone 'Asia/Makassar') where id = $1`, [id, date, time]);
+    return { ok: true };
+  }
+  const days = Math.max(0, Math.min(366, Math.floor(Number(data.days) || 0)));
+  if (days === 0) {
+    await db.query(`update item_comments set remind_at = null where id = $1`, [id]);
+  } else {
+    await db.query(
+      `update item_comments set remind_at = (((now() at time zone 'Asia/Makassar')::date + $2::int)::timestamp + interval '7 hours') at time zone 'Asia/Makassar' where id = $1`,
+      [id, days],
+    );
+  }
+  return { ok: true };
+}
+
+/** Isi Sampah komentar (7 hari terakhir), terbaru dulu. */
+export async function itemCommentTrashList() {
+  const me = await requireStaff();
+  assertCommentAdmin(me);
+  const db = await sql();
+  await expireCommentTrash(db);
+  const rows = await db.query<Record<string, unknown>>(
+    `select id, kind, ref, label, author_name, preview, n, resolved, deleted_name, deleted_at,
+            extract(epoch from (deleted_at + interval '${TRASH_DAYS} days' - now())) as secs_left
+     from item_comment_trash order by deleted_at desc limit 100`,
+  );
+  return rows.map((r) => ({
+    id: Number(r.id),
+    kind: String(r.kind),
+    ref: String(r.ref),
+    kindName: COMMENT_KINDS[String(r.kind)] ?? "",
+    label: String(r.label || `${COMMENT_KINDS[String(r.kind)] ?? ""} ${r.ref}`),
+    authorName: String(r.author_name ?? ""),
+    preview: String(r.preview ?? ""),
+    count: Number(r.n),
+    resolved: Boolean(r.resolved),
+    deletedName: String(r.deleted_name ?? ""),
+    deletedAt: isoDate(r.deleted_at),
+    daysLeft: Math.max(1, Math.ceil(Number(r.secs_left) / 86400)),
+  }));
+}
+
+/** Pulihkan satu salinan dari Sampah (komentar, balasan, tag, dan catatan selesai kembali seperti semula). */
+export async function itemCommentRestore(data: { id: number }) {
+  const me = await requireStaff();
+  assertCommentAdmin(me);
+  const db = await sql();
+  await expireCommentTrash(db);
+  const [t] = await db.query<Record<string, unknown>>(`select id, snapshot from item_comment_trash where id = $1`, [Number(data.id)]);
+  if (!t) throw new Error("Komentar ini sudah tidak ada di Sampah (mungkin sudah lewat 7 hari).");
+  type Snap = { comments: Array<Record<string, unknown>>; tags: Array<Record<string, unknown>>; log: Array<Record<string, unknown>> };
+  const snap = (typeof t.snapshot === "string" ? JSON.parse(t.snapshot) : t.snapshot) as Snap;
+  const ids = snap.comments.map((c) => Number(c.id));
+  const [taken] = await db.query(`select 1 from item_comments where id = any($1::bigint[])`, [ids]);
+  if (taken) throw new Error("Komentar ini sudah ada lagi di daftar.");
+  const parent = snap.comments[0]?.parent_id;
+  if (parent != null && !ids.includes(Number(parent))) {
+    const [par] = await db.query(`select 1 from item_comments where id = $1`, [Number(parent)]);
+    if (!par) throw new Error("Komentar utama dari balasan ini sudah dihapus, jadi tidak bisa dipulihkan.");
+  }
+  try {
+    // Satu perintah = satu kesatuan: kalau salah satu gagal, tidak ada yang setengah terpulihkan.
+    await db.query(
+      `with c as (insert into item_comments select * from jsonb_populate_recordset(null::item_comments, $1::jsonb) returning id),
+            t as (insert into item_comment_tags select * from jsonb_populate_recordset(null::item_comment_tags, $2::jsonb) on conflict do nothing returning 1),
+            l as (insert into item_comment_log select * from jsonb_populate_recordset(null::item_comment_log, $3::jsonb) on conflict do nothing returning 1)
+       select (select count(*) from c) as n`,
+      [JSON.stringify(snap.comments), JSON.stringify(snap.tags ?? []), JSON.stringify(snap.log ?? [])],
+    );
+  } catch {
+    throw new Error("Tidak bisa dipulihkan: barang/bagian yang dikomentari atau Admin penulisnya sudah tidak ada.");
+  }
+  await db.query(`delete from item_comment_trash where id = $1`, [Number(data.id)]);
+  return { ok: true };
+}
+
+/** Hapus PERMANEN dari Sampah. id kosong = kosongkan seluruh Sampah. */
+export async function itemCommentTrashDelete(data: { id?: number | null }) {
+  const me = await requireStaff();
+  assertCommentAdmin(me);
+  const db = await sql();
+  const rows = data.id
+    ? await db.query<{ id: number }>(`delete from item_comment_trash where id = $1 returning id`, [Number(data.id)])
+    : await db.query<{ id: number }>(`delete from item_comment_trash returning id`);
   return { ok: true, deleted: rows.length };
 }
 
@@ -4604,14 +4766,22 @@ const COMMENT_LABEL_SQL = `coalesce(nullif(c.label, ''), p.nama, c.kind || ' ' |
 export async function itemCommentInbox() {
   type Latest = { ts: number; kind: string; ref: string; kindName: string; label: string; fromName: string; body: string };
   const me = await readStaff();
-  if (!me) return { unread: 0, latest: null as Latest | null };
+  if (!me) return { unread: 0, due: 0, latest: null as Latest | null };
   const db = await sql();
   const [n] = await db.query<{ n: number }>(
     `select count(*)::int as n from item_comment_tags where username = $1 and seen_at is null`,
     [me.username],
   );
   const unread = Number(n?.n ?? 0);
-  if (!unread) return { unread, latest: null as Latest | null };
+  // Utas belum selesai yang perlu dicek (pengingat jatuh tempo atau sudah lama). Hanya Admin yang melihat komentar.
+  let due = 0;
+  if (me.role === "Admin") {
+    const [d] = await db.query<{ n: number }>(
+      `select count(*)::int as n from item_comments rt where rt.parent_id is null and ${NEEDS_CHECK_SQL}`,
+    );
+    due = Number(d?.n ?? 0);
+  }
+  if (!unread) return { unread, due, latest: null as Latest | null };
   const [l] = await db.query<Record<string, unknown>>(
     `select c.kind, c.ref, ${COMMENT_LABEL_SQL} as label, s.name as from_name, c.body, c.created_at
      from item_comment_tags t join item_comments c on c.id = t.comment_id
@@ -4621,20 +4791,30 @@ export async function itemCommentInbox() {
   );
   return {
     unread,
+    due,
     latest: l
       ? ({ ts: new Date(String(l.created_at)).getTime(), kind: String(l.kind), ref: String(l.ref), kindName: COMMENT_KINDS[String(l.kind)] ?? "", label: String(l.label), fromName: String(l.from_name), body: String(l.body) } as Latest)
       : (null as Latest | null),
   };
 }
 
-/** Riwayat komentar per barang/nota/dst: scope "mine" = yang pernah saya tulis, "all" = semua. Terbaru dulu, bisa dicari. status: "open" = masih ada utas belum selesai, "done" = semua utas sudah selesai, "" = semua. */
-export async function itemCommentHistory(data: { scope: string; q?: string; kind?: string; status?: string }) {
+/** Utas belum selesai dianggap "perlu dicek" kalau pengingatnya jatuh tempo atau umurnya sudah segini hari. */
+const COMMENT_OVERDUE_DAYS = 3;
+const NEEDS_CHECK_SQL = `(rt.resolved_at is null and (rt.remind_at <= now() or rt.created_at <= now() - interval '${COMMENT_OVERDUE_DAYS} days'))`;
+
+/**
+ * Riwayat komentar per barang/nota/dst: scope "mine" = yang pernah saya tulis, "all" = semua. Bisa dicari.
+ * status: "open" = masih ada utas belum selesai, "due" = ada utas yang perlu dicek (pengingat jatuh tempo / sudah lama), "done" = semua utas selesai, "" = semua.
+ * sort: "new" (terbaru dulu) atau "old" (utas belum selesai paling lama dulu).
+ */
+export async function itemCommentHistory(data: { scope: string; q?: string; kind?: string; status?: string; sort?: string }) {
   const me = await requireStaff();
   assertCommentAdmin(me);
   const db = await sql();
   const mineOnly = data.scope !== "all";
   const kind = COMMENT_KINDS[String(data.kind ?? "")] ? String(data.kind) : "";
-  const status = data.status === "open" || data.status === "done" ? data.status : "";
+  const status = data.status === "open" || data.status === "done" || data.status === "due" ? data.status : "";
+  const oldFirst = data.sort === "old";
   const q = String(data.q ?? "").trim().slice(0, 80);
   const params: unknown[] = [me.username];
   const where: string[] = [];
@@ -4646,23 +4826,34 @@ export async function itemCommentHistory(data: { scope: string; q?: string; kind
   const having: string[] = [];
   if (mineOnly) having.push("count(*) filter (where c.author = $1) > 0");
   if (status === "open") having.push("count(*) filter (where rt.resolved_at is null) > 0");
+  if (status === "due") having.push(`bool_or(${NEEDS_CHECK_SQL})`);
   if (status === "done") having.push("count(*) filter (where rt.resolved_at is null) = 0");
-  const lastFilter = status === "open" ? "filter (where rt.resolved_at is null)" : status === "done" ? "filter (where rt.resolved_at is not null)" : "";
+  const lastFilter = status === "open" || status === "due" ? "filter (where rt.resolved_at is null)" : status === "done" ? "filter (where rt.resolved_at is not null)" : "";
+  const order = oldFirst
+    ? "min(rt.created_at) filter (where rt.resolved_at is null) asc nulls last, max(c.id) desc"
+    : `max(c.id) ${lastFilter} desc nulls last`;
   const groups = await db.query<Record<string, unknown>>(
     `select c.kind, c.ref, max(c.id) ${lastFilter} as last_id, count(*)::int as n,
             (count(*) filter (where c.author = $1))::int as mine_n,
             (count(*) filter (where rt.resolved_at is null))::int as open_n,
-            (count(*) filter (where rt.resolved_at is not null))::int as done_n
+            (count(*) filter (where rt.resolved_at is not null))::int as done_n,
+            min(rt.created_at) filter (where rt.resolved_at is null) as oldest_open,
+            min(rt.remind_at) filter (where rt.resolved_at is null) as remind_at,
+            bool_or(${NEEDS_CHECK_SQL}) as needs_check
      from item_comments c
      join item_comments rt on rt.id = coalesce(c.parent_id, c.id)
      left join products p on p.id = c.product_id join staff s on s.username = c.author
      ${where.length ? `where ${where.join(" and ")}` : ""}
      group by c.kind, c.ref
      ${having.length ? `having ${having.join(" and ")}` : ""}
-     order by max(c.id) ${lastFilter} desc nulls last limit 100`,
+     order by ${order} limit 100`,
     params,
   );
-  type HistRow = { kind: string; ref: string; kindName: string; label: string; count: number; mineCount: number; openCount: number; doneCount: number; fromName: string; body: string; createdAt: string };
+  type HistRow = {
+    kind: string; ref: string; kindName: string; label: string; count: number; mineCount: number; openCount: number; doneCount: number;
+    fromName: string; body: string; createdAt: string; oldestOpenAt: string | null; remindAt: string | null; needsCheck: boolean;
+    resolvedNote: string; resolvedName: string; resolvedAt: string | null;
+  };
   if (!groups.length) return [] as HistRow[];
   const ids = groups.map((g) => Number(g.last_id)).filter((n) => Number.isFinite(n));
   const lasts = await db.query<Record<string, unknown>>(
@@ -4672,8 +4863,17 @@ export async function itemCommentHistory(data: { scope: string; q?: string; kind
     [ids],
   );
   const byId = new Map(lasts.map((l) => [Number(l.id), l]));
+  // Catatan hasil dari utas yang terakhir ditandai selesai pada tiap bagian.
+  const done = await db.query<Record<string, unknown>>(
+    `select distinct on (kind, ref) kind, ref, resolved_note, resolved_name, resolved_at
+     from item_comments where parent_id is null and resolved_at is not null and kind = any($1::text[]) and ref = any($2::text[])
+     order by kind, ref, resolved_at desc`,
+    [groups.map((g) => String(g.kind)), groups.map((g) => String(g.ref))],
+  );
+  const doneBy = new Map(done.map((d) => [`${d.kind}:${d.ref}`, d]));
   return groups.map((g): HistRow => {
     const l = byId.get(Number(g.last_id)) ?? {};
+    const d = doneBy.get(`${g.kind}:${g.ref}`);
     return {
       kind: String(g.kind),
       ref: String(g.ref),
@@ -4686,6 +4886,12 @@ export async function itemCommentHistory(data: { scope: string; q?: string; kind
       fromName: String(l.from_name ?? ""),
       body: String(l.body ?? ""),
       createdAt: isoDate(l.created_at),
+      oldestOpenAt: g.oldest_open ? isoDate(g.oldest_open) : null,
+      remindAt: g.remind_at ? isoDate(g.remind_at) : null,
+      needsCheck: Boolean(g.needs_check),
+      resolvedNote: String(d?.resolved_note ?? ""),
+      resolvedName: String(d?.resolved_name ?? ""),
+      resolvedAt: d?.resolved_at ? isoDate(d.resolved_at) : null,
     };
   });
 }
@@ -4696,7 +4902,8 @@ export async function itemCommentTagged() {
   const db = await sql();
   const rows = await db.query<Record<string, unknown>>(
     `select c.id, c.kind, c.ref, ${COMMENT_LABEL_SQL} as label, s.name as from_name, c.body, c.created_at, (t.seen_at is null) as unseen,
-            (rt.resolved_at is not null) as resolved, rt.id as root_id
+            (rt.resolved_at is not null) as resolved, rt.id as root_id, rt.created_at as root_created_at, rt.remind_at,
+            rt.resolved_note, rt.resolved_name, rt.resolved_at, ${NEEDS_CHECK_SQL} as needs_check
      from item_comment_tags t join item_comments c on c.id = t.comment_id
      join item_comments rt on rt.id = coalesce(c.parent_id, c.id)
      left join products p on p.id = c.product_id join staff s on s.username = c.author
@@ -4715,6 +4922,12 @@ export async function itemCommentTagged() {
     unseen: Boolean(r.unseen),
     resolved: Boolean(r.resolved),
     rootId: Number(r.root_id),
+    rootCreatedAt: isoDate(r.root_created_at),
+    remindAt: r.remind_at ? isoDate(r.remind_at) : null,
+    needsCheck: Boolean(r.needs_check),
+    resolvedNote: String(r.resolved_note ?? ""),
+    resolvedName: String(r.resolved_name ?? ""),
+    resolvedAt: r.resolved_at ? isoDate(r.resolved_at) : null,
   }));
 }
 
