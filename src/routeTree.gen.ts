@@ -11,54 +11,54 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ShopRouteImport } from './routes/_shop'
-import { Route as BrandShopIconRouteImport } from './routes/brand.shop-icon'
-import { Route as BrandManifestRouteImport } from './routes/brand.manifest'
+import { Route as ShopAlokasiRouteImport } from './routes/_shop/alokasi'
 import { Route as ShopBarangRouteImport } from './routes/_shop/barang'
+import { Route as ShopBarangTidakLakuRouteImport } from './routes/_shop/barang-tidak-laku'
 import { Route as ShopBonRouteImport } from './routes/_shop/bon'
-import { Route as ShopDashboardRouteImport } from './routes/_shop/dashboard'
-import { Route as ShopJejakRouteImport } from './routes/_shop/jejak'
 import { Route as ShopChatRouteImport } from './routes/_shop/chat'
+import { Route as ShopDashboardRouteImport } from './routes/_shop/dashboard'
+import { Route as ShopGudangRouteImport } from './routes/_shop/gudang'
+import { Route as ShopJejakRouteImport } from './routes/_shop/jejak'
 import { Route as ShopKasRouteImport } from './routes/_shop/kas'
 import { Route as ShopKasirRouteImport } from './routes/_shop/kasir'
+import { Route as ShopLaporanGudangRouteImport } from './routes/_shop/laporan-gudang'
 import { Route as ShopLaporanKasRouteImport } from './routes/_shop/laporan-kas'
+import { Route as ShopLaporanPenjualanRouteImport } from './routes/_shop/laporan-penjualan'
 import { Route as ShopManualRouteImport } from './routes/_shop/manual'
 import { Route as ShopMitraRouteImport } from './routes/_shop/mitra'
+import { Route as ShopOpnameRouteImport } from './routes/_shop/opname'
 import { Route as ShopPajakRouteImport } from './routes/_shop/pajak'
-import { Route as ShopLaporanPenjualanRouteImport } from './routes/_shop/laporan-penjualan'
-import { Route as ShopBarangTidakLakuRouteImport } from './routes/_shop/barang-tidak-laku'
 import { Route as ShopPemasokRouteImport } from './routes/_shop/pemasok'
 import { Route as ShopPengaturanRouteImport } from './routes/_shop/pengaturan'
 import { Route as ShopReturRouteImport } from './routes/_shop/retur'
 import { Route as ShopReturPemasokRouteImport } from './routes/_shop/retur-pemasok'
 import { Route as ShopRiwayatRouteImport } from './routes/_shop/riwayat'
 import { Route as ShopStokRouteImport } from './routes/_shop/stok'
-import { Route as ShopOpnameRouteImport } from './routes/_shop/opname'
-import { Route as ShopGudangRouteImport } from './routes/_shop/gudang'
-import { Route as ShopAlokasiRouteImport } from './routes/_shop/alokasi'
-import { Route as ShopLaporanGudangRouteImport } from './routes/_shop/laporan-gudang'
+import { Route as BrandManifestRouteImport } from './routes/brand.manifest'
+import { Route as BrandShopIconRouteImport } from './routes/brand.shop-icon'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BrandShopIconRoute = BrandShopIconRouteImport.update({
-  id: '/brand/shop-icon',
-  path: '/brand/shop-icon',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BrandManifestRoute = BrandManifestRouteImport.update({
-  id: '/brand/manifest',
-  path: '/brand/manifest',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ShopRoute = ShopRouteImport.update({
   id: '/_shop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShopAlokasiRoute = ShopAlokasiRouteImport.update({
+  id: '/alokasi',
+  path: '/alokasi',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ShopBarangRoute = ShopBarangRouteImport.update({
   id: '/barang',
   path: '/barang',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopBarangTidakLakuRoute = ShopBarangTidakLakuRouteImport.update({
+  id: '/barang-tidak-laku',
+  path: '/barang-tidak-laku',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopBonRoute = ShopBonRouteImport.update({
@@ -66,19 +66,24 @@ const ShopBonRoute = ShopBonRouteImport.update({
   path: '/bon',
   getParentRoute: () => ShopRoute,
 } as any)
+const ShopChatRoute = ShopChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ShopDashboardRoute = ShopDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => ShopRoute,
 } as any)
+const ShopGudangRoute = ShopGudangRouteImport.update({
+  id: '/gudang',
+  path: '/gudang',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ShopJejakRoute = ShopJejakRouteImport.update({
   id: '/jejak',
   path: '/jejak',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopChatRoute = ShopChatRouteImport.update({
-  id: '/chat',
-  path: '/chat',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopKasRoute = ShopKasRouteImport.update({
@@ -91,9 +96,19 @@ const ShopKasirRoute = ShopKasirRouteImport.update({
   path: '/kasir',
   getParentRoute: () => ShopRoute,
 } as any)
+const ShopLaporanGudangRoute = ShopLaporanGudangRouteImport.update({
+  id: '/laporan-gudang',
+  path: '/laporan-gudang',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ShopLaporanKasRoute = ShopLaporanKasRouteImport.update({
   id: '/laporan-kas',
   path: '/laporan-kas',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopLaporanPenjualanRoute = ShopLaporanPenjualanRouteImport.update({
+  id: '/laporan-penjualan',
+  path: '/laporan-penjualan',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopManualRoute = ShopManualRouteImport.update({
@@ -106,19 +121,14 @@ const ShopMitraRoute = ShopMitraRouteImport.update({
   path: '/mitra',
   getParentRoute: () => ShopRoute,
 } as any)
+const ShopOpnameRoute = ShopOpnameRouteImport.update({
+  id: '/opname',
+  path: '/opname',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ShopPajakRoute = ShopPajakRouteImport.update({
   id: '/pajak',
   path: '/pajak',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopLaporanPenjualanRoute = ShopLaporanPenjualanRouteImport.update({
-  id: '/laporan-penjualan',
-  path: '/laporan-penjualan',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopBarangTidakLakuRoute = ShopBarangTidakLakuRouteImport.update({
-  id: '/barang-tidak-laku',
-  path: '/barang-tidak-laku',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopPemasokRoute = ShopPemasokRouteImport.update({
@@ -151,199 +161,189 @@ const ShopStokRoute = ShopStokRouteImport.update({
   path: '/stok',
   getParentRoute: () => ShopRoute,
 } as any)
-const ShopOpnameRoute = ShopOpnameRouteImport.update({
-  id: '/opname',
-  path: '/opname',
-  getParentRoute: () => ShopRoute,
+const BrandManifestRoute = BrandManifestRouteImport.update({
+  id: '/brand/manifest',
+  path: '/brand/manifest',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const ShopGudangRoute = ShopGudangRouteImport.update({
-  id: '/gudang',
-  path: '/gudang',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopAlokasiRoute = ShopAlokasiRouteImport.update({
-  id: '/alokasi',
-  path: '/alokasi',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopLaporanGudangRoute = ShopLaporanGudangRouteImport.update({
-  id: '/laporan-gudang',
-  path: '/laporan-gudang',
-  getParentRoute: () => ShopRoute,
+const BrandShopIconRoute = BrandShopIconRouteImport.update({
+  id: '/brand/shop-icon',
+  path: '/brand/shop-icon',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/brand/manifest': typeof BrandManifestRoute
-  '/brand/shop-icon': typeof BrandShopIconRoute
+  '/alokasi': typeof ShopAlokasiRoute
   '/barang': typeof ShopBarangRoute
+  '/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/bon': typeof ShopBonRoute
-  '/dashboard': typeof ShopDashboardRoute
-  '/jejak': typeof ShopJejakRoute
   '/chat': typeof ShopChatRoute
+  '/dashboard': typeof ShopDashboardRoute
+  '/gudang': typeof ShopGudangRoute
+  '/jejak': typeof ShopJejakRoute
   '/kas': typeof ShopKasRoute
   '/kasir': typeof ShopKasirRoute
+  '/laporan-gudang': typeof ShopLaporanGudangRoute
   '/laporan-kas': typeof ShopLaporanKasRoute
+  '/laporan-penjualan': typeof ShopLaporanPenjualanRoute
   '/manual': typeof ShopManualRoute
   '/mitra': typeof ShopMitraRoute
+  '/opname': typeof ShopOpnameRoute
   '/pajak': typeof ShopPajakRoute
-  '/laporan-penjualan': typeof ShopLaporanPenjualanRoute
-  '/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/pemasok': typeof ShopPemasokRoute
   '/pengaturan': typeof ShopPengaturanRoute
   '/retur': typeof ShopReturRoute
   '/retur-pemasok': typeof ShopReturPemasokRoute
   '/riwayat': typeof ShopRiwayatRoute
   '/stok': typeof ShopStokRoute
-  '/opname': typeof ShopOpnameRoute
-  '/gudang': typeof ShopGudangRoute
-  '/alokasi': typeof ShopAlokasiRoute
-  '/laporan-gudang': typeof ShopLaporanGudangRoute
+  '/brand/manifest': typeof BrandManifestRoute
+  '/brand/shop-icon': typeof BrandShopIconRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/brand/manifest': typeof BrandManifestRoute
-  '/brand/shop-icon': typeof BrandShopIconRoute
+  '/alokasi': typeof ShopAlokasiRoute
   '/barang': typeof ShopBarangRoute
+  '/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/bon': typeof ShopBonRoute
-  '/dashboard': typeof ShopDashboardRoute
-  '/jejak': typeof ShopJejakRoute
   '/chat': typeof ShopChatRoute
+  '/dashboard': typeof ShopDashboardRoute
+  '/gudang': typeof ShopGudangRoute
+  '/jejak': typeof ShopJejakRoute
   '/kas': typeof ShopKasRoute
   '/kasir': typeof ShopKasirRoute
+  '/laporan-gudang': typeof ShopLaporanGudangRoute
   '/laporan-kas': typeof ShopLaporanKasRoute
+  '/laporan-penjualan': typeof ShopLaporanPenjualanRoute
   '/manual': typeof ShopManualRoute
   '/mitra': typeof ShopMitraRoute
+  '/opname': typeof ShopOpnameRoute
   '/pajak': typeof ShopPajakRoute
-  '/laporan-penjualan': typeof ShopLaporanPenjualanRoute
-  '/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/pemasok': typeof ShopPemasokRoute
   '/pengaturan': typeof ShopPengaturanRoute
   '/retur': typeof ShopReturRoute
   '/retur-pemasok': typeof ShopReturPemasokRoute
   '/riwayat': typeof ShopRiwayatRoute
   '/stok': typeof ShopStokRoute
-  '/opname': typeof ShopOpnameRoute
-  '/gudang': typeof ShopGudangRoute
-  '/alokasi': typeof ShopAlokasiRoute
-  '/laporan-gudang': typeof ShopLaporanGudangRoute
+  '/brand/manifest': typeof BrandManifestRoute
+  '/brand/shop-icon': typeof BrandShopIconRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/brand/manifest': typeof BrandManifestRoute
-  '/brand/shop-icon': typeof BrandShopIconRoute
   '/_shop': typeof ShopRouteWithChildren
+  '/_shop/alokasi': typeof ShopAlokasiRoute
   '/_shop/barang': typeof ShopBarangRoute
+  '/_shop/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/_shop/bon': typeof ShopBonRoute
-  '/_shop/dashboard': typeof ShopDashboardRoute
-  '/_shop/jejak': typeof ShopJejakRoute
   '/_shop/chat': typeof ShopChatRoute
+  '/_shop/dashboard': typeof ShopDashboardRoute
+  '/_shop/gudang': typeof ShopGudangRoute
+  '/_shop/jejak': typeof ShopJejakRoute
   '/_shop/kas': typeof ShopKasRoute
   '/_shop/kasir': typeof ShopKasirRoute
+  '/_shop/laporan-gudang': typeof ShopLaporanGudangRoute
   '/_shop/laporan-kas': typeof ShopLaporanKasRoute
+  '/_shop/laporan-penjualan': typeof ShopLaporanPenjualanRoute
   '/_shop/manual': typeof ShopManualRoute
   '/_shop/mitra': typeof ShopMitraRoute
+  '/_shop/opname': typeof ShopOpnameRoute
   '/_shop/pajak': typeof ShopPajakRoute
-  '/_shop/laporan-penjualan': typeof ShopLaporanPenjualanRoute
-  '/_shop/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/_shop/pemasok': typeof ShopPemasokRoute
   '/_shop/pengaturan': typeof ShopPengaturanRoute
   '/_shop/retur': typeof ShopReturRoute
   '/_shop/retur-pemasok': typeof ShopReturPemasokRoute
   '/_shop/riwayat': typeof ShopRiwayatRoute
   '/_shop/stok': typeof ShopStokRoute
-  '/_shop/opname': typeof ShopOpnameRoute
-  '/_shop/gudang': typeof ShopGudangRoute
-  '/_shop/alokasi': typeof ShopAlokasiRoute
-  '/_shop/laporan-gudang': typeof ShopLaporanGudangRoute
+  '/brand/manifest': typeof BrandManifestRoute
+  '/brand/shop-icon': typeof BrandShopIconRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/brand/manifest'
-    | '/brand/shop-icon'
+    | '/alokasi'
     | '/barang'
+    | '/barang-tidak-laku'
     | '/bon'
-    | '/dashboard'
-    | '/jejak'
     | '/chat'
+    | '/dashboard'
+    | '/gudang'
+    | '/jejak'
     | '/kas'
     | '/kasir'
+    | '/laporan-gudang'
     | '/laporan-kas'
+    | '/laporan-penjualan'
     | '/manual'
     | '/mitra'
+    | '/opname'
     | '/pajak'
-    | '/laporan-penjualan'
-    | '/barang-tidak-laku'
     | '/pemasok'
     | '/pengaturan'
     | '/retur'
     | '/retur-pemasok'
     | '/riwayat'
     | '/stok'
-    | '/opname'
-    | '/gudang'
-    | '/alokasi'
-    | '/laporan-gudang'
+    | '/brand/manifest'
+    | '/brand/shop-icon'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/brand/manifest'
-    | '/brand/shop-icon'
+    | '/alokasi'
     | '/barang'
+    | '/barang-tidak-laku'
     | '/bon'
-    | '/dashboard'
-    | '/jejak'
     | '/chat'
+    | '/dashboard'
+    | '/gudang'
+    | '/jejak'
     | '/kas'
     | '/kasir'
+    | '/laporan-gudang'
     | '/laporan-kas'
+    | '/laporan-penjualan'
     | '/manual'
     | '/mitra'
+    | '/opname'
     | '/pajak'
-    | '/laporan-penjualan'
-    | '/barang-tidak-laku'
     | '/pemasok'
     | '/pengaturan'
     | '/retur'
     | '/retur-pemasok'
     | '/riwayat'
     | '/stok'
-    | '/opname'
-    | '/gudang'
-    | '/alokasi'
-    | '/laporan-gudang'
+    | '/brand/manifest'
+    | '/brand/shop-icon'
   id:
     | '__root__'
     | '/'
     | '/_shop'
-    | '/brand/manifest'
-    | '/brand/shop-icon'
+    | '/_shop/alokasi'
     | '/_shop/barang'
+    | '/_shop/barang-tidak-laku'
     | '/_shop/bon'
-    | '/_shop/dashboard'
-    | '/_shop/jejak'
     | '/_shop/chat'
+    | '/_shop/dashboard'
+    | '/_shop/gudang'
+    | '/_shop/jejak'
     | '/_shop/kas'
     | '/_shop/kasir'
+    | '/_shop/laporan-gudang'
     | '/_shop/laporan-kas'
+    | '/_shop/laporan-penjualan'
     | '/_shop/manual'
     | '/_shop/mitra'
+    | '/_shop/opname'
     | '/_shop/pajak'
-    | '/_shop/laporan-penjualan'
-    | '/_shop/barang-tidak-laku'
     | '/_shop/pemasok'
     | '/_shop/pengaturan'
     | '/_shop/retur'
     | '/_shop/retur-pemasok'
     | '/_shop/riwayat'
     | '/_shop/stok'
-    | '/_shop/opname'
-    | '/_shop/gudang'
-    | '/_shop/alokasi'
-    | '/_shop/laporan-gudang'
+    | '/brand/manifest'
+    | '/brand/shop-icon'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -355,20 +355,6 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/brand/manifest': {
-      id: '/brand/manifest'
-      path: '/brand/manifest'
-      fullPath: '/brand/manifest'
-      preLoaderRoute: typeof BrandManifestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/brand/shop-icon': {
-      id: '/brand/shop-icon'
-      path: '/brand/shop-icon'
-      fullPath: '/brand/shop-icon'
-      preLoaderRoute: typeof BrandShopIconRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/': {
       id: '/'
       path: '/'
@@ -383,11 +369,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_shop/alokasi': {
+      id: '/_shop/alokasi'
+      path: '/alokasi'
+      fullPath: '/alokasi'
+      preLoaderRoute: typeof ShopAlokasiRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/_shop/barang': {
       id: '/_shop/barang'
       path: '/barang'
       fullPath: '/barang'
       preLoaderRoute: typeof ShopBarangRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/barang-tidak-laku': {
+      id: '/_shop/barang-tidak-laku'
+      path: '/barang-tidak-laku'
+      fullPath: '/barang-tidak-laku'
+      preLoaderRoute: typeof ShopBarangTidakLakuRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/bon': {
@@ -397,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopBonRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/_shop/chat': {
+      id: '/_shop/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ShopChatRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/_shop/dashboard': {
       id: '/_shop/dashboard'
       path: '/dashboard'
@@ -404,18 +411,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopDashboardRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/_shop/gudang': {
+      id: '/_shop/gudang'
+      path: '/gudang'
+      fullPath: '/gudang'
+      preLoaderRoute: typeof ShopGudangRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/_shop/jejak': {
       id: '/_shop/jejak'
       path: '/jejak'
       fullPath: '/jejak'
       preLoaderRoute: typeof ShopJejakRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/chat': {
-      id: '/_shop/chat'
-      path: '/chat'
-      fullPath: '/chat'
-      preLoaderRoute: typeof ShopChatRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/kas': {
@@ -432,11 +439,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopKasirRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/_shop/laporan-gudang': {
+      id: '/_shop/laporan-gudang'
+      path: '/laporan-gudang'
+      fullPath: '/laporan-gudang'
+      preLoaderRoute: typeof ShopLaporanGudangRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/_shop/laporan-kas': {
       id: '/_shop/laporan-kas'
       path: '/laporan-kas'
       fullPath: '/laporan-kas'
       preLoaderRoute: typeof ShopLaporanKasRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/laporan-penjualan': {
+      id: '/_shop/laporan-penjualan'
+      path: '/laporan-penjualan'
+      fullPath: '/laporan-penjualan'
+      preLoaderRoute: typeof ShopLaporanPenjualanRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/manual': {
@@ -453,25 +474,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopMitraRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/_shop/opname': {
+      id: '/_shop/opname'
+      path: '/opname'
+      fullPath: '/opname'
+      preLoaderRoute: typeof ShopOpnameRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/_shop/pajak': {
       id: '/_shop/pajak'
       path: '/pajak'
       fullPath: '/pajak'
       preLoaderRoute: typeof ShopPajakRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/laporan-penjualan': {
-      id: '/_shop/laporan-penjualan'
-      path: '/laporan-penjualan'
-      fullPath: '/laporan-penjualan'
-      preLoaderRoute: typeof ShopLaporanPenjualanRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/barang-tidak-laku': {
-      id: '/_shop/barang-tidak-laku'
-      path: '/barang-tidak-laku'
-      fullPath: '/barang-tidak-laku'
-      preLoaderRoute: typeof ShopBarangTidakLakuRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/pemasok': {
@@ -516,87 +530,73 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopStokRouteImport
       parentRoute: typeof ShopRoute
     }
-    '/_shop/opname': {
-      id: '/_shop/opname'
-      path: '/opname'
-      fullPath: '/opname'
-      preLoaderRoute: typeof ShopOpnameRouteImport
-      parentRoute: typeof ShopRoute
+    '/brand/manifest': {
+      id: '/brand/manifest'
+      path: '/brand/manifest'
+      fullPath: '/brand/manifest'
+      preLoaderRoute: typeof BrandManifestRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_shop/gudang': {
-      id: '/_shop/gudang'
-      path: '/gudang'
-      fullPath: '/gudang'
-      preLoaderRoute: typeof ShopGudangRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/alokasi': {
-      id: '/_shop/alokasi'
-      path: '/alokasi'
-      fullPath: '/alokasi'
-      preLoaderRoute: typeof ShopAlokasiRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/laporan-gudang': {
-      id: '/_shop/laporan-gudang'
-      path: '/laporan-gudang'
-      fullPath: '/laporan-gudang'
-      preLoaderRoute: typeof ShopLaporanGudangRouteImport
-      parentRoute: typeof ShopRoute
+    '/brand/shop-icon': {
+      id: '/brand/shop-icon'
+      path: '/brand/shop-icon'
+      fullPath: '/brand/shop-icon'
+      preLoaderRoute: typeof BrandShopIconRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
 
 interface ShopRouteChildren {
+  ShopAlokasiRoute: typeof ShopAlokasiRoute
   ShopBarangRoute: typeof ShopBarangRoute
+  ShopBarangTidakLakuRoute: typeof ShopBarangTidakLakuRoute
   ShopBonRoute: typeof ShopBonRoute
-  ShopDashboardRoute: typeof ShopDashboardRoute
-  ShopJejakRoute: typeof ShopJejakRoute
   ShopChatRoute: typeof ShopChatRoute
+  ShopDashboardRoute: typeof ShopDashboardRoute
+  ShopGudangRoute: typeof ShopGudangRoute
+  ShopJejakRoute: typeof ShopJejakRoute
   ShopKasRoute: typeof ShopKasRoute
   ShopKasirRoute: typeof ShopKasirRoute
+  ShopLaporanGudangRoute: typeof ShopLaporanGudangRoute
   ShopLaporanKasRoute: typeof ShopLaporanKasRoute
+  ShopLaporanPenjualanRoute: typeof ShopLaporanPenjualanRoute
   ShopManualRoute: typeof ShopManualRoute
   ShopMitraRoute: typeof ShopMitraRoute
+  ShopOpnameRoute: typeof ShopOpnameRoute
   ShopPajakRoute: typeof ShopPajakRoute
-  ShopLaporanPenjualanRoute: typeof ShopLaporanPenjualanRoute
-  ShopBarangTidakLakuRoute: typeof ShopBarangTidakLakuRoute
   ShopPemasokRoute: typeof ShopPemasokRoute
   ShopPengaturanRoute: typeof ShopPengaturanRoute
   ShopReturRoute: typeof ShopReturRoute
   ShopReturPemasokRoute: typeof ShopReturPemasokRoute
   ShopRiwayatRoute: typeof ShopRiwayatRoute
   ShopStokRoute: typeof ShopStokRoute
-  ShopOpnameRoute: typeof ShopOpnameRoute
-  ShopGudangRoute: typeof ShopGudangRoute
-  ShopAlokasiRoute: typeof ShopAlokasiRoute
-  ShopLaporanGudangRoute: typeof ShopLaporanGudangRoute
 }
 
 const ShopRouteChildren: ShopRouteChildren = {
+  ShopAlokasiRoute: ShopAlokasiRoute,
   ShopBarangRoute: ShopBarangRoute,
+  ShopBarangTidakLakuRoute: ShopBarangTidakLakuRoute,
   ShopBonRoute: ShopBonRoute,
-  ShopDashboardRoute: ShopDashboardRoute,
-  ShopJejakRoute: ShopJejakRoute,
   ShopChatRoute: ShopChatRoute,
+  ShopDashboardRoute: ShopDashboardRoute,
+  ShopGudangRoute: ShopGudangRoute,
+  ShopJejakRoute: ShopJejakRoute,
   ShopKasRoute: ShopKasRoute,
   ShopKasirRoute: ShopKasirRoute,
+  ShopLaporanGudangRoute: ShopLaporanGudangRoute,
   ShopLaporanKasRoute: ShopLaporanKasRoute,
+  ShopLaporanPenjualanRoute: ShopLaporanPenjualanRoute,
   ShopManualRoute: ShopManualRoute,
   ShopMitraRoute: ShopMitraRoute,
+  ShopOpnameRoute: ShopOpnameRoute,
   ShopPajakRoute: ShopPajakRoute,
-  ShopLaporanPenjualanRoute: ShopLaporanPenjualanRoute,
-  ShopBarangTidakLakuRoute: ShopBarangTidakLakuRoute,
   ShopPemasokRoute: ShopPemasokRoute,
   ShopPengaturanRoute: ShopPengaturanRoute,
   ShopReturRoute: ShopReturRoute,
   ShopReturPemasokRoute: ShopReturPemasokRoute,
   ShopRiwayatRoute: ShopRiwayatRoute,
   ShopStokRoute: ShopStokRoute,
-  ShopOpnameRoute: ShopOpnameRoute,
-  ShopGudangRoute: ShopGudangRoute,
-  ShopAlokasiRoute: ShopAlokasiRoute,
-  ShopLaporanGudangRoute: ShopLaporanGudangRoute,
 }
 
 const ShopRouteWithChildren = ShopRoute._addFileChildren(ShopRouteChildren)

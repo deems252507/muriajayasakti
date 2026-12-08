@@ -128,7 +128,7 @@ export async function backupReadPage(data: { table: string; offset: number; limi
     `select to_jsonb(t) as r from (select * from ${q(data.table)} order by ${order} limit $1 offset $2) t`,
     [limit, offset],
   );
-  return { rows: rows.map((x) => (typeof x.r === "string" ? JSON.parse(x.r) : x.r)) as Record<string, unknown>[] };
+  return { rows: rows.map((x) => (typeof x.r === "string" ? JSON.parse(x.r) : x.r)) as any[] };
 }
 
 export async function restorePlan(data: { tables: string[] }) {

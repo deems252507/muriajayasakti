@@ -87,6 +87,13 @@ export type SupplierReceiptItem = {
   satuan: string;
   qtyDasar: number;
   hargaBeli: number;
+  /** Diskon baris: persen dan total rupiah baris. Faktur lama = 0. */
+  diskonPersen?: number;
+  diskonRp?: number;
+  /** qty x harga - diskon baris. */
+  jumlah?: number;
+  /** Harga per satuan setelah diskon nota (+PPN bila ditambahkan); dasar harga retur. */
+  hargaNetto?: number;
   merek?: string;
   kodePajak?: string;
   partNumbersAlt?: string;
@@ -112,6 +119,13 @@ export type SupplierReceipt = {
   totalQty: number;
   totalValue: number;
   items: SupplierReceiptItem[];
+  subtotal?: number;
+  diskonNotaPersen?: number;
+  diskonNotaRp?: number;
+  ppnMode?: "none" | "include" | "exclude";
+  ppnPersen?: number;
+  ppnDpp11?: boolean;
+  ppnRp?: number;
   /** Status alokasi toko/gudang (menu Alokasi Faktur). Faktur lama = selesai. */
   alokasiStatus?: AlokasiStatus;
   /** Jumlah barang pada faktur yang sebagian atau seluruhnya dialokasikan ke gudang. */

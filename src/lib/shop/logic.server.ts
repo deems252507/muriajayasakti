@@ -133,6 +133,18 @@ async function ensureStaff() {
   seeded = true;
 }
 
+/** Info permintaan pindah stok yang menunggu (kolom pindah_info, bisa objek atau teks JSON, atau kosong). */
+function pindahInfo(raw: unknown): { jumlah: number; nama: string; oleh: string } | null {
+  if (!raw) return null;
+  try {
+    const v = (typeof raw === "string" ? JSON.parse(raw) : raw) as { jumlah?: unknown; nama?: unknown; oleh?: unknown };
+    const jumlah = Number(v?.jumlah ?? 0);
+    return jumlah > 0 ? { jumlah, nama: String(v?.nama ?? ""), oleh: String(v?.oleh ?? "") } : null;
+  } catch {
+    return null;
+  }
+}
+
 function mapProduct(row: Record<string, unknown>): Product {
   return {
     id: Number(row.id),
@@ -146,7 +158,7 @@ function mapProduct(row: Record<string, unknown>): Product {
     stokMin: Number(row.stok_min ?? 0),
     stok: Number(row.stok ?? 0),
     stokGudang: row.stok_gudang == null ? null : Number(row.stok_gudang),
-    pindahMenunggu: Number(row.pindah_menunggu ?? 0) > 0 ? { jumlah: Number(row.pindah_menunggu), nama: String(row.pindah_nama ?? ""), oleh: String(row.pindah_oleh ?? "") } : null,
+    pindahMenunggu: pindahInfo(row.pindah_info),
     hargaBeli: Number(row.harga_beli ?? 0),
     hargaJual: Number(row.harga_jual ?? 0),
     satuanAlt: String(row.satuan_alt ?? ""),
@@ -709,9 +721,7 @@ export async function searchProducts(data: any) {
     const scan = data.q.match(/^(.*)-(pcs|dus)$/i);
     if (scan) {
       const rows = await db.query(`select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang,
-        (select coalesce(sum(r.jumlah), 0)::int from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu') as pindah_menunggu,
-        (select r.diminta_nama from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_nama,
-        (select r.diminta_oleh from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_oleh from products where lower(kode) = lower($1) limit 1`, [scan[1]]);
+        (select jsonb_build_object('jumlah', sum(r.jumlah), 'nama', (array_agg(r.diminta_nama order by r.id))[1], 'oleh', (array_agg(r.diminta_oleh order by r.id))[1]) from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' having count(*) > 0) as pindah_info from products where lower(kode) = lower($1) limit 1`, [scan[1]]);
       return {
         unit: scan[2].toLowerCase() as "pcs" | "dus",
         exact: rows.length > 0,
@@ -752,9 +762,7 @@ export async function searchProducts(data: any) {
     const orderBy = tokens.length ? `${rank}, nama, id` : `lower(btrim(kategori)), nama, id`;
     const rows = await db.query(
       `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang,
-        (select coalesce(sum(r.jumlah), 0)::int from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu') as pindah_menunggu,
-        (select r.diminta_nama from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_nama,
-        (select r.diminta_oleh from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_oleh, count(*) over() as total_count from products
+        (select jsonb_build_object('jumlah', sum(r.jumlah), 'nama', (array_agg(r.diminta_nama order by r.id))[1], 'oleh', (array_agg(r.diminta_oleh order by r.id))[1]) from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' having count(*) > 0) as pindah_info, count(*) over() as total_count from products
        where ${cond}
        order by ${orderBy}
        limit $1 offset $${offsetN}`,
@@ -887,9 +895,7 @@ export async function listProducts(data: any) {
     const offset = (data.page - 1) * perPage;
     const rows = await db.query(
       `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang,
-        (select coalesce(sum(r.jumlah), 0)::int from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu') as pindah_menunggu,
-        (select r.diminta_nama from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_nama,
-        (select r.diminta_oleh from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' order by r.id limit 1) as pindah_oleh
+        (select jsonb_build_object('jumlah', sum(r.jumlah), 'nama', (array_agg(r.diminta_nama order by r.id))[1], 'oleh', (array_agg(r.diminta_oleh order by r.id))[1]) from gudang_pindah_req r where r.product_id = products.id and r.status = 'menunggu' having count(*) > 0) as pindah_info
        from products ${clause} order by ${order}${rel && !order.includes(rel) ? `, ${rel}` : ""}, lower(part_number) asc limit ${perPage} offset ${offset}`,
       rowParams,
     );
@@ -1936,6 +1942,60 @@ async function alokasiSemuaKeGudang(db: Awaited<ReturnType<typeof sql>>, me: Sta
   );
 }
 
+/** Isi nota (diskon nota + PPN) dari form penerimaan; dihitung ulang dan divalidasi oleh fungsi SQL shop_receipt_simpan_baris. */
+function notaFields(data: any) {
+  const mode = data?.ppnMode === 'include' || data?.ppnMode === 'exclude' ? data.ppnMode : 'none';
+  const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const persen = Number(data?.ppnPersen);
+  return {
+    ppnMode: mode,
+    ppnPersen: Number.isFinite(persen) && persen >= 0 && persen <= 100 ? persen : 12,
+    ppnDpp11: data?.ppnDpp11 !== false,
+    diskonNotaPersen: Math.min(100, num(data?.diskonNotaPersen)),
+    diskonNotaRp: num(data?.diskonNotaRp),
+  };
+}
+
+function itemFields(item: any) {
+  const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  return {
+    productId: Number(item.productId),
+    qty: Number(item.qty),
+    satuan: String(item.satuan ?? 'Pcs'),
+    hargaBeli: num(item.hargaBeli),
+    hargaJual: Number(item.hargaJual ?? 0),
+    diskonPersen: Math.min(100, num(item.diskonPersen)),
+    diskonRp: num(item.diskonRp),
+  };
+}
+
+function cleanPpnSetting(raw: any) {
+  const persen = Number(raw?.persen);
+  return {
+    persen: Number.isFinite(persen) && persen >= 0 && persen <= 100 ? Math.round(persen * 100) / 100 : 12,
+    mode: raw?.mode === 'none' || raw?.mode === 'exclude' ? (raw.mode as 'none' | 'exclude') : ('include' as const),
+    dpp11: raw?.dpp11 !== false,
+  };
+}
+
+/** Pengaturan PPN pembelian (semua akun boleh membaca; Admin 1 yang mengubah). */
+export async function getPpnSetting() {
+  await requireStaff();
+  const db = await sql();
+  const [row] = await db.query<{ ppn_setting: any }>(`select ppn_setting from shop_profile where id = 1`);
+  return cleanPpnSetting(row?.ppn_setting);
+}
+
+export async function savePpnSetting(data: any) {
+  const me = await requireStaff();
+  assertManageStaff(me);
+  const setting = cleanPpnSetting(data);
+  const db = await sql();
+  await db.query(`update shop_profile set ppn_setting = $1::jsonb where id = 1`, [JSON.stringify(setting)]);
+  await audit(me, `Ubah pengaturan PPN pembelian: ${setting.persen}%, bawaan ${setting.mode === 'include' ? 'sudah termasuk harga' : setting.mode === 'exclude' ? 'ditambahkan di atas harga' : 'tanpa PPN'}, DPP 11/12 ${setting.dpp11 ? 'ya' : 'tidak'}`);
+  return setting;
+}
+
 export async function createSupplierReceipt(data: any) {
   const me = await requireStaff();
   assertAdmin(me);
@@ -1957,13 +2017,8 @@ export async function createSupplierReceipt(data: any) {
         receivedAt: receivedAt ? `${receivedAt}T12:00:00+08:00` : '',
         notes: String(data.notes ?? '').trim(),
         createdBy: me.name,
-        items: items.map((item: any) => ({
-          productId: Number(item.productId),
-          qty: Number(item.qty),
-          satuan: String(item.satuan ?? 'Pcs'),
-          hargaBeli: Number(item.hargaBeli ?? 0),
-          hargaJual: Number(item.hargaJual ?? 0),
-        })),
+        ...notaFields(data),
+        items: items.map(itemFields),
       })],
     );
     const result = row?.shop_receive_supplier as { id?: number; invoiceNo?: string };
@@ -2018,13 +2073,8 @@ export async function updateSupplierReceipt(data: any) {
         supplierId,
         receivedAt: receivedAt ? `${receivedAt}T12:00:00+08:00` : '',
         notes: String(data.notes ?? '').trim(),
-        items: items.map((item: any) => ({
-          productId: Number(item.productId),
-          qty: Number(item.qty),
-          satuan: String(item.satuan ?? 'Pcs'),
-          hargaBeli: Number(item.hargaBeli ?? 0),
-          hargaJual: Number(item.hargaJual ?? 0),
-        })),
+        ...notaFields(data),
+        items: items.map(itemFields),
       })],
     );
     const result = row?.shop_update_supplier_receipt as { invoiceNo?: string };
@@ -2122,11 +2172,11 @@ export async function listSupplierReceipts(data: any) {
                 join supplier_returns sr on sr.id = x.return_id
               where rl.receipt_id = r.id group by sr.id, sr.retur_no, sr.returned_at) t), '[]'::json) as returs,
       coalesce((select sum(l.qty_dasar) from supplier_receipt_lines l where l.receipt_id = r.id), 0) as total_qty,
-      coalesce((select sum(l.harga_beli * l.qty) from supplier_receipt_lines l where l.receipt_id = r.id), 0) as total_value,
+      r.total_nilai as total_value, r.subtotal, r.diskon_nota_persen, r.diskon_nota_rp, r.ppn_mode, r.ppn_persen, r.ppn_dpp11, r.ppn_rp,
       coalesce((select json_agg(json_build_object(
         'productId', l.product_id, 'nama', pr.nama, 'partNumber', pr.part_number, 'kategori', pr.kategori,
         'merek', pr.merek, 'kodePajak', pr.kode_pajak, 'partNumbersAlt', pr.part_numbers_alt,
-        'qty', l.qty, 'satuan', l.satuan, 'qtyDasar', l.qty_dasar, 'hargaBeli', l.harga_beli, 'satuanDasar', pr.satuan,
+        'qty', l.qty, 'satuan', l.satuan, 'qtyDasar', l.qty_dasar, 'hargaBeli', l.harga_beli, 'diskonPersen', l.diskon_persen, 'diskonRp', l.diskon_rp, 'jumlah', l.jumlah, 'hargaNetto', l.harga_netto, 'satuanDasar', pr.satuan,
         'returQtyDasar', coalesce((select sum(x.qty_dasar) from supplier_return_lines x where x.receipt_line_id = l.id), 0)::int,
         'returNilai', coalesce((select sum(x.harga_beli * x.qty) from supplier_return_lines x where x.receipt_line_id = l.id), 0)
       ) order by l.id) from supplier_receipt_lines l join products pr on pr.id = l.product_id where l.receipt_id = r.id), '[]'::json) as items
@@ -2142,6 +2192,8 @@ export async function listSupplierReceipts(data: any) {
       id: Number(row.id), invoiceNo: String(row.invoice_no), receivedAt: row.received_at ? new Date(String(row.received_at)).toISOString() : '',
       supplierId: Number(row.supplier_id), supplierName: String(row.supplier_name ?? ''), notes: String(row.notes ?? ''), createdBy: String(row.created_by ?? ''),
       totalQty: Number(row.total_qty ?? 0), totalValue: Number(row.total_value ?? 0), items: Array.isArray(row.items) ? row.items : [],
+      subtotal: Number(row.subtotal ?? 0), diskonNotaPersen: Number(row.diskon_nota_persen ?? 0), diskonNotaRp: Number(row.diskon_nota_rp ?? 0),
+      ppnMode: String(row.ppn_mode ?? 'none'), ppnPersen: Number(row.ppn_persen ?? 12), ppnDpp11: row.ppn_dpp11 !== false, ppnRp: Number(row.ppn_rp ?? 0),
       alokasiStatus: String(row.alokasi_status ?? 'selesai'), nGudang: Number(row.n_gudang ?? 0), nRetur: Number(row.n_retur ?? 0),
       returTotal: Number(row.retur_total ?? 0),
       returs: (Array.isArray(row.returs) ? row.returs : []).map((t: any) => ({ id: Number(t.id), returNo: String(t.returNo ?? ''), returnedAt: t.returnedAt ? new Date(String(t.returnedAt)).toISOString() : '', total: Number(t.total ?? 0) })),
@@ -2190,7 +2242,7 @@ export async function listReturnableLines(data: any) {
     `select l.id as line_id, r.id as receipt_id, r.invoice_no, r.received_at, p.id as supplier_id, p.nama as supplier_name,
             pr.id as product_id, pr.nama, pr.part_number, pr.part_numbers_alt, pr.merek, pr.kode_pajak, pr.kategori,
             pr.satuan as satuan_dasar, pr.stok as stok_toko, coalesce(g.stok, 0) as stok_gudang,
-            l.qty, l.satuan, l.qty_dasar, l.harga_beli, l.selisih, l.ke_gudang,
+            l.qty, l.satuan, l.qty_dasar, l.harga_beli, l.harga_netto, l.selisih, l.ke_gudang,
             coalesce((select sum(x.qty_dasar) from supplier_return_lines x where x.receipt_line_id = l.id), 0)::int as sudah_retur
      from supplier_receipt_lines l
        join supplier_receipts r on r.id = l.receipt_id
@@ -2215,7 +2267,8 @@ export async function listReturnableLines(data: any) {
         productId: Number(row.product_id), nama: String(row.nama ?? ''), partNumber: String(row.part_number ?? ''),
         partNumbersAlt: String(row.part_numbers_alt ?? ''), merek: String(row.merek ?? ''), kodePajak: String(row.kode_pajak ?? ''), kategori: String(row.kategori ?? ''),
         satuanDasar: String(row.satuan_dasar ?? 'Pcs'), stokToko: Number(row.stok_toko ?? 0), stokGudang: Number(row.stok_gudang ?? 0),
-        qty, satuan: String(row.satuan ?? 'Pcs'), qtyDasar, factor: Math.max(1, Math.round(qtyDasar / qty)), hargaBeli: Number(row.harga_beli ?? 0),
+        qty, satuan: String(row.satuan ?? 'Pcs'), qtyDasar, factor: Math.max(1, Math.round(qtyDasar / qty)), // Harga retur = harga netto faktur (setelah diskon baris, diskon nota, dan PPN bila ditambahkan). Faktur lama: sama dengan harga beli.
+        hargaBeli: Number(row.harga_netto) > 0 ? Number(row.harga_netto) : Number(row.harga_beli ?? 0),
         selisih, keGudang: Number(row.ke_gudang ?? 0), sudahRetur,
         // Dalam satuan dasar: dibeli - selisih yang tercatat saat penerimaan (tidak pernah masuk stok) - retur sebelumnya.
         sisa: Math.max(0, qtyDasar - selisih - sudahRetur),
@@ -6117,11 +6170,11 @@ export async function gudangReqInbox() {
   if (!me || (me.role !== "Admin" && !me.canGudang)) return none;
   const db = await sql();
   if (me.role === "Admin") {
-    const [n] = await db.query<{ n: number }>(`select count(*)::int as n from gudang_pindah_req where status = 'menunggu'`);
-    const [row] = await db.query<Record<string, unknown>>(`${GUDANG_REQ_SELECT} where r.status = 'menunggu' order by r.diminta_pada desc, r.id desc limit 1`);
-    if (!row) return { pending: Number(n?.n ?? 0), latest: null as Latest | null };
+    // Satu query: barang terbaru yang menunggu + total yang menunggu (count over) sebelum limit.
+    const [row] = await db.query<Record<string, unknown>>(`${GUDANG_REQ_SELECT.replace("select r.*,", "select count(*) over() as total_menunggu, r.*,")} where r.status = 'menunggu' order by r.diminta_pada desc, r.id desc limit 1`);
+    if (!row) return { pending: 0, latest: null as Latest | null };
     const r = gudangReqRow(row);
-    return { pending: Number(n?.n ?? 0), latest: { ts: Date.parse(r.dimintaPada) || 0, id: r.id, kind: "baru" as const, nama: r.nama, jumlahLabel: r.jumlahLabel, oleh: r.dimintaNama, alasan: "" } };
+    return { pending: Number(row.total_menunggu ?? 1), latest: { ts: Date.parse(r.dimintaPada) || 0, id: r.id, kind: "baru" as const, nama: r.nama, jumlahLabel: r.jumlahLabel, oleh: r.dimintaNama, alasan: "" } };
   }
   const [row] = await db.query<Record<string, unknown>>(
     `${GUDANG_REQ_SELECT} where r.diminta_oleh = $1 and r.status in ('disetujui', 'ditolak') order by r.diproses_pada desc, r.id desc limit 1`,

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRightLeft, Check, Store, ClipboardCheck, FileText, History, Pencil, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Warehouse, X } from "lucide-react";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AmbilDialog, EditLogDialog, ItemIdentity, SesuaikanDialog, SetorDialog, TambahDialog, fmt } from "@/components/shop/gudang-dialogs";
 import { GudangHitungDialog } from "@/components/shop/gudang-hitung";
@@ -58,7 +58,12 @@ function GudangPage() {
   const [jumlahMenunggu, setJumlahMenunggu] = useState(0);
   // Tanda di tab Perlu Diambil: merah = ada barang toko habis (gudang masih ada), kuning = hanya menipis.
   const [perlu, setPerlu] = useState({ habis: 0, menipis: 0 });
+  const muatTerakhir = useRef(0);
   const muatJumlah = useCallback(() => {
+    // Hindari pemanggilan ganda yang berdekatan (fokus + visibilitychange + pemuatan daftar).
+    const now = Date.now();
+    if (now - muatTerakhir.current < 3000) return;
+    muatTerakhir.current = now;
     if (bisaPersetujuan) void gudangReqCount().then((r) => setJumlahMenunggu(r.menunggu)).catch(() => undefined);
     void gudangPerluCount().then((r) => setPerlu({ habis: r.habis, menipis: r.menipis })).catch(() => undefined);
   }, [bisaPersetujuan]);
@@ -67,8 +72,7 @@ function GudangPage() {
   useEffect(() => {
     const onShow = () => { if (document.visibilityState === "visible") muatJumlah(); };
     document.addEventListener("visibilitychange", onShow);
-    window.addEventListener("focus", onShow);
-    return () => { document.removeEventListener("visibilitychange", onShow); window.removeEventListener("focus", onShow); };
+    return () => { document.removeEventListener("visibilitychange", onShow); };
   }, [muatJumlah]);
   const goTab = (next: Tab) => void navigate({ to: "/gudang", search: next === "stok" ? {} : { tab: next } });
 

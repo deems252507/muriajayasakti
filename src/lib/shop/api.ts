@@ -215,6 +215,18 @@ export const saveShopProfile = createServerFn({ method: "POST" })
     return run(data);
   });
 
+export const getPpnSetting = createServerFn({ method: "GET" }).handler(async () => {
+  const { getPpnSetting: run } = await import("./logic.server");
+  return run();
+});
+
+export const savePpnSetting = createServerFn({ method: "POST" })
+  .validator((input: { persen: number; mode: "none" | "include" | "exclude"; dpp11: boolean }) => ({ persen: Number(input?.persen ?? 12), mode: input?.mode === "none" || input?.mode === "exclude" ? input.mode : ("include" as const), dpp11: input?.dpp11 !== false }))
+  .handler(async ({ data }) => {
+    const { savePpnSetting: run } = await import("./logic.server");
+    return run(data);
+  });
+
 export const getLabelBarcode = createServerFn({ method: "GET" }).handler(async () => {
   const { getLabelBarcode: run } = await import("./logic.server");
   return run();
@@ -396,13 +408,18 @@ export const getInvoice = createServerFn({ method: "GET" })
   });
 
 export const createSupplierReceipt = createServerFn({ method: "POST" })
-  .validator((input: { invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number }> }) => ({
+  .validator((input: { invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; ppnMode?: "none" | "include" | "exclude"; ppnPersen?: number; ppnDpp11?: boolean; diskonNotaPersen?: number; diskonNotaRp?: number; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number; diskonPersen?: number; diskonRp?: number }> }) => ({
+    ppnMode: (input?.ppnMode === "include" || input?.ppnMode === "exclude" ? input.ppnMode : "none") as "none" | "include" | "exclude",
+    ppnPersen: Number(input?.ppnPersen ?? 12),
+    ppnDpp11: input?.ppnDpp11 !== false,
+    diskonNotaPersen: Number(input?.diskonNotaPersen ?? 0),
+    diskonNotaRp: Number(input?.diskonNotaRp ?? 0),
     tujuan: (input?.tujuan === "gudang_semua" || input?.tujuan === "gudang_sekarang" || input?.tujuan === "gudang_staf" ? input.tujuan : "toko") as "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf",
     invoiceNo: String(input?.invoiceNo ?? "").trim(),
     supplierId: Number(input?.supplierId),
     receivedAt: String(input?.receivedAt ?? "").trim(),
     notes: String(input?.notes ?? "").trim(),
-    items: Array.isArray(input?.items) ? input.items.map((item) => ({ productId: Number(item.productId), qty: Number(item.qty), satuan: String(item.satuan ?? "Pcs"), hargaBeli: Number(item.hargaBeli ?? 0), hargaJual: Number(item.hargaJual ?? 0) })) : [],
+    items: Array.isArray(input?.items) ? input.items.map((item) => ({ productId: Number(item.productId), qty: Number(item.qty), satuan: String(item.satuan ?? "Pcs"), hargaBeli: Number(item.hargaBeli ?? 0), hargaJual: Number(item.hargaJual ?? 0), diskonPersen: Number(item.diskonPersen ?? 0), diskonRp: Number(item.diskonRp ?? 0) })) : [],
   }))
   .handler(async ({ data }) => {
     const { createSupplierReceipt: run } = await import("./logic.server");
@@ -410,14 +427,19 @@ export const createSupplierReceipt = createServerFn({ method: "POST" })
   });
 
 export const updateSupplierReceipt = createServerFn({ method: "POST" })
-  .validator((input: { id: number; invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number }> }) => ({
+  .validator((input: { id: number; invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; ppnMode?: "none" | "include" | "exclude"; ppnPersen?: number; ppnDpp11?: boolean; diskonNotaPersen?: number; diskonNotaRp?: number; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number; diskonPersen?: number; diskonRp?: number }> }) => ({
+    ppnMode: (input?.ppnMode === "include" || input?.ppnMode === "exclude" ? input.ppnMode : "none") as "none" | "include" | "exclude",
+    ppnPersen: Number(input?.ppnPersen ?? 12),
+    ppnDpp11: input?.ppnDpp11 !== false,
+    diskonNotaPersen: Number(input?.diskonNotaPersen ?? 0),
+    diskonNotaRp: Number(input?.diskonNotaRp ?? 0),
     id: Number(input?.id),
     tujuan: (input?.tujuan === "toko" || input?.tujuan === "gudang_semua" || input?.tujuan === "gudang_sekarang" || input?.tujuan === "gudang_staf" ? input.tujuan : "tetap") as "tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf",
     invoiceNo: String(input?.invoiceNo ?? "").trim(),
     supplierId: Number(input?.supplierId),
     receivedAt: String(input?.receivedAt ?? "").trim(),
     notes: String(input?.notes ?? "").trim(),
-    items: Array.isArray(input?.items) ? input.items.map((item) => ({ productId: Number(item.productId), qty: Number(item.qty), satuan: String(item.satuan ?? "Pcs"), hargaBeli: Number(item.hargaBeli ?? 0), hargaJual: Number(item.hargaJual ?? 0) })) : [],
+    items: Array.isArray(input?.items) ? input.items.map((item) => ({ productId: Number(item.productId), qty: Number(item.qty), satuan: String(item.satuan ?? "Pcs"), hargaBeli: Number(item.hargaBeli ?? 0), hargaJual: Number(item.hargaJual ?? 0), diskonPersen: Number(item.diskonPersen ?? 0), diskonRp: Number(item.diskonRp ?? 0) })) : [],
   }))
   .handler(async ({ data }) => {
     const { updateSupplierReceipt: run } = await import("./logic.server");

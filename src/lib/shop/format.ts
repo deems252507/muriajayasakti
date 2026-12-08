@@ -102,7 +102,7 @@ export function packQtyText(base: number, satuanFaktur: string, factor: number, 
 }
 
 /** Baris faktur pembelian setelah dikurangi retur ke pemasok: jumlah retur, sisa bersih, dan nilai bersihnya. */
-export function fakturLineNet(item: { qty: number; satuan: string; qtyDasar: number; hargaBeli: number; satuanDasar?: string; returQtyDasar?: number; returNilai?: number }) {
+export function fakturLineNet(item: { qty: number; satuan: string; qtyDasar: number; hargaBeli: number; jumlah?: number; hargaNetto?: number; satuanDasar?: string; returQtyDasar?: number; returNilai?: number }) {
   const factor = Math.max(1, Math.round(Number(item.qtyDasar || 0) / Math.max(1, Number(item.qty || 1))));
   const retur = Math.max(0, Number(item.returQtyDasar ?? 0));
   const netDasar = Math.max(0, Number(item.qtyDasar || 0) - retur);
@@ -113,9 +113,10 @@ export function fakturLineNet(item: { qty: number; satuan: string; qtyDasar: num
     netDasar,
     returText: retur > 0 ? packQtyText(retur, item.satuan, factor, dasar) : "",
     netText: packQtyText(netDasar, item.satuan, factor, dasar),
-    gross: Number(item.hargaBeli || 0) * Number(item.qty || 0),
+    // gross = jumlah baris di faktur (setelah diskon baris). net = nilai setelah diskon nota/PPN dikurangi retur.
+    gross: item.jumlah != null && Number(item.jumlah) > 0 ? Number(item.jumlah) : Number(item.hargaBeli || 0) * Number(item.qty || 0),
     returNilai: Number(item.returNilai ?? 0),
-    net: Number(item.hargaBeli || 0) * Number(item.qty || 0) - Number(item.returNilai ?? 0),
+    net: (Number(item.hargaNetto ?? 0) > 0 ? Number(item.hargaNetto) * Number(item.qty || 0) : item.jumlah != null && Number(item.jumlah) > 0 ? Number(item.jumlah) : Number(item.hargaBeli || 0) * Number(item.qty || 0)) - Number(item.returNilai ?? 0),
   };
 }
 

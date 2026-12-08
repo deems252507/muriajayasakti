@@ -975,13 +975,14 @@ export function printSupplierInvoice(
     createdBy?: string;
     totalQty: number;
     totalValue: number;
-    items: Array<{ nama: string; partNumber?: string; partNumbersAlt?: string; merek?: string; kodePajak?: string; qty: number; satuan: string; qtyDasar?: number; hargaBeli: number; satuanDasar?: string; returQtyDasar?: number; returNilai?: number }>;
+    subtotal?: number; diskonNotaPersen?: number; diskonNotaRp?: number; ppnMode?: string; ppnPersen?: number; ppnDpp11?: boolean; ppnRp?: number;
+    items: Array<{ nama: string; partNumber?: string; partNumbersAlt?: string; merek?: string; kodePajak?: string; qty: number; satuan: string; qtyDasar?: number; hargaBeli: number; diskonPersen?: number; diskonRp?: number; jumlah?: number; hargaNetto?: number; satuanDasar?: string; returQtyDasar?: number; returNilai?: number }>;
     returTotal?: number;
     returs?: Array<{ returNo: string; returnedAt?: string; total: number }>;
   },
   supplier?: { alamat?: string; telp?: string },
 ) {
-  const money = (value: unknown) => `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
+  const money = (value: unknown) => `Rp ${Number(value || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}`;
   const date = row.receivedAt ? new Date(row.receivedAt).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "long", year: "numeric" }) : "-";
   const shortDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }) : "-");
   const hasRetur = Number(row.returTotal || 0) > 0 || row.items.some((item) => Number(item.returQtyDasar || 0) > 0);
@@ -994,7 +995,7 @@ export function printSupplierInvoice(
     <td><b>${esc(item.nama)}</b>${item.merek ? `<span class="chip">${esc(item.merek)}</span>` : ""}<span class="sub">PN: ${esc(item.partNumber || "-")}${item.partNumbersAlt ? ` · Alt: ${esc(item.partNumbersAlt)}` : ""}</span></td>
     <td class="r">${Number(item.qty).toLocaleString("id-ID")} ${esc(item.satuan)}</td>
     ${hasRetur ? `<td class="r">${net.retur > 0 ? `<b style="color:#b91c1c">- ${esc(net.returText)}</b><span class="sub">sisa ${esc(net.netText)}</span>` : "-"}</td>` : ""}
-    <td class="r">${money(item.hargaBeli)}</td>
+    <td class="r">${money(item.hargaBeli)}${Number(item.diskonRp || 0) > 0 ? `<span class="sub">Diskon ${Number(item.diskonPersen || 0) > 0 ? `${Number(item.diskonPersen).toLocaleString("id-ID", { maximumFractionDigits: 4 })}% · ` : ""}${money(item.diskonRp)}</span>` : ""}</td>
     <td class="r b">${money(hasRetur ? net.net : net.gross)}</td>
   </tr>`;
   }).join("");
@@ -1021,6 +1022,7 @@ export function printSupplierInvoice(
       <div class="notes"><span class="lbl">Keterangan</span><p>${esc(row.notes || "-")}</p>${returList}</div>
       <div class="totals">
         <div class="trow"><span>Total Qty</span><span>${Number(row.totalQty || 0).toLocaleString("id-ID")}</span></div>
+        ${Number(row.diskonNotaRp || 0) > 0 || (row.ppnMode && row.ppnMode !== "none") ? `<div class="trow"><span>Sub Total</span><span>${money(row.subtotal ?? row.totalValue)}</span></div>${Number(row.diskonNotaRp || 0) > 0 ? `<div class="trow"><span>Diskon${Number(row.diskonNotaPersen || 0) > 0 ? ` ${Number(row.diskonNotaPersen).toLocaleString("id-ID", { maximumFractionDigits: 4 })}%` : ""}</span><span>- ${money(row.diskonNotaRp)}</span></div>` : ""}${row.ppnMode && row.ppnMode !== "none" ? `<div class="trow"><span>PPN ${row.ppnPersen ?? 12}%${row.ppnDpp11 === false ? "" : " [DPP 11/12]"}${row.ppnMode === "include" ? " (sudah termasuk)" : ""}</span><span>${money(row.ppnRp)}</span></div>` : ""}` : ""}
         ${hasRetur ? `<div class="trow"><span>Total Faktur</span><span>${money(row.totalValue)}</span></div><div class="trow"><span>Retur</span><span style="color:#b91c1c">- ${money(returTotal)}</span></div><div class="trow grand"><span>Total Bersih</span><span>${money(Number(row.totalValue || 0) - returTotal)}</span></div>` : `<div class="trow grand"><span>Total</span><span>${money(row.totalValue)}</span></div>`}
       </div>
     </div>

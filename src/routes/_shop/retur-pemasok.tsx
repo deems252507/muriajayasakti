@@ -11,7 +11,8 @@ import { NumberPager } from "@/components/shop/page-ui";
 import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { createSupplierReturn, deleteSupplierReturn, listPartners, listReturnableLines, listSupplierReceipts, listSupplierReturns } from "@/lib/shop/api";
-import { digits, grouped, rupiah, todayInput, tglPendek } from "@/lib/shop/format";
+import { digits, grouped, todayInput, tglPendek } from "@/lib/shop/format";
+import { rupiahNota } from "@/lib/shop/nota";
 import { printSupplierReturn, shopBrand } from "@/lib/shop/print";
 import type { Partner, ReturnableLine, SupplierReceipt, SupplierReturn } from "@/lib/shop/types";
 
@@ -56,7 +57,7 @@ function unitOptions(line: ReturnableLine) {
 }
 function unitFactor(line: ReturnableLine, satuan: string) { return satuan === line.satuan ? line.factor : 1; }
 /** Harga per satuan retur, mengikuti faktur asal (bukan diketik ulang). */
-function unitPrice(line: ReturnableLine, satuan: string) { return satuan === line.satuan ? line.hargaBeli : Math.round(line.hargaBeli / Math.max(1, line.factor)); }
+function unitPrice(line: ReturnableLine, satuan: string) { return satuan === line.satuan ? line.hargaBeli : Math.round((line.hargaBeli / Math.max(1, line.factor)) * 1e6) / 1e6; }
 function maxQty(draft: Draft) { return Math.floor(draft.line.sisa / unitFactor(draft.line, draft.satuan)); }
 function needBase(draft: Draft) { return draft.qty * unitFactor(draft.line, draft.satuan); }
 
@@ -142,8 +143,8 @@ function ReturModal({ row, supplier, canEdit, onClose, onDelete }: { row: Suppli
                       </td>
                       <td className="px-2 py-2"><span className="block font-mono text-xs font-bold">{item.invoiceNo}</span><span className="block text-[11px] text-muted">{fmtDate(item.receivedAt)}</span></td>
                       <td className="px-2 py-2 text-right font-semibold">{grouped(item.qty)} {item.satuan}</td>
-                      <td className="num px-2 py-2 text-right">{rupiah(item.hargaBeli)}</td>
-                      <td className="num px-2 py-2 text-right font-semibold">{rupiah(item.hargaBeli * item.qty)}</td>
+                      <td className="num px-2 py-2 text-right">{rupiahNota(item.hargaBeli)}</td>
+                      <td className="num px-2 py-2 text-right font-semibold">{rupiahNota(item.hargaBeli * item.qty)}</td>
                       <td className="px-2 py-2 text-xs">{item.alasan || "-"}</td>
                     </tr>
                   ))}
@@ -154,7 +155,7 @@ function ReturModal({ row, supplier, canEdit, onClose, onDelete }: { row: Suppli
               <div className="flex-1 text-sm"><p className="font-bold">Keterangan</p><p className="text-slate-700">{row.notes || "-"}</p></div>
               <div className="w-full rounded-lg border border-line sm:w-64">
                 <div className="flex justify-between px-3 py-1.5 text-sm"><span>Total Qty</span><span>{grouped(row.totalQty)}</span></div>
-                <div className="flex justify-between border-t-2 border-slate-800 px-3 py-2 text-base font-extrabold"><span>Total Retur</span><span className="num">{rupiah(row.totalValue)}</span></div>
+                <div className="flex justify-between border-t-2 border-slate-800 px-3 py-2 text-base font-extrabold"><span>Total Retur</span><span className="num">{rupiahNota(row.totalValue)}</span></div>
               </div>
             </div>
           </div>
@@ -414,7 +415,7 @@ function ReturPemasokPage() {
                       <p className="truncate text-sm font-extrabold">{row.supplierName}</p>
                       <p className="font-mono text-xs font-bold text-slate-600">{row.returNo} · {tglPendek(row.returnedAt)}</p>
                     </div>
-                    <p className="num shrink-0 text-sm font-extrabold">{rupiah(row.totalValue)}</p>
+                    <p className="num shrink-0 text-sm font-extrabold">{rupiahNota(row.totalValue)}</p>
                   </div>
                   <p className="mt-1 text-xs"><span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800">Dari faktur {invoices.slice(0, 2).join(", ")}{invoices.length > 2 ? ` +${invoices.length - 2}` : ""}</span></p>
                   {row.items[0] ? <p className="mt-2 truncate text-sm font-semibold">{row.items[0].nama}{row.items.length > 1 ? <span className="ml-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">+{row.items.length - 1} lainnya</span> : null}</p> : null}
@@ -454,7 +455,7 @@ function ReturPemasokPage() {
                       ) : "-"}
                     </td>
                     <td className="px-2 py-3 text-center font-semibold">{grouped(row.totalQty)}</td>
-                    <td className="num px-2 py-3 text-right font-semibold">{rupiah(row.totalValue)}</td>
+                    <td className="num px-2 py-3 text-right font-semibold">{rupiahNota(row.totalValue)}</td>
                     <td className="px-2 py-3 text-xs">{row.createdBy || "-"}</td>
                     <td className="px-2 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <ExpandGroup align="start">
@@ -534,7 +535,7 @@ function ReturPemasokPage() {
                                 </div>
                                 <div className="shrink-0 text-right">
                                   <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total</p>
-                                  <p className="num text-sm font-extrabold">{rupiah(row.totalValue)}</p>
+                                  <p className="num text-sm font-extrabold">{rupiahNota(row.totalValue)}</p>
                                 </div>
                               </div>
                               {/* Isi: daftar barang */}
@@ -599,7 +600,7 @@ function ReturPemasokPage() {
                           <div key={item.line.lineId} className={`rounded-xl border p-3 ${item.qty > 0 ? "border-blue-300 bg-blue-50/40" : "border-line bg-white"}`}>
                             <p className="text-sm font-extrabold"><span className="mr-1 text-muted">{index + 1}.</span>{item.line.nama}</p>
                             <p className="mt-0.5 text-xs text-slate-600">{item.line.kodePajak ? <span className="mr-1 rounded bg-slate-200 px-1.5 py-px font-mono font-bold text-slate-800">[{item.line.kodePajak}]</span> : null}PN: <span className="font-mono font-semibold">{item.line.partNumber || "-"}</span>{item.line.merek ? ` · ${item.line.merek}` : ""}</p>
-                            <p className="mt-1 text-xs text-slate-700">Dibeli <b>{grouped(item.line.qty)} {item.line.satuan}</b> @ {rupiah(item.line.hargaBeli)} · sudah diretur {qtyText(item.line.sudahRetur, item.line)}</p>
+                            <p className="mt-1 text-xs text-slate-700">Dibeli <b>{grouped(item.line.qty)} {item.line.satuan}</b> @ {rupiahNota(item.line.hargaBeli)} · sudah diretur {qtyText(item.line.sudahRetur, item.line)}</p>
                             <p className="text-xs font-bold text-emerald-700">Sisa bisa diretur: {qtyText(item.line.sisa, item.line)}</p>
                             <div className="mt-2 flex flex-wrap items-center gap-2">{qtyControls(item)}</div>
                             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -610,7 +611,7 @@ function ReturPemasokPage() {
                               <input className="h-11 rounded-lg border border-line px-2 text-sm" list="alasan-retur" placeholder="Alasan, mis. rusak" value={item.alasan} onChange={(e) => patchItem(item.line.lineId, (row) => ({ ...row, alasan: e.target.value }))} />
                             </div>
                             {problem ? <p className="mt-2 text-xs font-bold text-red-600">{problem}</p> : null}
-                            <p className="num mt-2 text-right text-sm font-extrabold">{rupiah(item.qty * unitPrice(item.line, item.satuan))}<span className="ml-1 text-[11px] font-normal text-muted">@ {rupiah(unitPrice(item.line, item.satuan))}</span></p>
+                            <p className="num mt-2 text-right text-sm font-extrabold">{rupiahNota(item.qty * unitPrice(item.line, item.satuan))}<span className="ml-1 text-[11px] font-normal text-muted">@ {rupiahNota(unitPrice(item.line, item.satuan))}</span></p>
                           </div>
                         );
                       })}
@@ -635,7 +636,7 @@ function ReturPemasokPage() {
                                   {problem ? <span className="mt-1 block text-xs font-bold text-red-600">{problem}</span> : null}
                                 </td>
                                 <td className="min-w-[170px] px-2 py-3 text-xs leading-snug">
-                                  <span className="block">Dibeli <b>{grouped(item.line.qty)} {item.line.satuan}</b> @ {rupiah(item.line.hargaBeli)}</span>
+                                  <span className="block">Dibeli <b>{grouped(item.line.qty)} {item.line.satuan}</b> @ {rupiahNota(item.line.hargaBeli)}</span>
                                   <span className="block text-slate-600">sudah diretur {qtyText(item.line.sudahRetur, item.line)}</span>
                                   <span className="block font-bold text-emerald-700">sisa {qtyText(item.line.sisa, item.line)}</span>
                                 </td>
@@ -647,7 +648,7 @@ function ReturPemasokPage() {
                                   </select>
                                 </td>
                                 <td className="px-2 py-3"><input className="h-12 w-40 rounded-lg border border-line px-2 text-sm" list="alasan-retur" placeholder="Mis. rusak" value={item.alasan} onChange={(e) => patchItem(item.line.lineId, (row) => ({ ...row, alasan: e.target.value }))} /></td>
-                                <td className="num px-2 py-3 text-right font-semibold">{rupiah(item.qty * unitPrice(item.line, item.satuan))}<span className="block text-[11px] font-normal text-muted">@ {rupiah(unitPrice(item.line, item.satuan))}</span></td>
+                                <td className="num px-2 py-3 text-right font-semibold">{rupiahNota(item.qty * unitPrice(item.line, item.satuan))}<span className="block text-[11px] font-normal text-muted">@ {rupiahNota(unitPrice(item.line, item.satuan))}</span></td>
                               </tr>
                             );
                           })}
@@ -670,7 +671,7 @@ function ReturPemasokPage() {
             <div className="flex shrink-0 flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
               <div className="text-sm">
                 <span className="text-muted">{filled.length} barang · {grouped(filled.reduce((sum, item) => sum + item.qty, 0))} qty · Total</span>
-                <b className="ml-2 text-lg">{rupiah(grandTotal)}</b>
+                <b className="ml-2 text-lg">{rupiahNota(grandTotal)}</b>
                 {chosen ? <span className="ml-0 block text-xs text-slate-600 sm:ml-3 sm:inline">dari faktur <b className="font-mono">{chosen.invoiceNo}</b></span> : null}
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">

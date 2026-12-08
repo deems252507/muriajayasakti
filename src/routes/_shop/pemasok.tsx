@@ -12,12 +12,13 @@ import { CommentButton, useCommentFinder, useComments } from "@/components/shop/
 import { StatusBadge } from "@/components/shop/alokasi-badge";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { PageBar, useIsWide } from "@/components/shop/page-bar";
-import { createSupplierReceipt, deleteSupplierReceipt, listPartners, listSupplierReceipts, searchProducts, updateSupplierReceipt } from "@/lib/shop/api";
+import { createSupplierReceipt, deleteSupplierReceipt, getPpnSetting, listPartners, listSupplierReceipts, searchProducts, updateSupplierReceipt } from "@/lib/shop/api";
 import { BarangFilterBar, useBarangFilter } from "@/components/shop/barang-filter";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { digits, fakturLineNet, grouped, rupiah, todayInput, tglPendek } from "@/lib/shop/format";
 import { printSupplierInvoice, printSupplierReceiptReport, shopBrand } from "@/lib/shop/print";
 import type { Partner, Product, SupplierReceipt } from "@/lib/shop/types";
+import { defaultPpnSetting, diskonDariPersen, diskonDariRp, hitungBaris, hitungNota, ketikDesimal, parseDesimal, rupiahNota, tampilDesimal, type PpnMode, type PpnSetting } from "@/lib/shop/nota";
 
 export const Route = createFileRoute("/_shop/pemasok")({
   component: PemasokPage,
@@ -29,7 +30,27 @@ export const Route = createFileRoute("/_shop/pemasok")({
   },
 });
 
-type Draft = { key: string; product: Product; qty: number; satuan: string; hargaBeli: number; hargaJual: number; markup: string };
+type Draft = {
+  key: string; product: Product; qty: number; satuan: string; hargaBeli: number; hargaJual: number; markup: string;
+  /** Teks kolom harga beli (boleh koma: 1.293.513,51). Draft lama tanpa kolom ini memakai hargaBeli. */
+  hargaText?: string;
+  diskonPersen?: string; diskonRp?: string;
+  /** Kolom diskon yang terakhir diketik; yang lain mengikuti otomatis. */
+  diskonSumber?: "persen" | "rp";
+};
+
+/** Harga beli per satuan setelah diskon baris: dasar perhitungan harga jual dari persen. */
+function efektifBeli(row: Pick<Draft, "qty" | "hargaBeli" | "diskonPersen" | "diskonRp">) {
+  if (!(row.qty > 0)) return row.hargaBeli;
+  return hitungBaris({ qty: row.qty, hargaBeli: row.hargaBeli, diskonPersen: row.diskonPersen ?? "", diskonRp: row.diskonRp ?? "" }).jumlah / row.qty;
+}
+/** Samakan diskon dua arah setelah qty / harga berubah: kolom yang terakhir diketik tetap, yang lain dihitung ulang. */
+function syncDiskon(row: Draft): Draft {
+  const gross = Math.round(row.qty * row.hargaBeli * 100) / 100;
+  if (row.diskonSumber === "rp") return { ...row, ...diskonDariRp(gross, row.diskonRp ?? "") };
+  if (row.diskonSumber === "persen") return { ...row, ...diskonDariPersen(gross, row.diskonPersen ?? "") };
+  return row;
+}
 
 /** Pembulatan harga jual ke ribuan terdekat: 250.399 -> 250.000, 250.550 -> 251.000. */
 function roundThousand(n: number) { return Math.round(n / 1000) * 1000; }
@@ -71,6 +92,8 @@ function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur }: { row
   const brand = shopBrand();
   const returTotal = Number(row.returTotal ?? 0);
   const hasRetur = returTotal > 0 || row.items.some((item) => Number(item.returQtyDasar ?? 0) > 0);
+  const adaDiskonBaris = row.items.some((item) => (item.diskonRp ?? 0) > 0);
+  const adaRincian = (row.diskonNotaRp ?? 0) > 0 || (row.ppnMode ?? "none") !== "none";
   const tanggal = row.receivedAt ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "long", year: "numeric" }).format(new Date(row.receivedAt)) : "-";
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3" onClick={onClose}>
@@ -107,7 +130,7 @@ function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur }: { row
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[560px] text-sm">
                 <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
-                  <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Kode</th><th className="px-2 py-2 text-left">Nama Barang</th><th className="px-2 py-2 text-right">Kts</th>{hasRetur ? <th className="px-2 py-2 text-right">Retur</th> : null}<th className="px-2 py-2 text-right">@Harga</th><th className="px-2 py-2 text-right">{hasRetur ? "Total (Bersih)" : "Total Harga"}</th></tr>
+                  <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Kode</th><th className="px-2 py-2 text-left">Nama Barang</th><th className="px-2 py-2 text-right">Kts</th>{hasRetur ? <th className="px-2 py-2 text-right">Retur</th> : null}<th className="px-2 py-2 text-right">@Harga</th>{adaDiskonBaris ? <th className="px-2 py-2 text-right">Diskon</th> : null}<th className="px-2 py-2 text-right">{hasRetur ? "Total (Bersih)" : "Total Harga"}</th></tr>
                 </thead>
                 <tbody>
                   {row.items.map((item, index) => {
@@ -119,8 +142,8 @@ function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur }: { row
                         <td className="px-2 py-2"><ProductInfo nama={item.nama} partNumber={item.partNumber} partNumbersAlt={item.partNumbersAlt} merek={item.merek} kategori={item.kategori} /></td>
                         <td className="px-2 py-2 text-right font-semibold">{grouped(item.qty)} {item.satuan}</td>
                         {hasRetur ? <td className="px-2 py-2 text-right text-xs">{net.retur > 0 ? <><b className="block text-red-700">- {net.returText}</b><span className="block text-slate-600">sisa {net.netText}</span></> : <span className="text-muted">-</span>}</td> : null}
-                        <td className="num px-2 py-2 text-right">{rupiah(item.hargaBeli)}</td>
-                        <td className="num px-2 py-2 text-right font-semibold">{hasRetur && net.returNilai > 0 ? <><span className="block text-xs font-normal text-slate-500 line-through">{rupiah(net.gross)}</span>{rupiah(net.net)}</> : rupiah(net.gross)}</td>
+                        <td className="num px-2 py-2 text-right">{rupiahNota(item.hargaBeli)}</td>{adaDiskonBaris ? <td className="num px-2 py-2 text-right text-xs">{(item.diskonRp ?? 0) > 0 ? <>{rupiahNota(item.diskonRp ?? 0)}{(item.diskonPersen ?? 0) > 0 ? <span className="block text-slate-500">{tampilDesimal(item.diskonPersen ?? 0, 4)}%</span> : null}</> : <span className="text-muted">-</span>}</td> : null}
+                        <td className="num px-2 py-2 text-right font-semibold">{hasRetur && net.returNilai > 0 ? <><span className="block text-xs font-normal text-slate-500 line-through">{rupiahNota(net.gross)}</span>{rupiahNota(net.net)}</> : rupiahNota(net.gross)}</td>
                       </tr>
                     );
                   })}
@@ -131,14 +154,21 @@ function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur }: { row
               <div className="flex-1 text-sm"><p className="font-bold">Keterangan</p><p className="text-slate-700">{row.notes || "-"}</p></div>
               <div className="w-full rounded-lg border border-line sm:w-64">
                 <div className="flex justify-between px-3 py-1.5 text-sm"><span>Total Qty</span><span>{grouped(row.totalQty)}</span></div>
+                {adaRincian ? (
+                  <>
+                    <div className="flex justify-between border-t border-line px-3 py-1.5 text-sm"><span>Sub Total</span><span className="num">{rupiahNota(row.subtotal ?? row.totalValue)}</span></div>
+                    {(row.diskonNotaRp ?? 0) > 0 ? <div className="flex justify-between px-3 py-1.5 text-sm"><span>Diskon{(row.diskonNotaPersen ?? 0) > 0 ? ` ${tampilDesimal(row.diskonNotaPersen ?? 0, 4)}%` : ""}</span><span className="num">- {rupiahNota(row.diskonNotaRp ?? 0)}</span></div> : null}
+                    {row.ppnMode && row.ppnMode !== "none" ? <div className="flex justify-between px-3 py-1.5 text-sm"><span>PPN {row.ppnPersen ?? 12}%{row.ppnDpp11 === false ? "" : " [DPP 11/12]"}{row.ppnMode === "include" ? " (sudah termasuk)" : ""}</span><span className="num">{rupiahNota(row.ppnRp ?? 0)}</span></div> : null}
+                  </>
+                ) : null}
                 {hasRetur ? (
                   <>
-                    <div className="flex justify-between border-t border-line px-3 py-1.5 text-sm"><span>Total Faktur</span><span className="num">{rupiah(row.totalValue)}</span></div>
-                    <div className="flex justify-between px-3 py-1.5 text-sm text-red-700"><span>Retur</span><span className="num">- {rupiah(returTotal)}</span></div>
-                    <div className="flex justify-between border-t-2 border-slate-800 px-3 py-2 text-base font-extrabold"><span>Total Bersih</span><span className="num">{rupiah(row.totalValue - returTotal)}</span></div>
+                    <div className="flex justify-between border-t border-line px-3 py-1.5 text-sm"><span>Total Faktur</span><span className="num">{rupiahNota(row.totalValue)}</span></div>
+                    <div className="flex justify-between px-3 py-1.5 text-sm text-red-700"><span>Retur</span><span className="num">- {rupiahNota(returTotal)}</span></div>
+                    <div className="flex justify-between border-t-2 border-slate-800 px-3 py-2 text-base font-extrabold"><span>Total Bersih</span><span className="num">{rupiahNota(row.totalValue - returTotal)}</span></div>
                   </>
                 ) : (
-                  <div className="flex justify-between border-t-2 border-slate-800 px-3 py-2 text-base font-extrabold"><span>Total</span><span className="num">{rupiah(row.totalValue)}</span></div>
+                  <div className="flex justify-between border-t-2 border-slate-800 px-3 py-2 text-base font-extrabold"><span>Total</span><span className="num">{rupiahNota(row.totalValue)}</span></div>
                 )}
               </div>
             </div>
@@ -225,6 +255,13 @@ function PemasokPage() {
   const [receivedAt, setReceivedAt] = usePersistedState("pemasok:form:receivedAt", todayInput());
   const [formSupplierId, setFormSupplierId] = usePersistedState("pemasok:form:supplierId", "");
   const [notes, setNotes] = usePersistedState("pemasok:form:notes", "");
+  const [ppnSetting, setPpnSetting] = useState<PpnSetting>(defaultPpnSetting);
+  const [ppnMode, setPpnMode] = usePersistedState<PpnMode>("pemasok:form:ppnMode", "none");
+  const [ppnPersen, setPpnPersen] = usePersistedState("pemasok:form:ppnPersen", defaultPpnSetting.persen);
+  const [ppnDpp11, setPpnDpp11] = usePersistedState("pemasok:form:ppnDpp11", defaultPpnSetting.dpp11);
+  const [notaDiskonPersen, setNotaDiskonPersen] = usePersistedState("pemasok:form:notaDiskonPersen", "");
+  const [notaDiskonRp, setNotaDiskonRp] = usePersistedState("pemasok:form:notaDiskonRp", "");
+  const [notaSumber, setNotaSumber] = usePersistedState<"persen" | "rp">("pemasok:form:notaSumber", "persen");
   const [activeHit, setActiveHit] = useState(0);
   const [justAdded, setJustAdded] = useState<{ key: string; n: number } | null>(null);
   const [defaultMarkup, setDefaultMarkup] = usePersistedState("pemasok:form:markup", "");
@@ -279,7 +316,19 @@ function PemasokPage() {
     el?.select();
   }, [justAdded]);
 
-  const grandTotal = useMemo(() => items.reduce((sum, item) => sum + item.qty * item.hargaBeli, 0), [items]);
+  useEffect(() => { void getPpnSetting().then(setPpnSetting).catch(() => undefined); }, []);
+
+  const nota = useMemo(() => hitungNota(
+    items.map((item) => ({ qty: item.qty, hargaBeli: item.hargaBeli, diskonPersen: item.diskonPersen ?? "", diskonRp: item.diskonRp ?? "" })),
+    { diskonPersen: notaDiskonPersen, diskonRp: notaDiskonRp },
+    { mode: ppnMode, persen: ppnPersen, dpp11: ppnDpp11 },
+  ), [items, notaDiskonPersen, notaDiskonRp, ppnMode, ppnPersen, ppnDpp11]);
+  const grandTotal = nota.total;
+  // Subtotal berubah (qty / harga / diskon baris): kolom diskon nota yang tidak diketik mengikuti otomatis.
+  useEffect(() => {
+    if (notaSumber === "rp") { const r = diskonDariRp(nota.subtotal, notaDiskonRp); if (r.persen !== notaDiskonPersen) setNotaDiskonPersen(r.persen); }
+    else { const r = diskonDariPersen(nota.subtotal, notaDiskonPersen); if (r.rp !== notaDiskonRp) setNotaDiskonRp(r.rp); }
+  }, [nota.subtotal, notaSumber, notaDiskonPersen, notaDiskonRp]);
 
   function resetForm() {
     setEditingId(null);
@@ -294,6 +343,12 @@ function PemasokPage() {
     setDefaultMarkup("");
     setTujuan("toko");
     setEditStatus(null);
+    setNotaDiskonPersen("");
+    setNotaDiskonRp("");
+    setNotaSumber("persen");
+    setPpnMode(ppnSetting.mode);
+    setPpnPersen(ppnSetting.persen);
+    setPpnDpp11(ppnSetting.dpp11);
   }
 
   function dateInput(iso: string) {
@@ -336,9 +391,19 @@ function PemasokPage() {
       qty: item.qty,
       satuan: item.satuan,
       hargaBeli: item.hargaBeli,
+      hargaText: tampilDesimal(item.hargaBeli, 4),
+      diskonPersen: tampilDesimal(item.diskonPersen ?? 0, 4),
+      diskonRp: tampilDesimal(item.diskonRp ?? 0),
+      diskonSumber: (item.diskonRp ?? 0) > 0 && !(item.diskonPersen ?? 0) ? "rp" : "persen",
       hargaJual: 0,
       markup: "",
     })));
+    setNotaDiskonPersen(tampilDesimal(row.diskonNotaPersen ?? 0, 4));
+    setNotaDiskonRp(tampilDesimal(row.diskonNotaRp ?? 0));
+    setNotaSumber((row.diskonNotaPersen ?? 0) > 0 ? "persen" : "rp");
+    setPpnMode(row.ppnMode ?? "none");
+    setPpnPersen(row.ppnPersen ?? ppnSetting.persen);
+    setPpnDpp11(row.ppnDpp11 !== false);
     setDefaultMarkup("");
     setProductQ("");
     setHits([]);
@@ -366,7 +431,7 @@ function PemasokPage() {
   }
 
   function patchItem(index: number, fn: (row: Draft) => Draft) {
-    setItems((prev) => prev.map((row, i) => i === index ? fn(row) : row));
+    setItems((prev) => prev.map((row, i) => i === index ? syncDiskon(fn(row)) : row));
   }
 
   function changeUnit(index: number, satuan: string) {
@@ -374,22 +439,22 @@ function PemasokPage() {
       // Harga beli yang belum diubah ikut menyesuaikan satuan; yang sudah diketik tetap.
       const untouched = row.hargaBeli === masterBeli(row.product, row.satuan);
       const hargaBeli = untouched ? masterBeli(row.product, satuan) : row.hargaBeli;
-      const hargaJual = jualFromMarkup(hargaBeli, row.markup) || masterJual(row.product, satuan);
-      return { ...row, satuan, hargaBeli, hargaJual };
+      const hargaJual = jualFromMarkup(efektifBeli({ ...row, hargaBeli }), row.markup) || masterJual(row.product, satuan);
+      return { ...row, satuan, hargaBeli, hargaText: untouched ? tampilDesimal(hargaBeli, 4) : row.hargaText, hargaJual };
     });
   }
 
   function changeMarkupAll(text: string) {
     const clean = text.replace(/[^\d.,]/g, "");
     setDefaultMarkup(clean);
-    setItems((prev) => prev.map((row) => ({ ...row, markup: clean, hargaJual: jualFromMarkup(row.hargaBeli, clean) || row.hargaJual })));
+    setItems((prev) => prev.map((row) => ({ ...row, markup: clean, hargaJual: jualFromMarkup(efektifBeli(row), clean) || row.hargaJual })));
   }
 
   function addProduct(product: Product) {
     // Setiap kali barang dipilih, muncul baris baru (bisa barang yang sama dengan satuan / harga beda, misal 2 Dus + 3 Pcs).
     const key = `${product.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const hargaJual = jualFromMarkup(product.hargaBeli, defaultMarkup) || product.hargaJual;
-    setItems((prev) => [...prev, { key, product, qty: 1, satuan: product.satuan, hargaBeli: product.hargaBeli, hargaJual, markup: defaultMarkup }]);
+    setItems((prev) => [...prev, { key, product, qty: 1, satuan: product.satuan, hargaBeli: product.hargaBeli, hargaText: tampilDesimal(product.hargaBeli, 4), diskonPersen: "", diskonRp: "", hargaJual, markup: defaultMarkup }]);
     setProductQ("");
     setHits([]);
     setJustAdded({ key, n: Date.now() });
@@ -586,7 +651,7 @@ function PemasokPage() {
                 <section className="rounded-xl border border-line bg-white p-4">
                   <div className="flex items-center justify-between gap-3">
                     <h4 className="text-base font-extrabold">2. Isi Penerimaan <span className="ml-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700">{items.length} barang</span></h4>
-                    <span className="text-base font-extrabold">{rupiah(grandTotal)}</span>
+                    <span className="text-base font-extrabold">{rupiahNota(grandTotal)}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-slate-50 px-3 py-2 text-sm">
                     <span className="font-semibold">Persen harga jual untuk semua barang</span>
@@ -602,12 +667,12 @@ function PemasokPage() {
                     <span className="text-xs text-muted">Harga jual = harga beli + persen, dibulatkan ke ribuan terdekat. Tiap barang tetap bisa diubah sendiri.</span>
                   </div>
                   <div className="no-row-hover mt-3 max-h-[60vh] overflow-auto rounded-lg border border-line">
-                    <table className="w-full min-w-[960px] text-sm">
+                    <table className="w-full min-w-[1240px] text-sm">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
-                        <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga Beli</th><th className="px-2 py-2 text-center">Persen</th><th className="px-2 py-2 text-right">Harga Jual</th><th className="px-2 py-2 text-right">Subtotal</th><th className="w-20"></th></tr>
+                        <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga Beli</th><th className="px-2 py-2 text-center">Diskon %</th><th className="px-2 py-2 text-right">Diskon Rp</th><th className="px-2 py-2 text-center">Persen</th><th className="px-2 py-2 text-right">Harga Jual</th><th className="px-2 py-2 text-right">Subtotal</th><th className="w-20"></th></tr>
                       </thead>
                       <tbody>
-                        {items.length === 0 ? <tr><td colSpan={9} className="py-10 text-center text-muted">Belum ada barang. Cari barang di sebelah kiri lalu tekan Enter.</td></tr> : items.map((item, index) => (
+                        {items.length === 0 ? <tr><td colSpan={11} className="py-10 text-center text-muted">Belum ada barang. Cari barang di sebelah kiri lalu tekan Enter.</td></tr> : items.map((item, index) => (
                           <tr key={item.key} className={`border-t border-line ${justAdded?.key === item.key ? "bg-yellow-50" : ""}`}>
                             <td className="px-2 py-2 text-muted">{index + 1}</td>
                             <td className="min-w-[200px] px-2 py-2"><ProductInfo nama={item.product.nama} partNumber={item.product.partNumber || item.product.kode} partNumbersAlt={item.product.partNumbersAlt} merek={item.product.merek} kodePajak={item.product.kodePajak} kategori={item.product.kategori} /></td>
@@ -632,18 +697,47 @@ function PemasokPage() {
                                 value={item.qty}
                                 onFocus={(e) => e.target.select()}
                                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`h-${item.key}`]; el?.focus(); el?.select(); } }}
-                                onChange={(e) => setItems((prev) => prev.map((row, i) => i === index ? { ...row, qty: Math.max(1, digits(e.target.value)) } : row))}
+                                onChange={(e) => patchItem(index, (row) => ({ ...row, qty: Math.max(1, digits(e.target.value)) }))}
                               />
                             </td>
                             <td className="px-2">
                               <input
                                 ref={(el) => { cellRefs.current[`h-${item.key}`] = el; }}
                                 className="num h-12 w-36 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
-                                inputMode="numeric"
-                                value={grouped(item.hargaBeli)}
+                                inputMode="decimal"
+                                title="Boleh memakai koma, mis. 1.293.513,51"
+                                value={item.hargaText ?? tampilDesimal(item.hargaBeli, 4)}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`d-${item.key}`]; el?.focus(); el?.select(); } }}
+                                onChange={(e) => { const hargaText = ketikDesimal(e.target.value, 4); const hargaBeli = parseDesimal(hargaText); patchItem(index, (row) => { const next = { ...row, hargaText, hargaBeli }; return { ...next, hargaJual: jualFromMarkup(efektifBeli(syncDiskon({ ...next, diskonSumber: next.diskonSumber ?? "persen" })), row.markup) || row.hargaJual }; }); }}
+                              />
+                            </td>
+                            <td className="px-2">
+                              <div className="flex items-center justify-center gap-1">
+                                <input
+                                  ref={(el) => { cellRefs.current[`d-${item.key}`] = el; }}
+                                  className="num h-12 w-20 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
+                                  inputMode="decimal"
+                                  placeholder="0"
+                                  value={item.diskonPersen ?? ""}
+                                  onFocus={(e) => e.target.select()}
+                                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`dr-${item.key}`]; el?.focus(); el?.select(); } }}
+                                  onChange={(e) => { const text = ketikDesimal(e.target.value, 4); patchItem(index, (row) => { const gross = row.qty * row.hargaBeli; const next = { ...row, diskonSumber: "persen" as const, ...diskonDariPersen(gross, text) }; return { ...next, hargaJual: jualFromMarkup(efektifBeli(next), row.markup) || row.hargaJual }; }); }}
+                                />
+                                <span className="text-sm font-semibold">%</span>
+                              </div>
+                            </td>
+                            <td className="px-2">
+                              <input
+                                ref={(el) => { cellRefs.current[`dr-${item.key}`] = el; }}
+                                className="num h-12 w-32 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
+                                inputMode="decimal"
+                                placeholder="0"
+                                title="Total diskon baris ini dalam rupiah"
+                                value={item.diskonRp ?? ""}
                                 onFocus={(e) => e.target.select()}
                                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`m-${item.key}`]; el?.focus(); el?.select(); } }}
-                                onChange={(e) => { const hargaBeli = digits(e.target.value); patchItem(index, (row) => ({ ...row, hargaBeli, hargaJual: jualFromMarkup(hargaBeli, row.markup) || row.hargaJual })); }}
+                                onChange={(e) => { const text = ketikDesimal(e.target.value, 2); patchItem(index, (row) => { const gross = row.qty * row.hargaBeli; const next = { ...row, diskonSumber: "rp" as const, ...diskonDariRp(gross, text) }; return { ...next, hargaJual: jualFromMarkup(efektifBeli(next), row.markup) || row.hargaJual }; }); }}
                               />
                             </td>
                             <td className="px-2">
@@ -656,7 +750,7 @@ function PemasokPage() {
                                   value={item.markup}
                                   onFocus={(e) => e.target.select()}
                                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`j-${item.key}`]; el?.focus(); el?.select(); } }}
-                                  onChange={(e) => { const markup = e.target.value.replace(/[^\d.,]/g, ""); patchItem(index, (row) => ({ ...row, markup, hargaJual: jualFromMarkup(row.hargaBeli, markup) || row.hargaJual })); }}
+                                  onChange={(e) => { const markup = e.target.value.replace(/[^\d.,]/g, ""); patchItem(index, (row) => ({ ...row, markup, hargaJual: jualFromMarkup(efektifBeli(row), markup) || row.hargaJual })); }}
                                 />
                                 <span className="text-sm font-semibold">%</span>
                               </div>
@@ -674,12 +768,44 @@ function PemasokPage() {
                                 onChange={(e) => { const hargaJual = digits(e.target.value); patchItem(index, (row) => ({ ...row, hargaJual, markup: "" })); }}
                               />
                             </td>
-                            <td className="num px-2 text-right font-semibold">{rupiah(item.qty * item.hargaBeli)}</td>
+                            <td className="num px-2 text-right font-semibold">{rupiahNota(hitungBaris({ qty: item.qty, hargaBeli: item.hargaBeli, diskonPersen: item.diskonPersen ?? "", diskonRp: item.diskonRp ?? "" }).jumlah)}</td>
                             <td className="px-2 text-right"><ExpandGroup align="end"><ExpandButton type="button" variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))} /></ExpandGroup></td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
+                  </div>
+                  <div className="mt-3 flex justify-end">
+                    <div className="w-full max-w-md rounded-lg border border-line bg-slate-50 p-3 text-sm">
+                      <div className="flex justify-between py-1"><span>Sub Total</span><span className="num font-semibold">{rupiahNota(nota.subtotal)}</span></div>
+                      <div className="flex items-center justify-between gap-2 py-1">
+                        <span>Diskon nota</span>
+                        <span className="flex items-center gap-1">
+                          <input className="num h-10 w-16 rounded-lg border border-line bg-white text-center" inputMode="decimal" placeholder="0" aria-label="Diskon nota persen" value={notaDiskonPersen}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => { const r = diskonDariPersen(nota.subtotal, ketikDesimal(e.target.value, 4)); setNotaSumber("persen"); setNotaDiskonPersen(r.persen); setNotaDiskonRp(r.rp); }} />
+                          <span className="font-semibold">%</span>
+                          <input className="num h-10 w-32 rounded-lg border border-line bg-white text-right" inputMode="decimal" placeholder="0" aria-label="Diskon nota rupiah" value={notaDiskonRp}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => { const r = diskonDariRp(nota.subtotal, ketikDesimal(e.target.value, 2)); setNotaSumber("rp"); setNotaDiskonRp(r.rp); setNotaDiskonPersen(r.persen); }} />
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 py-1">
+                        <span>PPN</span>
+                        <select className="h-10 rounded-lg border border-line bg-white px-2 text-sm font-semibold" value={ppnMode} onChange={(e) => setPpnMode(e.target.value as PpnMode)}>
+                          <option value="none">Tanpa PPN</option>
+                          <option value="include">Sudah termasuk di harga ({ppnPersen}%)</option>
+                          <option value="exclude">Ditambahkan di atas harga ({ppnPersen}%)</option>
+                        </select>
+                      </div>
+                      {ppnMode !== "none" ? (
+                        <div className="flex justify-between py-1 text-xs text-slate-600">
+                          <span>PPN {ppnPersen}%{ppnDpp11 ? " [DPP 11/12]" : ""}{ppnMode === "include" ? " (sudah di dalam total)" : ""}</span>
+                          <span className="num">{rupiahNota(nota.ppn)}</span>
+                        </div>
+                      ) : null}
+                      <div className="mt-1 flex justify-between border-t-2 border-slate-800 pt-2 text-base font-extrabold"><span>Total</span><span className="num">{rupiahNota(nota.total)}</span></div>
+                    </div>
                   </div>
                 </section>
               </div>
@@ -690,7 +816,7 @@ function PemasokPage() {
               <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:gap-4">
                 <div>
                   <span className="text-muted">{items.length} barang · {items.reduce((sum, item) => sum + item.qty, 0)} qty · Total</span>
-                  <b className="ml-2 text-lg">{rupiah(grandTotal)}</b>
+                  <b className="ml-2 text-lg">{rupiahNota(grandTotal)}</b>
                 </div>
                 {!readOnly ? (
                   <label className="flex flex-col gap-0.5 text-xs font-semibold text-slate-700">
@@ -708,7 +834,7 @@ function PemasokPage() {
               <div className="flex justify-end gap-2">
                 <button className="h-12 rounded-lg border border-line px-5" onClick={() => { setOpen(false); setEditingId(null); }}>{readOnly ? "Tutup" : "Batal"}</button>
                 {!readOnly ? <PrimaryButton disabled={!invoiceNo.trim() || !formSupplierId || !items.length} onClick={() => {
-                  const payload = { invoiceNo, supplierId: Number(formSupplierId), receivedAt, notes, tujuan, items: items.map((item) => ({ productId: item.product.id, qty: item.qty, satuan: item.satuan, hargaBeli: item.hargaBeli, hargaJual: item.hargaJual })) };
+                  const payload = { invoiceNo, supplierId: Number(formSupplierId), receivedAt, notes, tujuan, ppnMode, ppnPersen, ppnDpp11, diskonNotaPersen: parseDesimal(notaDiskonPersen), diskonNotaRp: notaSumber === "rp" ? parseDesimal(notaDiskonRp) : 0, items: items.map((item) => ({ productId: item.product.id, qty: item.qty, satuan: item.satuan, hargaBeli: item.hargaBeli, hargaJual: item.hargaJual, diskonPersen: parseDesimal(item.diskonPersen ?? ""), diskonRp: item.diskonSumber === "rp" ? parseDesimal(item.diskonRp ?? "") : 0 })) };
                   const run = editingId ? updateSupplierReceipt({ data: { id: editingId, ...payload } }) : createSupplierReceipt({ data: { ...payload, tujuan: tujuan === "tetap" ? "toko" : tujuan } });
                   void run
                     .then((res) => {

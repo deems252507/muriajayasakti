@@ -482,7 +482,14 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     };
     // Pindah stok Gudang -> Toko: lencana menu Stok Gudang (Admin) + kartu saat ada permintaan baru / hasil permintaan (staf).
     let gudangSeen = -1;
+    let gudangLast = 0;
+    const gudangBerhak = me.role === "Admin" || Boolean(me.canGudang);
     const tickGudang = () => {
+      // Hanya Admin / staf berizin, dan jangan lebih sering dari 8 detik (fokus + interval bisa memicu bersamaan).
+      if (!gudangBerhak) return;
+      const now = Date.now();
+      if (now - gudangLast < 8000) return;
+      gudangLast = now;
       void gudangReqInbox().then((res) => {
         if (!alive) return;
         setGudangBadge(res.pending);
@@ -523,12 +530,15 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     tickGudang();
     // 6 detik saat tab terlihat (notifikasi tetap cepat), 30 detik saat tab tersembunyi (hemat; Web Push tetap jalan).
     let skip = 0;
+    let gudangTurn = 0;
     const timer = window.setInterval(() => {
       if (document.hidden) { skip = (skip + 1) % 5; if (skip) return; } else skip = 0;
       tick();
       tickTag();
       tickAlok();
-      tickGudang();
+      // Pindah stok dicek tiap 3 putaran (sekitar 18 detik); push tetap langsung sampai.
+      gudangTurn = (gudangTurn + 1) % 3;
+      if (gudangTurn === 0) tickGudang();
     }, 6000);
     const onChat = () => tick();
     const onTagChange = () => tickTag();
@@ -572,7 +582,8 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     window.addEventListener("focus", tickAlok);
     window.addEventListener("focus", tickGudang);
     window.addEventListener("mjs-alokasi-changed", tickAlok);
-    window.addEventListener("mjs-gudang-changed", tickGudang);
+    const onGudangChanged = () => { gudangLast = 0; tickGudang(); };
+    window.addEventListener("mjs-gudang-changed", onGudangChanged);
     window.addEventListener("click", askPermission, { once: true });
     return () => {
       alive = false;
@@ -583,7 +594,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
       window.removeEventListener("focus", tickAlok);
       window.removeEventListener("focus", tickGudang);
       window.removeEventListener("mjs-alokasi-changed", tickAlok);
-      window.removeEventListener("mjs-gudang-changed", tickGudang);
+      window.removeEventListener("mjs-gudang-changed", onGudangChanged);
       window.removeEventListener("mjs-comment-changed", onTagChange);
       window.removeEventListener("click", askPermission);
       if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", onWorkerMessage);
