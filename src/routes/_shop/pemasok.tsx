@@ -601,8 +601,8 @@ function PemasokPage() {
       ) : null}
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex bg-ink/40 p-2 sm:p-4">
-          <div className="mx-auto flex h-full max-h-[96vh] w-full max-w-[1500px] flex-col rounded-2xl bg-panel shadow-2xl">
+        <div className="fixed inset-0 z-50 flex bg-ink/40">
+          <div className="flex h-full w-full max-w-none flex-col bg-panel shadow-2xl">
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4">
               <div>
                 <h3 className="text-xl font-extrabold">{readOnly ? "Detail Barang Masuk Pemasok" : editingId ? "Ubah Barang Masuk Pemasok" : "Penerimaan Barang dari Pemasok"}</h3>
