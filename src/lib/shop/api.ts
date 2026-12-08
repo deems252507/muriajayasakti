@@ -346,12 +346,14 @@ export const editManual = createServerFn({ method: "POST" })
     nomor: string;
     tujuan: string;
     keterangan: string;
+    tanggal?: string;
     lines: Array<{ id: number; qty: number; jenis: string; harga?: number; productId?: number | null; isAlt?: boolean }>;
     add?: Array<{ productId?: number | null; custom?: string; satuan?: string; jenis?: string; qty: number; harga?: number; isAlt?: boolean }>;
   }) => ({
     nomor: String(input?.nomor ?? ""),
     tujuan: String(input?.tujuan ?? ""),
     keterangan: String(input?.keterangan ?? ""),
+    tanggal: String(input?.tanggal ?? ""),
     lines: Array.isArray(input?.lines)
       ? input.lines.map((line) => ({
           id: Number(line.id),

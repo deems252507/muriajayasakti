@@ -1703,6 +1703,24 @@ export async function payoffBon(data: any): Promise<any> {
 
 
 
+/** Validasi tanggal baru nota (ISO). "" = tidak diubah. Boleh tanggal lampau, tidak boleh di masa depan. */
+function tanggalBaru(raw: unknown): string {
+  const text = String(raw ?? "").trim();
+  if (!text) return "";
+  const t = new Date(text);
+  if (Number.isNaN(t.getTime())) throw new Error("Tanggal nota tidak valid.");
+  if (t.getTime() > Date.now() + 5 * 60 * 1000) throw new Error("Tanggal nota tidak boleh di masa depan.");
+  if (t.getFullYear() < 2000) throw new Error("Tanggal nota tidak valid.");
+  return t.toISOString();
+}
+
+/** Pindahkan tanggal nota beserta catatan pajaknya (supaya laporan penjualan dan pajak ikut pindah periode). */
+async function ubahTanggalNota(db: Awaited<ReturnType<typeof sql>>, nomor: string, iso: string) {
+  if (!iso) return;
+  await db.query(`update invoices set tanggal = $2::timestamptz where nomor = $1`, [nomor, iso]);
+  await db.query(`update tax_lines set tanggal = $2::timestamptz where nomor = $1`, [nomor, iso]);
+}
+
 export async function editSale(data: any): Promise<any> {
   const me = await requireStaff();
   assertAdmin(me);
@@ -1717,9 +1735,11 @@ export async function editSale(data: any): Promise<any> {
       metode = String(inv?.metode_bayar ?? "");
     }
     if (metode === "Bon" && tujuan.toLowerCase() === "umum") throw new Error("Untuk Bon, wajib isi nama pelanggan");
+    const tanggal = tanggalBaru(data.tanggal);
     const [row] = await db.query<{ shop_edit_sale: unknown }>(`select shop_edit_sale($1::jsonb) as shop_edit_sale`, [
       JSON.stringify({ ...data, tujuan }),
     ]);
+    await ubahTanggalNota(db, String(data.nomor ?? ""), tanggal);
     await audit(me, `Ubah nota ${String(data.nomor ?? "")}`);
     return row?.shop_edit_sale;
   } catch (error) {
@@ -1764,6 +1784,7 @@ export async function editManual(data: any) {
   assertAdmin(me);
   const db = await sql();
   try {
+    const tanggal = tanggalBaru(data.tanggal);
     await db.query(`select shop_edit_manual($1::jsonb) as shop_edit_manual`, [
       JSON.stringify({
         nomor: data.nomor,
@@ -1781,6 +1802,7 @@ export async function editManual(data: any) {
         add: data.add ?? [],
       }),
     ]);
+    await ubahTanggalNota(db, String(data.nomor ?? ""), tanggal);
     await audit(me, `Ubah nota manual ${data.nomor}`);
     return { ok: true, nomor: String(data.nomor) };
   } catch (error) {

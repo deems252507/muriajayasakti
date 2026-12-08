@@ -1,6 +1,7 @@
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { usePersistedState } from "@/lib/persist";
 import { CalendarDays, Eye, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -23,14 +24,14 @@ function KasPage() {
   const [arsip, setArsip] = useState<Shift | null>(null);
   const [selected, setSelected] = useState("");
   const [ledger, setLedger] = useState<Awaited<ReturnType<typeof shiftLedger>> | null>(null);
-  const [kasAwal, setKasAwal] = useState("");
-  const [cashier, setCashier] = useState("");
+  const [kasAwal, setKasAwal] = usePersistedState("kas:form:kasAwal", "");
+  const [cashier, setCashier] = usePersistedState("kas:form:cashier", "");
   const [target, setTarget] = useState("Kasir Pagi");
-  const [counted, setCounted] = useState("");
-  const [jumlah, setJumlah] = useState("");
-  const [keluarJumlah, setKeluarJumlah] = useState("");
-  const [keluarKet, setKeluarKet] = useState("");
-  const [ket, setKet] = useState("");
+  const [counted, setCounted] = usePersistedState("kas:form:counted", "");
+  const [jumlah, setJumlah] = usePersistedState("kas:form:jumlah", "");
+  const [keluarJumlah, setKeluarJumlah] = usePersistedState("kas:form:keluarJumlah", "");
+  const [keluarKet, setKeluarKet] = usePersistedState("kas:form:keluarKet", "");
+  const [ket, setKet] = usePersistedState("kas:form:ket", "");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 

@@ -314,7 +314,7 @@ function ManualPage() {
             <ExpandGroup align="end"><ExpandButton icon={<Trash2 />} label="Kosongkan Nota" onClick={() => setItems([])} disabled={!items.length} /></ExpandGroup>
           </div>
           <div className="mt-3 overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[820px] text-sm">
+            <table className="stack-table w-full min-w-[820px] text-sm">
               <thead className="sticky top-0 z-10 bg-slate-200 text-[11px] font-bold tracking-wide text-slate-900 uppercase">
                 <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2">Jenis</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga (opsional)</th><th className="px-2 py-2 text-right">Stok setelah</th><th className="w-20"></th></tr>
               </thead>
@@ -324,8 +324,8 @@ function ManualPage() {
                   const bad = !item.custom && item.jenis === "KELUAR" && after < 0;
                   return (
                     <tr key={item.key} className={`border-t border-slate-300 ${bad ? "bg-red-100" : justAdded?.key === item.key ? "bg-yellow-100" : "bg-white"}`}>
-                      <td className="px-2 py-2 text-slate-600">{index + 1}</td>
-                      <td className="px-2 text-center">
+                      <td data-label="No" className="px-2 py-2 text-slate-600">{index + 1}</td>
+                      <td data-label="Jenis" className="px-2 text-center">
                         <button
                           type="button"
                           title="Klik untuk mengubah Masuk/Keluar"
@@ -333,8 +333,8 @@ function ManualPage() {
                           onClick={() => setItems((prev) => prev.map((row) => (row.key === item.key ? { ...row, own: true, jenis: row.jenis === "MASUK" ? "KELUAR" : "MASUK", harga: hargaUntuk(row, row.jenis === "MASUK" ? "KELUAR" : "MASUK") } : row)))}
                         >{item.jenis}</button>
                       </td>
-                      <td className="px-2 py-2"><b className="text-slate-900">{item.product.nama}</b>{item.custom ? <span className="ml-2 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">Custom</span> : null}{item.product.merek ? <span className="ml-2 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800">{item.product.merek}</span> : null}<span className="block text-xs text-slate-600">{item.product.partNumber || item.product.kode} · Stok saat ini: {item.product.stok} {item.product.satuan}</span></td>
-                      <td className="px-2 text-center">
+                      <td data-label="Barang" className="px-2 py-2"><b className="text-slate-900">{item.product.nama}</b>{item.custom ? <span className="ml-2 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">Custom</span> : null}{item.product.merek ? <span className="ml-2 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800">{item.product.merek}</span> : null}<span className="block text-xs text-slate-600">{item.product.partNumber || item.product.kode} · Stok saat ini: {item.product.stok} {item.product.satuan}</span></td>
+                      <td data-label="Satuan" className="px-2 text-center">
                         {item.product.satuanAlt && item.product.isiSatuanAlt > 0 ? (
                           <select
                             className="h-11 rounded-lg border border-blue-300 bg-blue-50 px-2 text-sm font-bold text-blue-700"
@@ -346,7 +346,7 @@ function ManualPage() {
                           </select>
                         ) : <span>{item.product.satuan}</span>}
                       </td>
-                      <td className="px-2">
+                      <td data-label="Qty" className="px-2">
                         <div className="flex items-center justify-center gap-1">
                           <button type="button" className="h-11 w-11 rounded-lg bg-slate-200 text-lg font-bold" onClick={() => setQty(item.key, item.qty - 1)}>−</button>
                           <input
@@ -362,7 +362,7 @@ function ManualPage() {
                         </div>
                         {item.isAlt ? <p className="mt-0.5 text-center text-[11px] text-slate-600">= {item.qty * konvOf(item)} {item.product.satuan}</p> : null}
                       </td>
-                      <td className="px-2 text-right">
+                      <td data-label="Harga" className="px-2 text-right">
                         <input
                           className="num h-11 w-28 rounded-lg border border-line px-2 text-right text-sm"
                           inputMode="numeric"
@@ -374,8 +374,8 @@ function ManualPage() {
                         />
                         <p className="num mt-0.5 text-[11px] text-slate-600">{item.harga ? `= ${rupiah(item.harga * item.qty)}` : item.jenis === "MASUK" ? "opsional" : ""}</p>
                       </td>
-                      <td className={`num px-2 text-right font-semibold ${bad ? "text-red-600" : ""}`}>{item.custom ? <span className="text-xs font-medium text-slate-600">Tanpa stok</span> : <>{after} {item.product.satuan}{bad ? <span className="block text-[11px]">Stok tidak cukup</span> : null}</>}</td>
-                      <td className="px-2 text-right"><ExpandGroup align="end"><ExpandButton variant="danger" icon={<Trash2 />} label="Hapus" onClick={() => setItems((prev) => prev.filter((row) => row.key !== item.key))} /></ExpandGroup></td>
+                      <td data-label="Stok setelah" className={`num px-2 text-right font-semibold ${bad ? "text-red-600" : ""}`}>{item.custom ? <span className="text-xs font-medium text-slate-600">Tanpa stok</span> : <>{after} {item.product.satuan}{bad ? <span className="block text-[11px]">Stok tidak cukup</span> : null}</>}</td>
+                      <td data-label="" className="px-2 text-right"><ExpandGroup align="end"><ExpandButton variant="danger" icon={<Trash2 />} label="Hapus" onClick={() => setItems((prev) => prev.filter((row) => row.key !== item.key))} /></ExpandGroup></td>
                     </tr>
                   );
                 })}

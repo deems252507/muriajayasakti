@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, ClipboardCheck, FileText, Pencil, Search, Store, Trash2, Undo2, Warehouse, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readPersisted, removePersisted, useClampPage, usePersistedPage, usePersistedState, writePersisted } from "@/lib/persist";
+import { DraftBar } from "@/components/shop/draft-ui";
+import { readPersistedAt, removePersisted, useClampPage, usePersistedPage, usePersistedState, writePersisted } from "@/lib/persist";
 import { toast } from "sonner";
 import { PageBar } from "@/components/shop/page-bar";
 import { StatusBadge } from "@/components/shop/alokasi-badge";
@@ -244,8 +245,10 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
   const [reviewNote, setReviewNote] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Draf isian per faktur disimpan selama tab terbuka, supaya tidak hilang kalau pindah menu di tengah mengisi.
-  // Draf dihapus setelah disimpan/disetujui/dihapus atau saat tombol Tutup ditekan.
+  // Draf isian per faktur disimpan otomatis di perangkat (bertahan walau dialog ditutup, halaman dimuat ulang, atau mati lampu).
+  // Draf dihapus hanya setelah disimpan/disetujui/dihapus, atau lewat tombol "Buang draf". Tombol Tutup TIDAK membuangnya.
+  const [restoredAt, setRestoredAt] = useState<number | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const draftKey = `alokasi:draft:${id}`;
   const serverSnap = useRef("");
   const snap = (v: Record<number, string>, s: Record<number, string>, n: Record<number, string>, c: string, r: string) => ({ vals: v, sel: s, selNote: n, catatan: c, reviewNote: r });
@@ -265,8 +268,9 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
           "",
         );
         serverSnap.current = JSON.stringify(fromServer);
-        const saved = readPersisted<ReturnType<typeof snap>>(draftKey);
-        const use = saved ? { ...fromServer, ...saved } : fromServer;
+        const saved = readPersistedAt<ReturnType<typeof snap>>(draftKey);
+        const use = saved ? { ...fromServer, ...saved.value } : fromServer;
+        setRestoredAt(saved && JSON.stringify(use) !== serverSnap.current ? saved.at : null);
         setD(res);
         setVals(use.vals);
         setSel(use.sel);
@@ -281,13 +285,26 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
   useEffect(() => {
     if (!d) return;
     const now = snap(vals, sel, selNote, catatan, reviewNote);
-    if (JSON.stringify(now) === serverSnap.current) removePersisted(draftKey);
-    else writePersisted(draftKey, now);
+    if (JSON.stringify(now) === serverSnap.current) { removePersisted(draftKey); setSavedAt(null); }
+    else { writePersisted(draftKey, now); setSavedAt(Date.now()); }
   }, [d, vals, sel, selNote, catatan, reviewNote]);
 
+  /** Tutup dialog. Isian yang belum disimpan tetap aman sebagai draf. */
   function closeAndDiscard() {
-    removePersisted(draftKey);
     onClose();
+  }
+
+  /** Buang draf: kembali ke isi dari server. */
+  function buangDraf() {
+    removePersisted(draftKey);
+    setRestoredAt(null);
+    setSavedAt(null);
+    if (!d) return;
+    setVals(Object.fromEntries(d.lines.map((l) => [l.lineId, l.keGudang > 0 ? String(l.keGudang) : ""])));
+    setSel(Object.fromEntries(d.lines.map((l) => [l.lineId, l.selisih > 0 ? String(l.selisih) : ""])));
+    setSelNote(Object.fromEntries(d.lines.map((l) => [l.lineId, l.selisihCatatan])));
+    setCatatan("");
+    setReviewNote("");
   }
 
   const numOf = (source: Record<number, string>, lineId: number, max: number) => {
@@ -451,6 +468,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {error ? <p className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p> : null}
           {!d && !error ? <p className="py-8 text-center text-sm text-slate-600">Memuat…</p> : null}
+          {d ? <DraftBar restoredAt={restoredAt} savedAt={savedAt} onDiscard={buangDraf} /> : null}
 
           {d?.status === "dikembalikan" && d.catatanKembali ? (
             <div className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900">

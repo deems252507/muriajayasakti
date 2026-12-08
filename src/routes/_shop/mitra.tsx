@@ -29,8 +29,17 @@ function MitraPage() {
   const [rows, setRows] = useState<Partner[]>([]);
   const [tab, setTab] = usePersistedState<Tipe>("mitra:tab", "Pelanggan");
   const [q, setQ] = usePersistedState("mitra:q", "");
-  const [form, setForm] = useState(emptyForm("Pelanggan"));
-  const [open, setOpen] = useState(false);
+  const [form, setForm] = usePersistedState("mitra:form:data", emptyForm("Pelanggan"));
+  const [open, setOpen] = usePersistedState("mitra:form:open", false);
+  // Draf: form yang ditutup tanpa Simpan tetap diingat; tombol Tambah/Edit tidak menimpanya diam-diam.
+  const hasDraft = !!(form.nama.trim() || form.telp.trim() || form.alamat.trim());
+  async function openForm(next: typeof form) {
+    if (hasDraft) {
+      if ((form.id ?? null) === (next.id ?? null)) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
+      if (!(await confirmDialog("Ada draf data mitra yang belum disimpan. Lanjutkan akan menimpa draf tersebut.", { title: "Timpa draf?", confirmText: "Ya, timpa draf", danger: true }))) return;
+    }
+    setForm(next); setOpen(true);
+  }
   const { q: qParam, tab: tabParam } = Route.useSearch();
   useEffect(() => { if (qParam) { if (tabParam) setTab(tabParam); setQ(qParam); } }, [qParam, tabParam, setTab, setQ]);
 
@@ -76,7 +85,7 @@ function MitraPage() {
             <p className="mt-0.5 text-xs text-muted">Pelanggan dipakai di Kasir dan Bon. Supplier dipakai di Barang Masuk Pemasok.</p>
           </div>
           {isAdmin ? (
-            <ExpandGroup align="end" className="self-start"><ExpandButton size="md" variant="primary" label={`Tambah ${tab}`} icon={<Plus />} onClick={() => { setForm(emptyForm(tab)); setOpen(true); }} /></ExpandGroup>
+            <ExpandGroup align="end" className="self-start"><ExpandButton size="md" variant="primary" label={`Tambah ${tab}`} icon={<Plus />} onClick={() => void openForm(emptyForm(tab))} /></ExpandGroup>
           ) : null}
         </div>
 
@@ -123,7 +132,7 @@ function MitraPage() {
                   {isAdmin ? (
                     <td className="px-2 py-2 text-right whitespace-nowrap">
                       <span className="mr-2 inline-block align-middle"><CommentButton kind="mitra" refId={row.id} label={`${row.tipe}: ${row.nama}`} mark={comments.marks[String(row.id)]} size="h-9 w-9" /></span>
-                      <ExpandGroup align="end"><ExpandButton label="Edit" icon={<Pencil />} onClick={() => { setForm(row); setOpen(true); }} /><ExpandButton variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => remove(row)} /></ExpandGroup>
+                      <ExpandGroup align="end"><ExpandButton label="Edit" icon={<Pencil />} onClick={() => void openForm(row)} /><ExpandButton variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => remove(row)} /></ExpandGroup>
                     </td>
                   ) : null}
                 </tr>
@@ -146,7 +155,7 @@ function MitraPage() {
           <form className="w-full max-w-md space-y-3 rounded-2xl bg-panel p-4" onSubmit={(e) => {
             e.preventDefault();
             if (!form.nama.trim()) return toast.error("Nama wajib diisi.");
-            void savePartner({ data: form }).then(() => { toast.success(form.id ? `${form.tipe} berhasil diubah` : `${form.tipe} berhasil ditambahkan`, { description: form.nama }); setOpen(false); setTab(form.tipe as Tipe); load(); }).catch((err: Error) => toast.error(err.message));
+            void savePartner({ data: form }).then(() => { toast.success(form.id ? `${form.tipe} berhasil diubah` : `${form.tipe} berhasil ditambahkan`, { description: form.nama }); setOpen(false); setForm(emptyForm(form.tipe as Tipe)); setTab(form.tipe as Tipe); load(); }).catch((err: Error) => toast.error(err.message));
           }}>
             <h3 className="font-semibold">{form.id ? `Ubah ${form.tipe}` : `Tambah ${form.tipe}`}</h3>
             <Field label="Nama"><input className={inputClass} autoFocus value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} /></Field>

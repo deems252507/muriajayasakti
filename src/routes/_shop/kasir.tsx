@@ -3,6 +3,7 @@ import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { BadgePercent, CheckCircle2, Info, Plus, RotateCcw, ScanBarcode, Search, Store, Trash2, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
+import { DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
 import { toast } from "sonner";
 import { AmbilDialog } from "@/components/shop/gudang-dialogs";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
@@ -57,8 +58,8 @@ function KasirPage() {
   const [cart, setCart] = usePersistedState<CartLine[]>("kasir:cart", []);
   const [customer, setCustomer] = usePersistedState("kasir:customer", "Umum");
   const [metode, setMetode] = usePersistedState("kasir:metode", "Tunai");
-  const [bank, setBank] = useState("");
-  const [bayar, setBayar] = useState("");
+  const [bank, setBank] = usePersistedState("kasir:bank", "");
+  const [bayar, setBayar] = usePersistedState("kasir:bayar", "");
   const [diskon, setDiskon] = usePersistedState("kasir:diskon", "");
   const [busy, setBusy] = useState(false);
   const [camera, setCamera] = useState(false);
@@ -289,6 +290,7 @@ function KasirPage() {
       printSaleReceipt(result);
       setCart([]);
       setBayar("");
+      setBank("");
       setDiskon("");
       setMetode("Tunai");
       toast.success(`Nota ${result.nomor} berhasil disimpan`, { description: `Transaksi kasir dicatat oleh ${me.name || me.role}.` });
@@ -665,9 +667,11 @@ function KasirPage() {
 }
 
 function CustomItem({ onClose, onAdd }: { onClose: () => void; onAdd: (nama: string, lines: CustomLine[], satuan: string) => void }) {
-  const [nama, setNama] = useState("");
-  const [satuan, setSatuan] = useState("Item");
-  const price = useCustomPrice();
+  // Isian tersimpan otomatis sebagai draf: aman kalau dialog ditutup, halaman dimuat ulang, atau listrik mati.
+  const draft = useDialogDraft("kasir:draft:custom", { nama: "", satuan: "Item" });
+  const [nama, setNama] = draft.field("nama");
+  const [satuan, setSatuan] = draft.field("satuan");
+  const price = useCustomPrice("kasir:draft:custom-harga");
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
       <form
@@ -676,9 +680,12 @@ function CustomItem({ onClose, onAdd }: { onClose: () => void; onAdd: (nama: str
           e.preventDefault();
           if (!nama.trim()) { toast.error("Isi nama dulu."); return; }
           onAdd(nama.trim(), price.lines, satuan.trim() || "Item");
+          draft.clear();
+          price.draft.clear();
         }}
       >
         <h3 className="font-semibold">Item jasa / custom</h3>
+        <DraftBar className="mt-2" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={() => { draft.discard(); price.draft.discard(); }} />
         <div className="mt-3 space-y-3">
           <input className={inputClass} placeholder="Nama (misal: Karet seal)" value={nama} onChange={(e) => setNama(e.target.value)} autoFocus />
           <div className="grid grid-cols-[5.5rem_1fr] gap-2">
@@ -710,8 +717,9 @@ function CustomItem({ onClose, onAdd }: { onClose: () => void; onAdd: (nama: str
 }
 
 function QuickPartner({ onClose, onSave }: { onClose: () => void; onSave: (nama: string) => void }) {
-  const [nama, setNama] = useState("");
-  const [telp, setTelp] = useState("");
+  const draft = useDialogDraft("kasir:draft:pelanggan", { nama: "", telp: "" });
+  const [nama, setNama] = draft.field("nama");
+  const [telp, setTelp] = draft.field("telp");
   const [busyForm, setBusyForm] = useState(false);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
@@ -720,11 +728,12 @@ function QuickPartner({ onClose, onSave }: { onClose: () => void; onSave: (nama:
         if (!nama.trim()) return;
         setBusyForm(true);
         void savePartner({ data: { nama: nama.trim(), tipe: "Pelanggan", telp, alamat: "" } })
-          .then(() => onSave(nama.trim()))
+          .then(() => { draft.clear(); onSave(nama.trim()); })
           .catch((error: Error) => toast.error(error.message))
           .finally(() => setBusyForm(false));
       }}>
         <h3 className="font-semibold">Pelanggan baru</h3>
+        <DraftBar className="mt-2" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="mt-3 space-y-3">
           <input className={inputClass} placeholder="Nama pelanggan" value={nama} onChange={(e) => setNama(e.target.value)} />
           <input className={inputClass} placeholder="Telepon" value={telp} onChange={(e) => setTelp(e.target.value)} />
@@ -739,11 +748,12 @@ function QuickPartner({ onClose, onSave }: { onClose: () => void; onSave: (nama:
 }
 
 function QuickProduct({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [nama, setNama] = useState("");
-  const [part, setPart] = useState("");
-  const [kategori, setKategori] = useState("SPAREPART");
-  const [harga, setHarga] = useState("");
-  const [stok, setStok] = useState("0");
+  const draft = useDialogDraft("kasir:draft:barang-baru", { nama: "", part: "", kategori: "SPAREPART", harga: "", stok: "0" });
+  const [nama, setNama] = draft.field("nama");
+  const [part, setPart] = draft.field("part");
+  const [kategori, setKategori] = draft.field("kategori");
+  const [harga, setHarga] = draft.field("harga");
+  const [stok, setStok] = draft.field("stok");
   const [busyForm, setBusyForm] = useState(false);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
@@ -756,9 +766,10 @@ function QuickProduct({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             stok: Number(stok) || 0, hargaBeli: 0, hargaJual: digits(harga), satuanAlt: "", isiSatuanAlt: 0,
             hargaJualAlt: 0, pajakStatus: "Non Pajak", kodePajak: "", keterangan: "",
           },
-        }).then(() => onSaved()).catch((error: Error) => toast.error(error.message)).finally(() => setBusyForm(false));
+        }).then(() => { draft.clear(); onSaved(); }).catch((error: Error) => toast.error(error.message)).finally(() => setBusyForm(false));
       }}>
         <h3 className="font-semibold">Barang baru</h3>
+        <DraftBar className="mt-2" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <p className="mt-1 text-xs text-muted">Satuan kedua dan harga beli bisa dilengkapi nanti di Daftar Sparepart.</p>
         <div className="mt-3 space-y-3">
           <input className={inputClass} placeholder="Nama barang" value={nama} onChange={(e) => setNama(e.target.value)} />

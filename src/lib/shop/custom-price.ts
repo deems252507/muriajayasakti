@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useDialogDraft } from "@/components/shop/draft-ui";
 import { digits, grouped, rupiah } from "./format";
 
 export type CustomLine = { qty: number; harga: number };
@@ -7,11 +7,13 @@ export type CustomLine = { qty: number; harga: number };
  * Isian barang custom: Qty + (Harga satuan ATAU Total). Isi salah satu, yang lain ikut terhitung.
  * Harga satuan di database bilangan bulat, jadi kalau total tidak habis dibagi qty, harga satuan dibulatkan.
  */
-export function useCustomPrice() {
-  const [qtyText, setQtyText] = useState("1");
-  const [hargaText, setHargaText] = useState("");
-  const [totalText, setTotalText] = useState("");
-  const [mode, setMode] = useState<"harga" | "total">("harga");
+export function useCustomPrice(draftKey?: string) {
+  // Dengan draftKey, isian ikut tersimpan otomatis sebagai draf (aman kalau dialog tertutup / listrik mati).
+  const draft = useDialogDraft(draftKey ?? null, { qtyText: "1", hargaText: "", totalText: "", mode: "harga" as "harga" | "total" });
+  const [qtyText, setQtyText] = draft.field("qtyText");
+  const [hargaText, setHargaText] = draft.field("hargaText");
+  const [totalText, setTotalText] = draft.field("totalText");
+  const [mode, setMode] = draft.field("mode");
   const qty = Math.max(1, digits(qtyText) || 1);
   const totalIn = digits(totalText);
 
@@ -33,6 +35,7 @@ export function useCustomPrice() {
     lines = [{ qty, harga }];
   }
   return {
+    draft,
     qtyText,
     qty,
     total,

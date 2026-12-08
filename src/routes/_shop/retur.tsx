@@ -2,6 +2,7 @@ import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { Printer, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
+import { usePersistedState } from "@/lib/persist";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Field, inputClass, Panel } from "@/components/shop/shell";
@@ -33,25 +34,25 @@ function ReturPage() {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [shiftId, setShiftId] = useState("");
   const [banks, setBanks] = useState<Bank[]>([]);
-  const [nomor, setNomor] = useState("");
+  const [nomor, setNomor] = usePersistedState("retur-jual:form:nomor", "");
   const [searchMode, setSearchMode] = useState<"invoice" | "transaksi">("invoice");
   const [transactionQuery, setTransactionQuery] = useState("");
   const [transactionStart, setTransactionStart] = useState("");
   const [transactionEnd, setTransactionEnd] = useState("");
   const [transactionHits, setTransactionHits] = useState<Array<Record<string, unknown>>>([]);
   const [searchingTransactions, setSearchingTransactions] = useState(false);
-  const [customer, setCustomer] = useState("");
-  const [tanggal, setTanggal] = useState("");
-  const [found, setFound] = useState(false);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [customer, setCustomer] = usePersistedState("retur-jual:form:customer", "");
+  const [tanggal, setTanggal] = usePersistedState("retur-jual:form:tanggal", "");
+  const [found, setFound] = usePersistedState("retur-jual:form:found", false);
+  const [lines, setLines] = usePersistedState<Line[]>("retur-jual:form:lines", []);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Product[]>([]);
   const barangFilter = useBarangFilter(q);
   const { kategori: fKategori, merek: fMerek, adaFilter: fAda } = barangFilter;
   const paging = useSearchPaging(q, hits, setHits, { kategori: fKategori, merek: fMerek });
-  const [exchange, setExchange] = useState<Array<{ product: Product; qty: number; isAlt: boolean }>>([]);
-  const [metode, setMetode] = useState("Tunai");
-  const [bank, setBank] = useState("");
+  const [exchange, setExchange] = usePersistedState<Array<{ product: Product; qty: number; isAlt: boolean }>>("retur-jual:form:exchange", []);
+  const [metode, setMetode] = usePersistedState("retur-jual:form:metode", "Tunai");
+  const [bank, setBank] = usePersistedState("retur-jual:form:bank", "");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<Array<Record<string, unknown>>>([]);
   const [from, setFrom] = useState("");
@@ -162,7 +163,7 @@ function ReturPage() {
               {transactionHits.length > 0 ? (
                 <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-line">
                   {transactionHits.map((row) => (
-                    <button key={String(row.nomor)} type="button" className="block w-full border-b border-line px-3 py-3 text-left last:border-b-0 hover:bg-slate-50" onClick={() => {
+                    <div key={String(row.nomor)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.click(); }} className="block w-full cursor-pointer border-b border-line px-3 py-3 text-left last:border-b-0 hover:bg-slate-50" onClick={() => {
                       const selected = String(row.nomor ?? "");
                       setNomor(selected);
                       setSearchMode("invoice");
@@ -188,7 +189,7 @@ function ReturPage() {
                       <span className="font-bold">{String(row.nomor ?? "-")}</span>
                       <span className="mt-1 block text-xs text-muted">{when(String(row.tanggal ?? ""))} · {String(row.tujuan || "Pelanggan umum")} · Kasir: {String(row.kasir || "-")}</span>
                       <span className="mt-1 block text-xs">Total: {rupiah(Number(row.total ?? 0))}</span>
-                    </button>
+                    </div>
                   ))}
                 </div>
               ) : transactionQuery || transactionStart || transactionEnd ? (
@@ -235,10 +236,10 @@ function ReturPage() {
             <ul className="mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl">
               {hits.map((item) => (
                 <li key={item.id}>
-                  <button className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50" onClick={() => { setExchange((prev) => [...prev, { product: item, qty: 1, isAlt: false }]); setQ(""); setHits([]); }}>
+                  <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.click(); }} className="block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-blue-50" onClick={() => { setExchange((prev) => [...prev, { product: item, qty: 1, isAlt: false }]); setQ(""); setHits([]); }}>
                     <span className="font-medium">{item.nama}</span>
                     <span className="block text-xs font-semibold text-slate-600">PN: {item.partNumber || "-"}{item.partNumbersAlt ? ` · PN Alt: ${item.partNumbersAlt}` : ""}{item.merek ? ` · Merek: ${item.merek}` : ""} · Stok: {item.stok}</span>
-                  </button>
+                  </div>
                 </li>
               ))}
               {hits.length < paging.total ? <li><MoreHits paging={paging} count={hits.length} /></li> : null}

@@ -339,6 +339,16 @@ function PemasokPage() {
     else { const r = diskonDariPersen(nota.subtotal, notaDiskonPersen); if (r.rp !== notaDiskonRp) setNotaDiskonRp(r.rp); }
   }, [nota.subtotal, notaSumber, notaDiskonPersen, notaDiskonRp]);
 
+  // Ada isian form yang belum disimpan (draf). Draf otomatis tersimpan di perangkat ini, jadi aman kalau form ditutup.
+  const hasDraft = items.length > 0 || !!invoiceNo.trim() || !!formSupplierId || !!notes.trim();
+
+  async function discardDraft() {
+    if (!(await confirmDialog("Buang draf barang masuk yang belum disimpan? Isian form akan dikosongkan.", { title: "Buang draf?", confirmText: "Ya, buang draf", danger: true }))) return;
+    resetForm();
+    setOpen(false);
+    toast.success("Draf dibuang");
+  }
+
   function resetForm() {
     setEditingId(null);
     setInvoiceNo("");
@@ -367,7 +377,11 @@ function PemasokPage() {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Makassar", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
   }
 
-  function openEdit(row: SupplierReceipt) {
+  async function openEdit(row: SupplierReceipt) {
+    if (hasDraft) {
+      if (editingId === row.id) { setOpen(true); toast.info("Melanjutkan draf ubah faktur ini yang belum disimpan"); return; }
+      if (!(await confirmDialog("Ada draf barang masuk yang belum disimpan. Membuka faktur ini akan menimpa draf tersebut. Lanjutkan?", { title: "Timpa draf?", confirmText: "Ya, timpa draf", danger: true }))) return;
+    }
     setEditingId(row.id);
     setTujuan("tetap");
     setEditStatus({ status: row.alokasiStatus ?? "selesai", nGudang: row.nGudang ?? 0 });
@@ -488,8 +502,17 @@ function PemasokPage() {
             <h2 className="text-xl font-extrabold">Faktur Pembelian (Barang Masuk)</h2>
             <p className="mt-1 text-sm text-muted">Penerimaan dari supplier dicatat terpisah dari Riwayat Transaksi. Stok barang otomatis bertambah setelah disimpan. Kalau ada barang yang dikembalikan, buat dari tombol Retur di faktur yang bersangkutan.</p>
           </div>
-          {canEdit ? <ExpandGroup align="end" className="self-start"><ExpandButton size="md" variant="primary" label="Barang Masuk" icon={<Plus />} onClick={() => { resetForm(); setOpen(true); }} /></ExpandGroup> : null}
+          {canEdit ? <ExpandGroup align="end" className="self-start"><ExpandButton size="md" variant="primary" label="Barang Masuk" icon={<Plus />} onClick={() => { if (hasDraft) toast.info("Melanjutkan draf yang belum disimpan"); else resetForm(); setOpen(true); }} /></ExpandGroup> : null}
         </div>
+        {canEdit && hasDraft && !open ? (
+          <div className="mt-3 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-semibold text-amber-900">Draf belum disimpan: {editingId ? "ubah faktur " : "barang masuk baru "}{invoiceNo ? <span className="font-mono">{invoiceNo}</span> : null} · {items.length} barang</p>
+            <div className="flex gap-2">
+              <button type="button" className="h-10 rounded-lg bg-accent px-4 text-sm font-bold text-white" onClick={() => setOpen(true)}>Lanjutkan</button>
+              <button type="button" className="h-10 rounded-lg border border-red-200 bg-white px-4 text-sm font-bold text-red-700" onClick={() => void discardDraft()}>Buang</button>
+            </div>
+          </div>
+        ) : null}
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <input className={`${inputClass} sm:col-span-2 lg:col-span-1`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
@@ -537,9 +560,7 @@ function PemasokPage() {
                   <span className="text-xs text-muted">{row.items.length} item · {grouped(row.totalQty)} qty · {row.createdBy || "-"}</span>
                   <div className="flex items-center gap-1.5">
                     <CommentButton kind="masuk" refId={row.id} label={`Barang masuk ${row.invoiceNo} · ${row.supplierName}`} mark={comments.marks[String(row.id)]} />
-                    {canEdit ? <button type="button" className="h-10 rounded-lg border border-line px-3 text-xs font-bold" onClick={() => void navigate({ to: "/retur-pemasok", search: { faktur: row.id } })}>Retur</button> : null}
-                    {canEdit ? <button type="button" className="h-10 rounded-lg border border-line px-3 text-xs font-bold" onClick={() => openEdit(row)}>Edit</button> : null}
-                    {canEdit ? <button type="button" className="h-10 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700" onClick={() => removeReceipt(row)}>Hapus</button> : null}
+                    {canEdit ? <ExpandGroup align="end"><ExpandButton size="md" label="Retur" icon={<Undo2 />} onClick={() => void navigate({ to: "/retur-pemasok", search: { faktur: row.id } })} /><ExpandButton size="md" label="Edit" icon={<Pencil />} onClick={() => openEdit(row)} /><ExpandButton size="md" variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => removeReceipt(row)} /></ExpandGroup> : null}
                   </div>
                 </div>
               </div>
@@ -608,7 +629,7 @@ function PemasokPage() {
                 <h3 className="text-xl font-extrabold">{readOnly ? "Detail Barang Masuk Pemasok" : editingId ? "Ubah Barang Masuk Pemasok" : "Penerimaan Barang dari Pemasok"}</h3>
                 <p className="text-sm text-muted">{readOnly ? "Hanya untuk dilihat. Akun Owner tidak dapat mengubah penerimaan." : editingId ? "Stok lama dikembalikan, lalu stok baru ditambahkan sesuai form ini." : "Simpan penerimaan untuk menambah stok secara otomatis."}</p>
               </div>
-              <button className="h-11 rounded-lg border border-line px-4 text-sm font-medium" onClick={() => { setOpen(false); setEditingId(null); }}>Tutup</button>
+              <button className="h-11 rounded-lg border border-line px-4 text-sm font-medium" onClick={() => { setOpen(false); if (readOnly || !hasDraft) setEditingId(null); else toast.info("Draf tersimpan. Lanjutkan lewat tombol Barang Masuk."); }}>Tutup</button>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
@@ -679,16 +700,16 @@ function PemasokPage() {
                     <span className="text-xs text-muted">Harga jual = harga beli + persen, dibulatkan ke ribuan terdekat. Tiap barang tetap bisa diubah sendiri.</span>
                   </div>
                   <div className="no-row-hover mt-3 max-h-[60vh] overflow-auto rounded-lg border border-line">
-                    <table className="w-full text-sm">
+                    <table className="stack-table w-full text-sm">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
                         <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga Beli</th><th className="px-2 py-2 text-center">Diskon</th><th className="px-2 py-2 text-center">Persen Jual</th><th className="px-2 py-2 text-right">Harga Jual</th><th className="px-2 py-2 text-right">Subtotal</th><th className="w-20"></th></tr>
                       </thead>
                       <tbody>
                         {items.length === 0 ? <tr><td colSpan={10} className="py-10 text-center text-muted">Belum ada barang. Cari barang di kotak pencarian atas lalu tekan Enter.</td></tr> : items.map((item, index) => (
                           <tr key={item.key} className={`border-t border-line ${justAdded?.key === item.key ? "bg-yellow-50" : ""}`}>
-                            <td className="px-2 py-2 text-muted">{index + 1}</td>
-                            <td className="min-w-[200px] px-2 py-2"><ProductInfo nama={item.product.nama} partNumber={item.product.partNumber || item.product.kode} partNumbersAlt={item.product.partNumbersAlt} merek={item.product.merek} kodePajak={item.product.kodePajak} kategori={item.product.kategori} /></td>
-                            <td className="px-2 text-center">
+                            <td data-label="No" className="px-2 py-2 text-muted">{index + 1}</td>
+                            <td data-label="Barang" className="min-w-[200px] px-2 py-2"><ProductInfo nama={item.product.nama} partNumber={item.product.partNumber || item.product.kode} partNumbersAlt={item.product.partNumbersAlt} merek={item.product.merek} kodePajak={item.product.kodePajak} kategori={item.product.kategori} /></td>
+                            <td data-label="Satuan" className="px-2 text-center">
                               {unitOptions(item.product, item.satuan).length > 1 ? (
                                 <select
                                   className="h-12 rounded-lg border border-line bg-white px-2 text-sm font-semibold"
@@ -701,7 +722,7 @@ function PemasokPage() {
                                 </select>
                               ) : item.satuan}
                             </td>
-                            <td className="px-2">
+                            <td data-label="Qty" className="px-2">
                               <input
                                 ref={(el) => { cellRefs.current[`q-${item.key}`] = el; }}
                                 className="num h-12 w-20 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
@@ -712,7 +733,7 @@ function PemasokPage() {
                                 onChange={(e) => patchItem(index, (row) => ({ ...row, qty: Math.max(1, digits(e.target.value)) }))}
                               />
                             </td>
-                            <td className="px-2">
+                            <td data-label="Harga Beli" className="px-2">
                               <input
                                 ref={(el) => { cellRefs.current[`h-${item.key}`] = el; }}
                                 className="num h-12 w-32 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
@@ -724,7 +745,7 @@ function PemasokPage() {
                                 onChange={(e) => { const hargaText = ketikDesimal(e.target.value, 4); const hargaBeli = parseDesimal(hargaText); patchItem(index, (row) => { const next = { ...row, hargaText, hargaBeli }; return { ...next, hargaJual: jualFromMarkup(efektifBeli(syncDiskon({ ...next, diskonSumber: next.diskonSumber ?? "persen" })), row.markup) || row.hargaJual }; }); }}
                               />
                             </td>
-                            <td className="px-2">
+                            <td data-label="Diskon" className="px-2">
                               {(() => {
                                 const mode = item.diskonSumber === "rp" ? "rp" : "persen";
                                 return (
@@ -759,7 +780,7 @@ function PemasokPage() {
                                 );
                               })()}
                             </td>
-                            <td className="px-2">
+                            <td data-label="Persen Jual" className="px-2">
                               <div className="flex items-center justify-center gap-1">
                                 <input
                                   ref={(el) => { cellRefs.current[`m-${item.key}`] = el; }}
@@ -774,7 +795,7 @@ function PemasokPage() {
                                 <span className="text-sm font-semibold">%</span>
                               </div>
                             </td>
-                            <td className="px-2">
+                            <td data-label="Harga Jual" className="px-2">
                               <input
                                 ref={(el) => { cellRefs.current[`j-${item.key}`] = el; }}
                                 className="num h-12 w-32 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
@@ -787,8 +808,8 @@ function PemasokPage() {
                                 onChange={(e) => { const hargaJual = digits(e.target.value); patchItem(index, (row) => ({ ...row, hargaJual, markup: "" })); }}
                               />
                             </td>
-                            <td className="num px-2 text-right font-semibold">{rupiahNota(hitungBaris({ qty: item.qty, hargaBeli: item.hargaBeli, diskonPersen: item.diskonPersen ?? "", diskonRp: item.diskonRp ?? "" }).jumlah)}</td>
-                            <td className="px-2 text-right"><ExpandGroup align="end"><ExpandButton type="button" variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))} /></ExpandGroup></td>
+                            <td data-label="Subtotal" className="num px-2 text-right font-semibold">{rupiahNota(hitungBaris({ qty: item.qty, hargaBeli: item.hargaBeli, diskonPersen: item.diskonPersen ?? "", diskonRp: item.diskonRp ?? "" }).jumlah)}</td>
+                            <td data-label="" className="px-2 text-right"><ExpandGroup align="end"><ExpandButton type="button" variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))} /></ExpandGroup></td>
                           </tr>
                         ))}
                       </tbody>
@@ -857,7 +878,8 @@ function PemasokPage() {
                 ) : null}
               </div>
               <div className="flex justify-end gap-2">
-                <button className="h-12 rounded-lg border border-line px-5" onClick={() => { setOpen(false); setEditingId(null); }}>{readOnly ? "Tutup" : "Batal"}</button>
+                {!readOnly && hasDraft ? <button type="button" className="h-12 rounded-lg border border-red-200 px-5 text-red-700" onClick={() => void discardDraft()}>Buang Draf</button> : null}
+                <button className="h-12 rounded-lg border border-line px-5" onClick={() => { setOpen(false); if (readOnly) setEditingId(null); else if (hasDraft) toast.info("Draf tersimpan. Lanjutkan kapan saja lewat tombol Barang Masuk."); else setEditingId(null); }}>{readOnly ? "Tutup" : "Tutup (draf tersimpan)"}</button>
                 {!readOnly ? <PrimaryButton disabled={!invoiceNo.trim() || !formSupplierId || !items.length} onClick={() => {
                   const payload = { invoiceNo, supplierId: Number(formSupplierId), receivedAt, notes, tujuan, ppnMode, ppnPersen, ppnDpp11, diskonNotaPersen: parseDesimal(notaDiskonPersen), diskonNotaRp: notaSumber === "rp" ? parseDesimal(notaDiskonRp) : 0, items: items.map((item) => ({ productId: item.product.id, qty: item.qty, satuan: item.satuan, hargaBeli: item.hargaBeli, hargaJual: item.hargaJual, diskonPersen: parseDesimal(item.diskonPersen ?? ""), diskonRp: item.diskonSumber === "rp" ? parseDesimal(item.diskonRp ?? "") : 0 })) };
                   const run = editingId ? updateSupplierReceipt({ data: { id: editingId, ...payload } }) : createSupplierReceipt({ data: { ...payload, tujuan: tujuan === "tetap" ? "toko" : tujuan } });

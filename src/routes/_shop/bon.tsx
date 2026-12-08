@@ -2,8 +2,9 @@ import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
-import { useEffect, useState } from "react";
-import { usePersistedState } from "@/lib/persist";
+import { useEffect, useRef, useState } from "react";
+import { removePersisted, usePersistedState } from "@/lib/persist";
+import { DraftBar, DraftList, useDraftList, useEditorDraft } from "@/components/shop/draft-ui";
 import { toast } from "sonner";
 import { inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
 import { CommentButton, useComments } from "@/components/shop/comment-ui";
@@ -13,12 +14,12 @@ import type { Partner } from "@/lib/shop/types";
 import { ItemEditor, editorPayload, editorSubtotal, rowFromLine, type EditorAdd, type EditorRow } from "@/components/shop/item-editor";
 import { PeriodPicker } from "@/components/shop/period";
 import { PageBar, usePaged } from "@/components/shop/page-bar";
-import { digits, grouped, rupiah, when } from "@/lib/shop/format";
+import { digits, fromDateTimeInput, grouped, rupiah, toDateTimeInput, when } from "@/lib/shop/format";
 import { printDebtReport, printStoredNota } from "@/lib/shop/print";
 
 export const Route = createFileRoute("/_shop/bon")({ component: BonPage });
 
-type EditState = { nomor: string; manual: boolean; tujuan: string; keterangan: string; diskon: string; rows: EditorRow[]; adds: EditorAdd[] };
+type EditState = { nomor: string; tanggal: string; manual: boolean; tujuan: string; keterangan: string; diskon: string; rows: EditorRow[]; adds: EditorAdd[] };
 
 function BonPage() {
   const me = Route.useRouteContext().me;
@@ -28,11 +29,58 @@ function BonPage() {
   const [start, setStart] = usePersistedState("bon:start", "");
   const [end, setEnd] = usePersistedState("bon:end", "");
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
-  const [edit, setEdit] = useState<EditState | null>(null);
+  // Draf edit bon: satu per nomor, disimpan otomatis di perangkat. Batal/tutup tidak membuangnya.
+  const editD = useEditorDraft<EditState>("bon:draft:");
+  const edit = editD.form;
+  const setEdit = editD.setForm;
+  const drafts = useDraftList("bon:draft:");
+  const [editing, setEditing, editingReady] = usePersistedState("bon:editing", "");
   const [partners, setPartners] = useState<Partner[]>([]);
   useEffect(() => { void listPartners().then(setPartners).catch(() => setPartners([])); }, []);
 
-  function closeEdit() { setEdit(null); }
+  /** Tutup lewat Batal: isian tetap tersimpan sebagai draf. */
+  function closeEdit() {
+    const kept = editD.close();
+    setEditing("");
+    if (kept) toast.info("Perubahan disimpan sebagai draf", { description: "Klik Edit pada bon ini (atau Lanjutkan di atas daftar) untuk melanjutkan." });
+  }
+
+  /** fresh = abaikan draf dan mulai dari data server. */
+  async function bukaEdit(nomor: string, fresh = false) {
+    try {
+      const res = await getInvoice({ data: { nomor } });
+      if (!res) {
+        removePersisted(`bon:draft:${nomor}`);
+        setEditing("");
+        return toast.error("Bon tidak ditemukan. Draf untuk bon ini dibuang.");
+      }
+      const invoice = res.invoice as Record<string, unknown>;
+      const lines = res.lines as Array<Record<string, unknown>>;
+      const sig = JSON.stringify([invoice.total, invoice.tujuan, invoice.diskon, invoice.tanggal, lines.map((l) => [l.id, l.jumlah, l.harga_satuan, l.jenis])]);
+      const resumed = editD.open(nomor, {
+        nomor,
+        tanggal: toDateTimeInput(invoice.tanggal),
+        manual: String(invoice.source) === "Manual",
+        tujuan: String(invoice.tujuan || ""),
+        keterangan: String(invoice.keterangan || ""),
+        diskon: grouped(Number(invoice.diskon || 0)),
+        rows: lines.map((line) => rowFromLine(line)),
+        adds: [],
+      }, sig, { fresh });
+      setEditing(nomor);
+      if (resumed) toast.info("Draf edit dilanjutkan", { description: "Isian terakhir Anda dipulihkan." });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal membuka bon");
+    }
+  }
+
+  // Muat ulang halaman saat editor terbuka: buka lagi editornya (isinya dari draf).
+  const reopened = useRef(false);
+  useEffect(() => {
+    if (!editingReady || reopened.current) return;
+    reopened.current = true;
+    if (editing) void bukaEdit(editing);
+  }, [editingReady]);
 
   function load() {
     void listBon({ data: { status, customer, start, end } }).then((data) => setRows(data as Array<Record<string, unknown>>));
@@ -72,6 +120,12 @@ function BonPage() {
 
   return (
     <div className="space-y-4">
+      <DraftList
+        drafts={drafts}
+        label={(id) => `Edit bon ${id}`}
+        onOpen={(id) => void bukaEdit(id)}
+        onDiscard={async (id) => { if (await confirmDialog(`Buang draf edit bon ${id}? Perubahan yang belum disimpan akan hilang.`, { title: "Buang draf?", danger: true, confirmText: "Buang draf" })) editD.discard(id); }}
+      />
       <Panel>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -173,21 +227,7 @@ function BonPage() {
                       <ExpandButton label="Cetak Nota" icon={<Printer />} onClick={() => cetak(nomor)} />
                       {canEdit && !lunas ? (
                         <>
-                          <ExpandButton label="Edit" icon={<Pencil />} onClick={() => {
-                            void getInvoice({ data: { nomor } }).then((res) => {
-                              if (!res) return;
-                              const invoice = res.invoice as { diskon: number; keterangan?: string };
-                              setEdit({
-                                nomor,
-                                manual,
-                                tujuan: String(inv.tujuan || ""),
-                                keterangan: String(invoice.keterangan || ""),
-                                diskon: grouped(Number(invoice.diskon || 0)),
-                                rows: (res.lines as Array<Record<string, unknown>>).map((line) => rowFromLine(line)),
-                                adds: [],
-                              });
-                            });
-                          }} />
+                          <ExpandButton label="Edit" icon={<Pencil />} onClick={() => void bukaEdit(nomor)} />
                           <ExpandButton variant="primary" label="Lunasi" icon={<CheckCircle2 />} onClick={async () => {
                             if (Number(inv.total) <= 0) return toast.error("Harga bon masih Rp 0. Klik Edit dulu untuk mengisi harga.");
                             if (!(await confirmDialog(`Lunasi ${nomor} atas nama ${name} sebesar ${rupiah(Number(inv.total))}?`, { title: "Lunasi bon?", confirmText: "Lunasi" }))) return;
@@ -204,7 +244,7 @@ function BonPage() {
                             : `Hapus ${nomor} (${name})? Stok barang dikembalikan.`;
                           if (!(await confirmDialog(warn, { title: "Hapus bon?", danger: true }))) return;
                           void removeInvoice({ data: { nomor } })
-                            .then(() => { toast.success(`Bon ${nomor} berhasil dihapus`, { description: "Stok barang dikembalikan." }); load(); })
+                            .then(() => { removePersisted(`bon:draft:${nomor}`); toast.success(`Bon ${nomor} berhasil dihapus`, { description: "Stok barang dikembalikan." }); load(); })
                             .catch((error: Error) => toast.error(error.message));
                         }} />
                       ) : null}
@@ -229,12 +269,16 @@ function BonPage() {
             if (edit.rows.every((row) => row.removed) && edit.adds.length === 0) return toast.error("Bon tidak boleh kosong. Pakai tombol Hapus di daftar bon untuk membatalkan bon.");
             const { lines, add } = editorPayload(edit.rows, edit.adds);
             const save = edit.manual
-              ? editManual({ data: { nomor: edit.nomor, tujuan: edit.tujuan, keterangan: edit.keterangan, lines, add } })
-              : editSale({ data: { nomor: edit.nomor, tujuan: edit.tujuan, diskon: digits(edit.diskon), lines, add } });
-            void save.then(() => { toast.success(`Bon ${edit.nomor} berhasil diubah`, { description: "Cetak ulang nota untuk kertas yang baru." }); closeEdit(); load(); }).catch((error: Error) => toast.error(error.message));
+              ? editManual({ data: { nomor: edit.nomor, tanggal: fromDateTimeInput(edit.tanggal), tujuan: edit.tujuan, keterangan: edit.keterangan, lines, add } })
+              : editSale({ data: { nomor: edit.nomor, tanggal: fromDateTimeInput(edit.tanggal), tujuan: edit.tujuan, diskon: digits(edit.diskon), lines, add } });
+            void save.then(() => { toast.success(`Bon ${edit.nomor} berhasil diubah`, { description: "Cetak ulang nota untuk kertas yang baru." }); editD.done(); setEditing(""); load(); }).catch((error: Error) => toast.error(error.message));
           }}>
             <h3 className="font-semibold">Edit Bon {edit.nomor}</h3>
+            <DraftBar className="mt-2" restoredAt={editD.meta?.at} savedAt={editD.savedAt} warning={editD.meta?.stale ? "Bon ini sudah berubah di server sejak draf dibuat. Periksa ulang jumlah dan harga sebelum menyimpan." : undefined} onDiscard={() => void bukaEdit(edit.nomor, true)} />
             <p className="mt-1 text-xs text-muted">Ubah nama pelanggan, jumlah, satuan, harga{edit.manual ? "" : ", diskon"}, hapus barang, {edit.manual ? "ganti barang, " : ""}atau tambah barang. Stok dan piutang ikut berubah. Setelah simpan, cetak bon lagi.</p>
+            <label className="mt-3 block text-sm">Tanggal & jam bon
+              <input type="datetime-local" className={`${inputClass} mt-1`} value={edit.tanggal ?? ""} max={toDateTimeInput(new Date().toISOString())} onChange={(e) => setEdit({ ...edit, tanggal: e.target.value })} />
+            </label>
             <div className="mt-3 text-sm">
               <label htmlFor="bon-tujuan">Nama pelanggan</label>
               <div className="mt-1"><PartnerPicker id="bon-tujuan" partners={partners} tipe="Pelanggan" value={edit.tujuan} onChange={(tujuan) => setEdit({ ...edit, tujuan })} placeholder="Ketik atau pilih pelanggan" /></div>

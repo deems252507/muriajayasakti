@@ -353,7 +353,7 @@ export function ItemEditor(props: {
                   <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-line bg-white">
                     {swap.items.length === 0 ? <p className="px-3 py-3 text-center text-xs text-muted">Barang tidak ditemukan.</p> : null}
                     {swap.items.map((item) => (
-                      <button type="button" key={item.id} className="block w-full border-b border-line px-3 py-2 text-left last:border-b-0 hover:bg-blue-50" onClick={() => {
+                      <div role="button" tabIndex={0} key={item.id} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.click(); }} className="block w-full cursor-pointer border-b border-line px-3 py-2 text-left last:border-b-0 hover:bg-blue-50" onClick={() => {
                         const price = item.hargaJual || 0;
                         patchRow(row.id, {
                           productId: item.id,
@@ -368,7 +368,7 @@ export function ItemEditor(props: {
                       }}>
                         <ProductDetail nama={item.nama} info={infoOf(item)} q={swap.q} compact />
                         <p className="num mt-0.5 text-[11px] text-muted">Stok: {stokText(item)} · {rupiah(item.hargaJual || 0)}{item.hargaJualAlt ? ` · ${item.satuanAlt} ${rupiah(item.hargaJualAlt)}` : ""}</p>
-                      </button>
+                      </div>
                     ))}
                     {swap.total && swap.total > swap.items.length ? <p className="px-3 py-2 text-center text-[11px] text-muted">Menampilkan {swap.items.length} dari {swap.total} barang. Ketik lebih spesifik untuk menyempitkan.</p> : null}
                   </div>

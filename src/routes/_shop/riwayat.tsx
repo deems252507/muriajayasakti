@@ -5,15 +5,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { useEffect, useRef, useState } from "react";
-import { useClampPage, usePersistedState } from "@/lib/persist";
+import { removePersisted, useClampPage, usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { inputClass, MarkWords, Panel } from "@/components/shop/shell";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { editManual, editSale, findRetur, getInvoice, listHistoryItems, listHistoryLines, listInvoices, listMasters, listPartners, removeInvoice } from "@/lib/shop/api";
 import { EditorTotal, ItemEditor, editorPayload, rowFromLine, type EditorAdd, type EditorRow } from "@/components/shop/item-editor";
 import { PartnerPicker } from "@/components/shop/partner-picker";
+import { DraftBar, DraftList, useDraftList, useEditorDraft } from "@/components/shop/draft-ui";
 import { PeriodPicker } from "@/components/shop/period";
-import { digits, grouped, rupiah, todayInput, when } from "@/lib/shop/format";
+import { digits, fromDateTimeInput, grouped, rupiah, toDateTimeInput, todayInput, when } from "@/lib/shop/format";
 import { printHistoryReport, printReturSlip, printStoredManual, printStoredSale } from "@/lib/shop/print";
 import type { Partner } from "@/lib/shop/types";
 
@@ -41,8 +42,21 @@ function RiwayatPage() {
   const [open, setOpen] = useState("");
   const [detail, setDetail] = useState<{ invoice: Record<string, unknown>; lines: Array<Record<string, unknown>> } | null>(null);
   const [banks, setBanks] = useState<string[]>([]);
-  const [manual, setManual] = useState<{ nomor: string; tujuan: string; keterangan: string; bon: boolean; rows: EditorRow[]; adds: EditorAdd[] } | null>(null);
-  const [sale, setSale] = useState<{ nomor: string; tujuan: string; diskon: string; metode: string; bank: string; bayar: string; rows: EditorRow[]; adds: EditorAdd[] } | null>(null);
+  type ManualForm = { nomor: string; tanggal: string; tujuan: string; keterangan: string; bon: boolean; rows: EditorRow[]; adds: EditorAdd[] };
+  type SaleForm = { nomor: string; tanggal: string; tujuan: string; diskon: string; metode: string; bank: string; bayar: string; rows: EditorRow[]; adds: EditorAdd[] };
+  // Draf edit nota: satu per nomor nota, disimpan otomatis di perangkat. Batal/tutup tidak membuangnya.
+  const manualD = useEditorDraft<ManualForm>("riwayat:draft:");
+  const saleD = useEditorDraft<SaleForm>("riwayat:draft:");
+  const manual = manualD.form;
+  const sale = saleD.form;
+  const setManual = manualD.setForm;
+  const setSale = saleD.setForm;
+  const drafts = useDraftList("riwayat:draft:");
+  // Nota yang sedang dibuka di editor: diingat selama tab terbuka supaya muat ulang halaman langsung membuka editor lagi.
+  const [editing, setEditing, editingReady] = usePersistedState("riwayat:editing", "");
+  /** Sidik jari isi nota di server; kalau berubah sejak draf dibuat, form memberi peringatan. */
+  const sigNota = (invoice: Record<string, unknown>, lines: Array<Record<string, unknown>>) =>
+    JSON.stringify([invoice.total, invoice.tujuan, invoice.diskon, invoice.tanggal, lines.map((l) => [l.id, l.jumlah, l.harga_satuan, l.jenis])]);
   // Dibuka dari chat ("Buka di aplikasi"): langsung tampilkan detail nota itu, apa pun filter yang tersimpan.
   useEffect(() => {
     let nomor = "";
@@ -66,18 +80,26 @@ function RiwayatPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, sale, manual]);
 
-  /** Buka editor per item untuk nota Kasir / Manual. removeId = baris yang langsung ditandai hapus. */
-  async function openEditor(nomor: string, removeId?: number) {
+  /** Buka editor per item untuk nota Kasir / Manual. removeId = baris yang langsung ditandai hapus. fresh = abaikan draf, mulai dari data server. */
+  async function openEditor(nomor: string, removeId?: number, fresh = false) {
     try {
       const res = await getInvoice({ data: { nomor } });
-      if (!res) return toast.error("Nota tidak ditemukan");
+      if (!res) {
+        removePersisted(`riwayat:draft:${nomor}`);
+        setEditing("");
+        return toast.error("Nota tidak ditemukan. Draf untuk nota ini dibuang.");
+      }
       const invoice = res.invoice as Record<string, unknown>;
+      const lines = res.lines as Array<Record<string, unknown>>;
       const source = String(invoice.source);
-      const rows: EditorRow[] = (res.lines as Array<Record<string, unknown>>).map((line) => rowFromLine(line, removeId === Number(line.id)));
+      const sig = sigNota(invoice, lines);
+      const rows: EditorRow[] = lines.map((line) => rowFromLine(line, removeId === Number(line.id)));
+      const tandaiHapus = removeId == null ? undefined : { map: <F extends { rows: EditorRow[] }>(f: F): F => ({ ...f, rows: f.rows.map((r) => (Number(r.id) === removeId ? { ...r, removed: true } : r)) }) };
       if (source === "Kasir") {
         void listMasters().then((m) => setBanks(m.banks.filter((bank) => bank.aktif).map((bank) => bank.nama)));
-        setSale({
+        const resumed = saleD.open(nomor, {
           nomor,
+          tanggal: toDateTimeInput(invoice.tanggal),
           tujuan: String(invoice.tujuan || ""),
           diskon: grouped(Number(invoice.diskon || 0)),
           metode: String(invoice.metode_bayar || "Tunai"),
@@ -85,17 +107,41 @@ function RiwayatPage() {
           bayar: grouped(Number(invoice.bayar_tunai || 0)),
           rows,
           adds: [],
-        });
+        }, sig, { fresh, map: tandaiHapus?.map });
+        setEditing(nomor);
+        if (resumed) toast.info("Draf edit dilanjutkan", { description: "Isian terakhir Anda dipulihkan." });
       } else if (source === "Manual") {
         const bon = String(invoice.metode_bayar) === "Bon";
         if (bon && String(invoice.status_bayar) !== "Bon") return toast.error("Bon sudah lunas dan tidak bisa diedit.");
-        setManual({ nomor, tujuan: String(invoice.tujuan || ""), keterangan: String(invoice.keterangan || ""), bon, rows, adds: [] });
+        const resumed = manualD.open(nomor, { nomor, tanggal: toDateTimeInput(invoice.tanggal), tujuan: String(invoice.tujuan || ""), keterangan: String(invoice.keterangan || ""), bon, rows, adds: [] }, sig, { fresh, map: tandaiHapus?.map });
+        setEditing(nomor);
+        if (resumed) toast.info("Draf edit dilanjutkan", { description: "Isian terakhir Anda dipulihkan." });
       } else {
         toast.error("Nota retur tidak bisa diedit di sini. Hapus retur lalu proses ulang.");
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal membuka nota");
     }
+  }
+
+  // Muat ulang halaman saat editor terbuka: buka lagi editornya (isinya dari draf).
+  const reopened = useRef(false);
+  useEffect(() => {
+    if (!editingReady || reopened.current) return;
+    reopened.current = true;
+    if (editing) void openEditor(editing);
+  }, [editingReady]);
+
+  /** Tutup editor lewat Batal/Esc: isian tetap tersimpan sebagai draf. */
+  function tutupEditor(kind: "sale" | "manual") {
+    const kept = kind === "sale" ? saleD.close() : manualD.close();
+    setEditing("");
+    if (kept) toast.info("Perubahan disimpan sebagai draf", { description: "Buka lagi nota ini (atau klik Lanjutkan di atas daftar) untuk melanjutkan." });
+  }
+  /** Berhasil disimpan ke server. */
+  function selesaiEditor(kind: "sale" | "manual") {
+    if (kind === "sale") saleD.done(); else manualD.done();
+    setEditing("");
   }
 
   function load(next = page) {
@@ -170,6 +216,12 @@ function RiwayatPage() {
 
   return (
     <Panel>
+      <DraftList
+        drafts={drafts}
+        label={(id) => `Edit nota ${id}`}
+        onOpen={(id) => void openEditor(id)}
+        onDiscard={async (id) => { if (await confirmDialog(`Buang draf edit nota ${id}? Perubahan yang belum disimpan akan hilang.`, { title: "Buang draf?", danger: true, confirmText: "Buang draf" })) saleD.discard(id); }}
+      />
       <div>
         <h2 className="sr-only text-lg font-extrabold">Laporan Riwayat Transaksi</h2>
         <p className="text-xs text-muted">{view === "barang" ? "Satu baris = satu barang (barang dari nota yang sama dikelompokkan). Cocok untuk mencari barang tertentu di semua nota. Untuk melihat satu nota utuh, pakai Per Nota atau klik Lihat Detail Nota." : "Satu kartu = satu nota. Klik Lihat Detail untuk melihat semua barang di dalam nota."}</p>
@@ -426,7 +478,7 @@ function RiwayatPage() {
                 {me.role === "Admin" ? (
                   <ExpandGroup align="start" className="mt-2"><ExpandButton variant="danger" label="Hapus Transaksi" icon={<Trash2 />} onClick={async () => {
                     if (!(await confirmDialog(String(inv.source) === "Kasir" ? `Hapus nota ${String(inv.nomor)} beserta retur yang terkait? Stok dan uang laci dikembalikan.` : `Hapus transaksi ${String(inv.nomor)} dan kembalikan stok?`, { title: "Hapus transaksi?", danger: true }))) return;
-                    void removeInvoice({ data: { nomor: String(inv.nomor) } }).then(() => { toast.success(`Nota ${String(inv.nomor)} berhasil dihapus`, { description: "Stok dan kas yang terkait sudah dikembalikan." }); setOpen(""); load(); }).catch((error: Error) => toast.error(error.message));
+                    void removeInvoice({ data: { nomor: String(inv.nomor) } }).then(() => { removePersisted(`riwayat:draft:${String(inv.nomor)}`); toast.success(`Nota ${String(inv.nomor)} berhasil dihapus`, { description: "Stok dan kas yang terkait sudah dikembalikan." }); setOpen(""); load(); }).catch((error: Error) => toast.error(error.message));
                   }} /></ExpandGroup>
                 ) : null}
               </div>
@@ -445,6 +497,7 @@ function RiwayatPage() {
             void editSale({
               data: {
                 nomor: sale.nomor,
+                tanggal: fromDateTimeInput(sale.tanggal),
                 tujuan: sale.tujuan,
                 diskon: digits(sale.diskon),
                 metode: sale.metode,
@@ -456,13 +509,18 @@ function RiwayatPage() {
               const res = await getInvoice({ data: { nomor: sale.nomor } });
               toast.success(`Nota ${sale.nomor} berhasil diubah`, { description: "Struk terbaru dicetak ulang." });
               if (res) printStoredSale(res.invoice as Record<string, unknown>, res.lines as Array<Record<string, unknown>>);
-              setSale(null);
+              selesaiEditor("sale");
               setOpen("");
               load();
             }).catch((error: Error) => toast.error(error.message));
           }}>
             <h3 className="font-semibold">Perbaiki {sale.nomor}</h3>
+            <DraftBar className="mt-2" restoredAt={saleD.meta?.at} savedAt={saleD.savedAt} warning={saleD.meta?.stale ? "Nota ini sudah berubah di server sejak draf dibuat. Periksa ulang jumlah dan harga sebelum menyimpan." : undefined} onDiscard={() => void openEditor(sale.nomor, undefined, true)} />
             <p className="mt-1 text-xs text-muted">Ubah jumlah dan harga per barang, hapus barang, atau tambah barang. Stok, laci, dan pajak ikut menyesuaikan.</p>
+            <label className="mt-3 block text-sm">Tanggal & jam nota
+              <input type="datetime-local" className={`${inputClass} mt-1`} value={sale.tanggal ?? ""} max={toDateTimeInput(new Date().toISOString())} onChange={(e) => setSale({ ...sale, tanggal: e.target.value })} />
+              <span className="mt-0.5 block text-xs text-muted">Bisa diubah ke tanggal lain (mundur). Laporan dan pajak ikut pindah ke tanggal ini.</span>
+            </label>
             <div className="mt-3 text-sm">
               <label htmlFor="riwayat-sale-tujuan">Pelanggan</label>
               <div className="mt-1"><PartnerPicker id="riwayat-sale-tujuan" partners={partners} tipe="Pelanggan" value={sale.tujuan} onChange={(tujuan) => setSale({ ...sale, tujuan })} placeholder="Ketik atau pilih pelanggan" /></div>
@@ -496,7 +554,7 @@ function RiwayatPage() {
             </div>
             <EditorTotal rows={sale.rows} adds={sale.adds} diskon={digits(sale.diskon)} label="Total" />
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="h-11 px-3" onClick={() => setSale(null)}>Batal</button>
+              <button type="button" className="h-11 px-3" onClick={() => tutupEditor("sale")}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan & Cetak</button>
             </div>
           </form>
@@ -512,16 +570,22 @@ function RiwayatPage() {
             void editManual({
               data: {
                 nomor: manual.nomor,
+                tanggal: fromDateTimeInput(manual.tanggal),
                 tujuan: manual.tujuan,
                 keterangan: manual.keterangan,
                 ...editorPayload(manual.rows, manual.adds),
               },
             })
-              .then(() => { toast.success(`Nota manual ${manual.nomor} berhasil diubah`, { description: "Stok dan pajak ikut disesuaikan." }); setManual(null); setOpen(""); load(); })
+              .then(() => { toast.success(`Nota manual ${manual.nomor} berhasil diubah`, { description: "Stok dan pajak ikut disesuaikan." }); selesaiEditor("manual"); setOpen(""); load(); })
               .catch((error: Error) => toast.error(error.message));
           }}>
             <h3 className="font-semibold">Ubah {manual.nomor}{manual.bon ? " (Bon)" : ""}</h3>
+            <DraftBar className="mt-2" restoredAt={manualD.meta?.at} savedAt={manualD.savedAt} warning={manualD.meta?.stale ? "Nota ini sudah berubah di server sejak draf dibuat. Periksa ulang jumlah dan harga sebelum menyimpan." : undefined} onDiscard={() => void openEditor(manual.nomor, undefined, true)} />
             <p className="mt-1 text-xs text-muted">Hanya nota manual. Uang kasir tidak berubah. Ubah jumlah, harga, atau jenis per barang, hapus barang, ganti barang, atau tambah barang. Stok dan pajak ikut menyesuaikan.{manual.bon ? " Bon hanya untuk barang Keluar." : ""}</p>
+            <label className="mt-3 block text-sm">Tanggal & jam nota
+              <input type="datetime-local" className={`${inputClass} mt-1`} value={manual.tanggal ?? ""} max={toDateTimeInput(new Date().toISOString())} onChange={(e) => setManual({ ...manual, tanggal: e.target.value })} />
+              <span className="mt-0.5 block text-xs text-muted">Bisa diubah ke tanggal lain (mundur). Laporan dan pajak ikut pindah ke tanggal ini.</span>
+            </label>
             <div className="mt-3 text-sm">
               <label htmlFor="riwayat-manual-tujuan">{manual.bon ? "Nama pelanggan" : "Supplier / pelanggan / gudang"}</label>
               <div className="mt-1"><PartnerPicker id="riwayat-manual-tujuan" partners={partners} tipe={manual.bon ? "Pelanggan" : undefined} value={manual.tujuan} onChange={(tujuan) => setManual({ ...manual, tujuan })} placeholder={manual.bon ? "Ketik atau pilih pelanggan" : "Opsional — pilih dari daftar atau ketik sendiri"} /></div>
@@ -532,7 +596,7 @@ function RiwayatPage() {
             <ItemEditor rows={manual.rows} adds={manual.adds} onRows={(rows) => setManual({ ...manual, rows })} onAdds={(adds) => setManual({ ...manual, adds })} withJenis withSwap lockKeluar={manual.bon} />
             <EditorTotal rows={manual.rows} adds={manual.adds} />
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="h-11 px-3" onClick={() => setManual(null)}>Batal</button>
+              <button type="button" className="h-11 px-3" onClick={() => tutupEditor("manual")}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan</button>
             </div>
           </form>

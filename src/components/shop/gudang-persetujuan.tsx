@@ -1,6 +1,7 @@
 import { Check, Clock, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useDialogDraft } from "@/components/shop/draft-ui";
 import { ItemIdentity } from "@/components/shop/gudang-dialogs";
 import { gudangReqBatal, gudangReqList, gudangReqSetujui, gudangReqTolak } from "@/lib/shop/api";
 import { when } from "@/lib/shop/format";
@@ -20,7 +21,9 @@ function Kartu({ req, admin, onChanged }: { req: Req; admin: boolean; onChanged:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tolak, setTolak] = useState(false);
-  const [alasan, setAlasan] = useState("");
+  // Alasan menolak ikut tersimpan sebagai draf, supaya tidak hilang kalau halaman tertutup di tengah mengetik.
+  const draft = useDialogDraft(`gudang:draft:tolak:${req.id}`, { alasan: "" });
+  const [alasan, setAlasan] = draft.field("alasan");
   const menunggu = req.status === "menunggu";
   const bisaSebagian = req.gudangKurang && req.stokGudang > 0;
 
@@ -29,6 +32,7 @@ function Kartu({ req, admin, onChanged }: { req: Req; admin: boolean; onChanged:
     setError("");
     try {
       await job();
+      draft.clear();
       toast.success(pesan);
       onChanged();
     } catch (err) {

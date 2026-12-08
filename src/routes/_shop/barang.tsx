@@ -104,6 +104,17 @@ function BarangPage() {
   // Dari tag komentar: barang yang tidak tampil di halaman awal dicari lewat namanya, filter dikosongkan.
   useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setPage(1); setQ(t.label); });
 
+  // Isian form yang belum disimpan (draf) bertahan walau form ditutup; tidak dibuang saat tombol Tambah/Ubah diklik.
+  const hasDraft = JSON.stringify(form) !== JSON.stringify(empty);
+  async function openForm(next: typeof form, dus: boolean) {
+    if (hasDraft) {
+      if (form.id && form.id === next.id) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
+      if (!next.id && !form.id) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
+      if (!(await confirmDialog("Ada draf barang yang belum disimpan. Lanjutkan akan menimpa draf tersebut.", { title: "Timpa draf?", confirmText: "Ya, timpa draf", danger: true }))) return;
+    }
+    setForm(next); setUseDus(dus); setOpen(true);
+  }
+
   function openHistory(item: Product) {
     setHistory({ item, rows: null });
     void listPriceHistory({ data: { productId: item.id } })
@@ -158,7 +169,8 @@ function BarangPage() {
       <Panel>
         <div className="flex flex-col gap-3">
           <ExpandGroup align="start" className="self-start">
-            {canEdit ? <ExpandButton size="md" variant="primary" label="Tambah Barang" icon={<Plus />} onClick={() => { setForm(empty); setUseDus(false); setOpen(true); }} /> : null}
+            {canEdit ? <ExpandButton size="md" variant="primary" label="Tambah Barang" icon={<Plus />} onClick={() => void openForm(empty, false)} /> : null}
+            {canEdit && hasDraft && !open ? <ExpandButton size="md" label="Lanjutkan Draf" icon={<Pencil />} onClick={() => setOpen(true)} /> : null}
             {canEdit ? (
               <>
                 <ExpandButton size="md" label="Import CSV" icon={<Upload />} disabled={importing} onClick={() => fileInputRef.current?.click()} />
@@ -408,7 +420,7 @@ function BarangPage() {
               <ExpandButton label="Barcode" icon={<Barcode />} onClick={() => void printBarcode(item, labelOpt)} />
               {canEdit ? (
                 <>
-                  <ExpandButton label="Ubah" icon={<Pencil />} onClick={() => { setForm({ ...item, id: item.id, stokAsal: item.stok }); setUseDus(Boolean(item.satuanAlt && item.isiSatuanAlt > 0)); setOpen(true); }} />
+                  <ExpandButton label="Ubah" icon={<Pencil />} onClick={() => void openForm({ ...item, id: item.id, stokAsal: item.stok }, Boolean(item.satuanAlt && item.isiSatuanAlt > 0))} />
                   <ExpandButton variant="danger" label="Hapus" icon={<Trash2 />} onClick={async () => { if (await confirmDialog(`Barang "${item.nama}" akan dihapus dari daftar.`, { title: "Hapus barang?", danger: true })) void deleteProduct({ data: { id: item.id } }).then(() => { toast.success("Barang berhasil dihapus", { description: item.nama }); load(); }).catch((e: Error) => toast.error(e.message)); }} />
                 </>
               ) : null}
@@ -429,7 +441,7 @@ function BarangPage() {
               }
               const payload = useDus ? form : { ...form, satuanAlt: "", isiSatuanAlt: 0, hargaJualAlt: 0 };
               void saveProduct({ data: payload })
-                .then(() => { setOpen(false); toast.success(form.id ? "Barang berhasil diubah" : "Barang berhasil ditambahkan", { description: `${form.nama}${form.partNumber ? ` · ${form.partNumber}` : ""}` }); load(); })
+                .then(() => { setOpen(false); setForm(empty); setUseDus(false); toast.success(form.id ? "Barang berhasil diubah" : "Barang berhasil ditambahkan", { description: `${form.nama}${form.partNumber ? ` · ${form.partNumber}` : ""}` }); load(); })
                 .catch((error: Error) => toast.error(error.message));
             }}
           >

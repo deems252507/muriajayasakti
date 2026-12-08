@@ -194,7 +194,7 @@ export const ExpandButton = forwardRef<HTMLButtonElement, ExpandButtonProps>(fun
       }}
       style={style}
       data-variant={variant}
-      className={`xbtn xbtn-${size} group relative inline-flex shrink-0 items-center justify-center shadow-sm disabled:opacity-40 ${iconCls} ${className}`}
+      className={`xbtn xbtn-${size} group relative inline-flex shrink-0 items-center justify-center disabled:opacity-40 ${iconCls} ${className}`}
     >
       <span className="grid shrink-0 place-items-center">{icon}</span>
       <span className="xbtn-label">{label}</span>

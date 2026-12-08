@@ -2,6 +2,7 @@ import { AlertTriangle, ArrowRightLeft, Search, Store, Warehouse, X } from "luci
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
 import { Field, MarkWords, PrimaryButton, inputClass } from "@/components/shop/shell";
 import { gudangEdit, gudangFilterBarang, gudangPindah, gudangSearchMaster, gudangSetor, gudangSesuaikan, gudangTambah, listKategoriBarang } from "@/lib/shop/api";
@@ -256,7 +257,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
   const [kategoriList, setKategoriList] = useState<string[]>([]);
   const [merek, setMerek] = useState<string[]>([]);
   const [merekOpsi, setMerekOpsi] = useState<{ mereks: string[]; adaTanpaMerek: boolean } | null>(null);
-  const [picked, setPicked] = useState<GudangPickItem | null>(
+  const awal: GudangPickItem | null =
     item
       ? {
           productId: item.productId,
@@ -274,11 +275,13 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
           stokGudang: item.stokGudang,
           sudahDiGudang: true,
         }
-      : null,
-  );
-  const [qty, setQty] = useState("");
-  const [unit, setUnit] = useState<Unit>(picked ? defaultUnit(picked) : "base");
-  const [catatan, setCatatan] = useState("");
+      : null;
+  // Draf: barang terpilih + jumlah + catatan disimpan otomatis per barang (atau satu draf untuk "barang baru").
+  const draft = useDialogDraft(`gudang:draft:tambah:${item ? item.productId : "baru"}`, { picked: awal as GudangPickItem | null, qty: "", unit: (awal ? defaultUnit(awal) : "base") as Unit, catatan: "" });
+  const [picked, setPicked] = draft.field("picked");
+  const [qty, setQty] = draft.field("qty");
+  const [unit, setUnit] = draft.field("unit");
+  const [catatan, setCatatan] = draft.field("catatan");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -345,6 +348,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
     try {
       const res = await gudangTambah({ data: { productId: picked.productId, qty: n, unit, catatan } });
       toast.success(res.baru ? "Barang ditambahkan ke gudang" : "Stok gudang bertambah", { description: `${picked.nama}: stok gudang ${fmt(res.stokGudang, picked)}` });
+      draft.clear();
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan.");
@@ -433,6 +437,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
         </div>
       ) : (
         <form onSubmit={(event) => void submit(event)}>
+          <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
           <div className="rounded-xl border border-slate-200 bg-white p-3">
             <ItemIdentity item={picked} />
             <StokPair item={picked} />
@@ -464,9 +469,10 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
   const ajukan = useRouteContext({ from: "/_shop", select: (c) => (c as unknown as { me: { role: string } }).me.role !== "Admin" });
   // Saran jumlah tidak boleh melebihi stok gudang.
   const saranAwal = initialQty && initialQty > 0 ? Math.min(initialQty, item.stokGudang) : 0;
-  const [qty, setQty] = useState(saranAwal > 0 ? String(saranAwal) : "");
-  const [unit, setUnit] = useState<Unit>(saranAwal > 0 ? "base" : defaultUnit(item));
-  const [catatan, setCatatan] = useState("");
+  const draft = useDialogDraft(`gudang:draft:ambil:${item.productId}`, { qty: saranAwal > 0 ? String(saranAwal) : "", unit: (saranAwal > 0 ? "base" : defaultUnit(item)) as Unit, catatan: "" });
+  const [qty, setQty] = draft.field("qty");
+  const [unit, setUnit] = draft.field("unit");
+  const [catatan, setCatatan] = draft.field("catatan");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const base = baseOf(qty, unit, item);
@@ -490,6 +496,7 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
       } else {
         toast.success("Barang dipindahkan ke toko", { description: `${item.nama}: gudang ${fmt(res.stokGudang, item)}, toko ${fmt(res.stokToko, item)}` });
       }
+      draft.clear();
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memindahkan barang.");
@@ -507,6 +514,7 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
   return (
     <Modal title={ajukan ? "Ajukan Pindah Stok ke Toko" : "Pindahkan Stok ke Toko"} wide onClose={onClose} hero={{ icon: <ArrowRightLeft className="size-6" />, subtitle: ajukan ? "Permintaan dikirim ke Admin. Stok berpindah setelah disetujui." : "Atur jumlah barang yang akan dipindahkan dari Gudang ke Toko" }}>
       <form onSubmit={(event) => void submit(event)}>
+        <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <ItemIdentity item={item} />
         </div>
@@ -607,9 +615,10 @@ export function AmbilProdukDialog({ product, onClose, onDone }: { product: Produ
 
 /** Simpan ke gudang: stok toko berkurang, stok gudang bertambah (kebalikan Ambil). */
 export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClose: () => void; onDone: () => void }) {
-  const [qty, setQty] = useState("");
-  const [unit, setUnit] = useState<Unit>(defaultUnit(item));
-  const [catatan, setCatatan] = useState("");
+  const draft = useDialogDraft(`gudang:draft:setor:${item.productId}`, { qty: "", unit: defaultUnit(item) as Unit, catatan: "" });
+  const [qty, setQty] = draft.field("qty");
+  const [unit, setUnit] = draft.field("unit");
+  const [catatan, setCatatan] = draft.field("catatan");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const base = baseOf(qty, unit, item);
@@ -624,6 +633,7 @@ export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClo
     try {
       const res = await gudangSetor({ data: { productId: item.productId, qty: Number(qty), unit, catatan } });
       toast.success("Barang disimpan ke gudang", { description: `${item.nama}: gudang ${fmt(res.stokGudang, item)}, toko ${fmt(res.stokToko, item)}` });
+      draft.clear();
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memindahkan barang.");
@@ -635,6 +645,7 @@ export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClo
   return (
     <Modal title="Simpan ke gudang" onClose={onClose}>
       <form onSubmit={(event) => void submit(event)}>
+        <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <ItemIdentity item={item} />
           <div className="mt-2 grid grid-cols-2 gap-2 text-center text-xs">
@@ -671,9 +682,10 @@ export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClo
 
 /** Admin: set stok gudang ke angka yang benar; alasan wajib dan tercatat di riwayat. */
 export function SesuaikanDialog({ item, onClose, onDone }: { item: GudangItem; onClose: () => void; onDone: () => void }) {
-  const [qty, setQty] = useState("");
-  const [unit, setUnit] = useState<Unit>(defaultUnit(item));
-  const [catatan, setCatatan] = useState("");
+  const draft = useDialogDraft(`gudang:draft:sesuaikan:${item.productId}`, { qty: "", unit: defaultUnit(item) as Unit, catatan: "" });
+  const [qty, setQty] = draft.field("qty");
+  const [unit, setUnit] = draft.field("unit");
+  const [catatan, setCatatan] = draft.field("catatan");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const base = baseOf(qty, unit, item);
@@ -688,6 +700,7 @@ export function SesuaikanDialog({ item, onClose, onDone }: { item: GudangItem; o
     try {
       const res = await gudangSesuaikan({ data: { productId: item.productId, qty: Number(qty), unit, catatan } });
       toast.success("Stok gudang disesuaikan", { description: `${item.nama}: ${fmt(res.stokGudang, item)}` });
+      draft.clear();
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyesuaikan stok.");
@@ -699,6 +712,7 @@ export function SesuaikanDialog({ item, onClose, onDone }: { item: GudangItem; o
   return (
     <Modal title="Sesuaikan stok gudang" onClose={onClose}>
       <form onSubmit={(event) => void submit(event)}>
+        <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <ItemIdentity item={item} />
           <p className="mt-2 text-xs text-slate-600">
@@ -722,9 +736,10 @@ export function SesuaikanDialog({ item, onClose, onDone }: { item: GudangItem; o
 export function EditLogDialog({ log, onClose, onDone }: { log: GudangLog; onClose: () => void; onDone: () => void }) {
   const koreksi = log.tipe !== "MASUK" && log.tipe !== "PINDAH" && log.tipe !== "SETOR";
   const alt = hasAltUnit(log.satuanAlt, log.isiSatuanAlt);
-  const [qty, setQty] = useState(String(log.qtyInput));
-  const [unit, setUnit] = useState<Unit>(log.satuanInput === "alt" && alt ? "alt" : "base");
-  const [catatan, setCatatan] = useState(log.catatan);
+  const draft = useDialogDraft(`gudang:draft:editlog:${log.id}`, { qty: String(log.qtyInput), unit: (log.satuanInput === "alt" && alt ? "alt" : "base") as Unit, catatan: log.catatan });
+  const [qty, setQty] = draft.field("qty");
+  const [unit, setUnit] = draft.field("unit");
+  const [catatan, setCatatan] = draft.field("catatan");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const base = baseOf(qty, unit, log);
@@ -737,6 +752,7 @@ export function EditLogDialog({ log, onClose, onDone }: { log: GudangLog; onClos
     try {
       await gudangEdit({ data: { logId: log.id, qty: Number(qty), unit, catatan } });
       toast.success("Catatan diperbarui", { description: log.nama });
+      draft.clear();
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan perubahan.");
@@ -748,6 +764,7 @@ export function EditLogDialog({ log, onClose, onDone }: { log: GudangLog; onClos
   return (
     <Modal title="Edit catatan gudang" onClose={onClose}>
       <form onSubmit={(event) => void submit(event)}>
+        <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <p className="text-[15px] font-extrabold text-slate-900">{log.nama}</p>
           <p className="mt-0.5 text-xs text-slate-600">

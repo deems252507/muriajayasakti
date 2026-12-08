@@ -1,4 +1,4 @@
-import { clearPersistedState } from "@/lib/persist";
+import { clearPersistedState, useDraftRoutes } from "@/lib/persist";
 import { PageHeader } from "@/components/shop/page-ui";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { iconAnim } from "@/components/shop/nav-icon";
@@ -286,6 +286,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   const [tagBadge, setTagBadge] = useState(0);
   const [dueBadge, setDueBadge] = useState(0);
   const [alokBadge, setAlokBadge] = useState(0);
+  const draftTo = useDraftRoutes();
   const [gudangBadge, setGudangBadge] = useState(0);
   // Grup menu yang dilipat/dibuka sendiri oleh pengguna (diingat di perangkat ini). Grup yang berisi halaman aktif selalu terbuka.
   const [folded, setFolded] = useState<Record<string, boolean>>({});
@@ -722,6 +723,8 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
                                   {mini && badge > 0 ? <span className="absolute -top-1.5 -right-2 grid min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] leading-4 font-bold text-white ring-2 ring-[#101829]">{badgeText}</span> : null}
                                 </span>
                                 <span className={`min-w-0 flex-1 truncate transition-opacity duration-200 ${mini ? "opacity-0" : "opacity-100 delay-100"}`}>{item.label}</span>
+                                {!mini && draftTo.includes(item.to as string) ? <span className="rounded-full bg-amber-400 px-1.5 py-px text-[10px] font-bold text-amber-950" title="Ada draf belum disimpan">Draf</span> : null}
+                                {mini && draftTo.includes(item.to as string) ? <span className="absolute top-1 right-1 size-2 rounded-full bg-amber-400 ring-2 ring-[#101829]" aria-label="Ada draf" /> : null}
                                 {!mini && badge > 0 ? <span className="grid min-w-5 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white" aria-label={`${badge} perlu perhatian`}>{badgeText}</span> : null}
                               </Link>
                             </NavTip>
@@ -793,6 +796,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
           <LogoutDialog
             name={me.name}
             role={me.role}
+            hasDraft={draftTo.length > 0}
             busy={loggingOut}
             onCancel={() => setAskLogout(false)}
             onConfirm={() => {

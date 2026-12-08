@@ -2,6 +2,7 @@ import { AlertTriangle, Check, Info, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorLine, ItemIdentity, Modal, QtyField, baseOf, defaultUnit, fmt } from "@/components/shop/gudang-dialogs";
+import { DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
 import { waktuText } from "@/components/shop/opname-ui";
 import { Field, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
@@ -37,10 +38,12 @@ export function GudangHitungDialog({
 }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState("");
-  const [lokasi, setLokasi] = useState("");
-  const [qty, setQty] = useState("");
-  const [unit, setUnit] = useState<Unit>(defaultUnit(item));
-  const [catatan, setCatatan] = useState("");
+  // Isian hitungan fisik disimpan otomatis per barang: aman kalau dialog tertutup atau listrik mati di tengah menghitung.
+  const draft = useDialogDraft(`gudang:draft:hitung:${item.productId}`, { lokasi: "", qty: "", unit: defaultUnit(item) as Unit, catatan: "" }, { isEmpty: (f) => f.qty === "" && f.catatan === "" });
+  const [lokasi, setLokasi] = draft.field("lokasi");
+  const [qty, setQty] = draft.field("qty");
+  const [unit, setUnit] = draft.field("unit");
+  const [catatan, setCatatan] = draft.field("catatan");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -203,6 +206,7 @@ export function GudangHitungDialog({
 
       {canCount ? (
         <form onSubmit={(event) => void save(event)} className="mt-3 space-y-2">
+          <DraftBar restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
           <Field label="Lokasi hitungan">
             <input
               className={inputClass}

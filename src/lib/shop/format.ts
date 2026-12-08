@@ -55,6 +55,25 @@ export function todayInput() {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
+/** ISO -> isi kolom datetime-local (YYYY-MM-DDTHH:mm) dalam waktu WITA. Kosong kalau tidak valid. */
+export function toDateTimeInput(value: unknown) {
+  const t = new Date(String(value ?? ""));
+  if (!value || Number.isNaN(t.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Makassar", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(t);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+/** Isi kolom datetime-local (WITA) -> ISO. Kosong/tidak valid -> "" (artinya tanggal tidak diubah). */
+export function fromDateTimeInput(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return "";
+  const t = new Date(`${value}:00+08:00`);
+  return Number.isNaN(t.getTime()) ? "" : t.toISOString();
+}
+
 export function when(value: string | null | undefined) {
   if (!value) return "-";
   return new Intl.DateTimeFormat("id-ID", {

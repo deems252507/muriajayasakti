@@ -5,12 +5,15 @@ import { useEffect, useRef } from "react";
 export function LogoutDialog({
   name,
   role,
+  hasDraft = false,
   busy,
   onCancel,
   onConfirm,
 }: {
   name: string;
   role: string;
+  /** Ada draf belum disimpan di perangkat ini. */
+  hasDraft?: boolean;
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -61,6 +64,7 @@ export function LogoutDialog({
         <p id="logout-desc" className="mt-1.5 text-sm leading-6 text-muted">
           Anda akan keluar dari akun <b className="text-ink">{name}</b> ({role}). Untuk masuk lagi, Anda perlu login kembali.
         </p>
+        {hasDraft ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Draf yang belum disimpan tetap aman di perangkat ini dan muncul lagi saat Anda masuk dengan akun yang sama.</p> : null}
         <div className="mt-6 flex justify-end gap-2">
           <button
             ref={cancelRef}

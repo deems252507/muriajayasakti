@@ -193,7 +193,7 @@ function ReturPemasokPage() {
   const [fakturTotal, setFakturTotal] = useState(0);
   const [fakturBusy, setFakturBusy] = useState(false);
   const [chosen, setChosen] = usePersistedState<{ receiptId: number; invoiceNo: string; receivedAt: string; supplierName: string } | null>("retur:form:chosen", null);
-  const [items, setItems] = usePersistedState<Draft[]>("retur:form:items", []);
+  const [items, setItems, draftReady] = usePersistedState<Draft[]>("retur:form:items", []);
   const [fullLines, setFullLines] = usePersistedState<ReturnableLine[]>("retur:form:fullLines", []);
   const canEdit = me.role === "Admin";
 
@@ -247,13 +247,20 @@ function ReturPemasokPage() {
 
   // Dibuka dari tab Faktur Pembelian (tombol Retur): langsung masuk ke faktur itu.
   useEffect(() => {
-    if (!fakturParam) return;
+    if (!fakturParam || !draftReady) return;
     if (!canEdit) { toast.error("Hanya Admin yang dapat membuat retur."); void navigate({ to: "/retur-pemasok", search: {}, replace: true }); return; }
-    resetForm();
+    if (hasDraft && chosen?.receiptId !== fakturParam) {
+      toast.warning("Ada draf retur yang belum disimpan. Selesaikan atau buang dulu draf itu.");
+      setOpen(true);
+      void navigate({ to: "/retur-pemasok", search: {}, replace: true });
+      return;
+    }
+    if (!hasDraft) { resetForm(); pickFaktur(fakturParam, true); }
     setOpen(true);
-    pickFaktur(fakturParam, true);
     void navigate({ to: "/retur-pemasok", search: {}, replace: true });
   }, [fakturParam]);
+
+  const hasDraft = !!formSupplierId || !!chosen || items.length > 0 || !!notes.trim();
 
   function resetForm() {
     setFormSupplierId("");
@@ -391,8 +398,17 @@ function ReturPemasokPage() {
             <h2 className="text-xl font-extrabold">Retur Pembelian</h2>
             <p className="mt-1 text-sm text-muted">Barang dikembalikan ke pemasok dan dicatat terhadap faktur pembeliannya. Stok otomatis berkurang dan faktur pembelian ikut menunjukkan jumlah retur.</p>
           </div>
-          {canEdit ? <ExpandGroup align="end" className="self-start"><ExpandButton size="md" variant="primary" label="Retur Baru" icon={<Plus />} onClick={() => { resetForm(); setOpen(true); }} /></ExpandGroup> : null}
+          {canEdit ? <ExpandGroup align="end" className="self-start"><ExpandButton size="md" variant="primary" label="Retur Baru" icon={<Plus />} onClick={() => { if (hasDraft) toast.info("Melanjutkan draf retur yang belum disimpan"); else resetForm(); setOpen(true); }} /></ExpandGroup> : null}
         </div>
+        {canEdit && hasDraft && !open ? (
+          <div className="mt-3 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-semibold text-amber-900">Draf retur belum disimpan{chosen ? <> · faktur <span className="font-mono">{chosen.invoiceNo}</span></> : null} · {items.length} barang</p>
+            <div className="flex gap-2">
+              <button type="button" className="h-10 rounded-lg bg-accent px-4 text-sm font-bold text-white" onClick={() => setOpen(true)}>Lanjutkan</button>
+              <button type="button" className="h-10 rounded-lg border border-red-200 bg-white px-4 text-sm font-bold text-red-700" onClick={async () => { if (await confirmDialog("Buang draf retur yang belum disimpan?", { title: "Buang draf?", confirmText: "Ya, buang draf", danger: true })) { resetForm(); setOpen(false); } }}>Buang</button>
+            </div>
+          </div>
+        ) : null}
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <input className={`${inputClass} sm:col-span-2 lg:col-span-1`} placeholder="Cari no. retur, faktur, pemasok, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
@@ -526,7 +542,7 @@ function ReturPemasokPage() {
                           const shown = row.items.slice(0, 3);
                           const more = row.items.length - shown.length;
                           return (
-                            <button key={row.id} type="button" disabled={fakturBusy} className="block w-full overflow-hidden rounded-xl border border-slate-300 bg-white text-left shadow-sm transition hover:border-blue-500 hover:bg-blue-50/40 hover:shadow disabled:cursor-wait" onClick={() => pickFaktur(row.id)}>
+                            <div key={row.id} role="button" tabIndex={fakturBusy ? -1 : 0} aria-disabled={fakturBusy} onKeyDown={(e) => { if (e.key === "Enter" && !fakturBusy) e.currentTarget.click(); }} className={`block w-full overflow-hidden rounded-xl border border-slate-300 bg-white text-left shadow-sm transition hover:border-blue-500 hover:bg-blue-50/40 hover:shadow ${fakturBusy ? "cursor-wait opacity-60" : "cursor-pointer"}`} onClick={() => { if (!fakturBusy) pickFaktur(row.id); }}>
                               {/* Kepala: no. faktur + total */}
                               <div className="flex w-full items-start justify-between gap-3 border-b border-slate-200 bg-slate-100 px-3 py-2">
                                 <div className="min-w-0">
@@ -553,7 +569,7 @@ function ReturPemasokPage() {
                                   {row.nRetur ? <span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800">↩ sudah ada {row.nRetur} retur</span> : null}
                                 </span>
                               </div>
-                            </button>
+                            </div>
                           );
                         })}
                       </div>
