@@ -44,11 +44,16 @@ function efektifBeli(row: Pick<Draft, "qty" | "hargaBeli" | "diskonPersen" | "di
   if (!(row.qty > 0)) return row.hargaBeli;
   return hitungBaris({ qty: row.qty, hargaBeli: row.hargaBeli, diskonPersen: row.diskonPersen ?? "", diskonRp: row.diskonRp ?? "" }).jumlah / row.qty;
 }
+/** Isi diskon baris dari ketikan: kolom yang diketik tetap, kolom lainnya (persen <-> rupiah) dihitung ulang. */
+function setDiskonBaris(row: Draft, sumber: "persen" | "rp", text: string): Draft {
+  const gross = Math.round(row.qty * row.hargaBeli * 100) / 100;
+  const r = sumber === "rp" ? diskonDariRp(gross, text) : diskonDariPersen(gross, text);
+  return { ...row, diskonSumber: sumber, diskonPersen: r.persen, diskonRp: r.rp };
+}
 /** Samakan diskon dua arah setelah qty / harga berubah: kolom yang terakhir diketik tetap, yang lain dihitung ulang. */
 function syncDiskon(row: Draft): Draft {
-  const gross = Math.round(row.qty * row.hargaBeli * 100) / 100;
-  if (row.diskonSumber === "rp") return { ...row, ...diskonDariRp(gross, row.diskonRp ?? "") };
-  if (row.diskonSumber === "persen") return { ...row, ...diskonDariPersen(gross, row.diskonPersen ?? "") };
+  if (row.diskonSumber === "rp") return setDiskonBaris(row, "rp", row.diskonRp ?? "");
+  if (row.diskonSumber === "persen") return setDiskonBaris(row, "persen", row.diskonPersen ?? "");
   return row;
 }
 
@@ -324,6 +329,10 @@ function PemasokPage() {
     { mode: ppnMode, persen: ppnPersen, dpp11: ppnDpp11 },
   ), [items, notaDiskonPersen, notaDiskonRp, ppnMode, ppnPersen, ppnDpp11]);
   const grandTotal = nota.total;
+  // Diskon dihitung per barang dulu; ringkasan bawah menjumlahkan semua baris baru menghitung total.
+  const barisHitung = items.map((item) => hitungBaris({ qty: item.qty, hargaBeli: item.hargaBeli, diskonPersen: item.diskonPersen ?? "", diskonRp: item.diskonRp ?? "" }));
+  const kotorBaris = barisHitung.reduce((sum, b) => sum + b.gross, 0);
+  const diskonBarisTotal = barisHitung.reduce((sum, b) => sum + b.diskon, 0);
   // Subtotal berubah (qty / harga / diskon baris): kolom diskon nota yang tidak diketik mengikuti otomatis.
   useEffect(() => {
     if (notaSumber === "rp") { const r = diskonDariRp(nota.subtotal, notaDiskonRp); if (r.persen !== notaDiskonPersen) setNotaDiskonPersen(r.persen); }
@@ -611,7 +620,7 @@ function PemasokPage() {
                 <Field label="Keterangan"><input className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Opsional" /></Field>
               </div>
 
-              <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(340px,1fr)_2fr]">
+              <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(400px,440px)_minmax(0,1fr)]">
                 <section className="rounded-xl border border-line bg-slate-50 p-4">
                   <h4 className="text-base font-extrabold">1. Cari & Tambah Barang</h4>
                   <input
@@ -626,7 +635,7 @@ function PemasokPage() {
                       else if (e.key === "Enter" && hits[activeHit]) { e.preventDefault(); addProduct(hits[activeHit]); }
                     }}
                   />
-                  <BarangFilterBar filter={barangFilter} />
+                  <BarangFilterBar filter={barangFilter} stack />
                   <p className="mt-2 text-xs text-muted">Tips: panah atas/bawah untuk memilih, Enter untuk menambah. Kursor langsung pindah ke kolom Qty.</p>
                   <div className="mt-3 max-h-[52vh] overflow-y-auto rounded-lg border border-line bg-white">
                     {!productQ.trim() && !fAda ? <p className="px-3 py-6 text-center text-sm text-muted">Hasil pencarian muncul di sini. Pilih kategori / merek untuk menyaring.</p> : null}
@@ -667,12 +676,12 @@ function PemasokPage() {
                     <span className="text-xs text-muted">Harga jual = harga beli + persen, dibulatkan ke ribuan terdekat. Tiap barang tetap bisa diubah sendiri.</span>
                   </div>
                   <div className="no-row-hover mt-3 max-h-[60vh] overflow-auto rounded-lg border border-line">
-                    <table className="w-full min-w-[1240px] text-sm">
+                    <table className="w-full min-w-[1100px] text-sm">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
-                        <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga Beli</th><th className="px-2 py-2 text-center">Diskon %</th><th className="px-2 py-2 text-right">Diskon Rp</th><th className="px-2 py-2 text-center">Persen</th><th className="px-2 py-2 text-right">Harga Jual</th><th className="px-2 py-2 text-right">Subtotal</th><th className="w-20"></th></tr>
+                        <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga Beli</th><th className="px-2 py-2 text-center">Diskon</th><th className="px-2 py-2 text-center">Persen Jual</th><th className="px-2 py-2 text-right">Harga Jual</th><th className="px-2 py-2 text-right">Subtotal</th><th className="w-20"></th></tr>
                       </thead>
                       <tbody>
-                        {items.length === 0 ? <tr><td colSpan={11} className="py-10 text-center text-muted">Belum ada barang. Cari barang di sebelah kiri lalu tekan Enter.</td></tr> : items.map((item, index) => (
+                        {items.length === 0 ? <tr><td colSpan={10} className="py-10 text-center text-muted">Belum ada barang. Cari barang di sebelah kiri lalu tekan Enter.</td></tr> : items.map((item, index) => (
                           <tr key={item.key} className={`border-t border-line ${justAdded?.key === item.key ? "bg-yellow-50" : ""}`}>
                             <td className="px-2 py-2 text-muted">{index + 1}</td>
                             <td className="min-w-[200px] px-2 py-2"><ProductInfo nama={item.product.nama} partNumber={item.product.partNumber || item.product.kode} partNumbersAlt={item.product.partNumbersAlt} merek={item.product.merek} kodePajak={item.product.kodePajak} kategori={item.product.kategori} /></td>
@@ -713,32 +722,34 @@ function PemasokPage() {
                               />
                             </td>
                             <td className="px-2">
-                              <div className="flex items-center justify-center gap-1">
-                                <input
-                                  ref={(el) => { cellRefs.current[`d-${item.key}`] = el; }}
-                                  className="num h-12 w-20 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
-                                  inputMode="decimal"
-                                  placeholder="0"
-                                  value={item.diskonPersen ?? ""}
-                                  onFocus={(e) => e.target.select()}
-                                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`dr-${item.key}`]; el?.focus(); el?.select(); } }}
-                                  onChange={(e) => { const text = ketikDesimal(e.target.value, 4); patchItem(index, (row) => { const gross = row.qty * row.hargaBeli; const next = { ...row, diskonSumber: "persen" as const, ...diskonDariPersen(gross, text) }; return { ...next, hargaJual: jualFromMarkup(efektifBeli(next), row.markup) || row.hargaJual }; }); }}
-                                />
-                                <span className="text-sm font-semibold">%</span>
-                              </div>
-                            </td>
-                            <td className="px-2">
-                              <input
-                                ref={(el) => { cellRefs.current[`dr-${item.key}`] = el; }}
-                                className="num h-12 w-32 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
-                                inputMode="decimal"
-                                placeholder="0"
-                                title="Total diskon baris ini dalam rupiah"
-                                value={item.diskonRp ?? ""}
-                                onFocus={(e) => e.target.select()}
-                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`m-${item.key}`]; el?.focus(); el?.select(); } }}
-                                onChange={(e) => { const text = ketikDesimal(e.target.value, 2); patchItem(index, (row) => { const gross = row.qty * row.hargaBeli; const next = { ...row, diskonSumber: "rp" as const, ...diskonDariRp(gross, text) }; return { ...next, hargaJual: jualFromMarkup(efektifBeli(next), row.markup) || row.hargaJual }; }); }}
-                              />
+                              {(() => {
+                                const mode = item.diskonSumber === "rp" ? "rp" : "persen";
+                                return (
+                                  <div className="flex items-center justify-center gap-1">
+                                    <input
+                                      ref={(el) => { cellRefs.current[`d-${item.key}`] = el; }}
+                                      className={`num h-12 ${mode === "rp" ? "w-32 text-right" : "w-24 text-center"} rounded-lg border border-line text-base selection:bg-amber-200 selection:text-slate-900`}
+                                      inputMode="decimal"
+                                      placeholder="0"
+                                      title={mode === "rp" ? "Diskon baris ini dalam rupiah (total)" : "Diskon baris ini dalam persen"}
+                                      value={mode === "rp" ? (item.diskonRp ?? "") : (item.diskonPersen ?? "")}
+                                      onFocus={(e) => e.target.select()}
+                                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const el = cellRefs.current[`m-${item.key}`]; el?.focus(); el?.select(); } }}
+                                      onChange={(e) => {
+                                        const text = ketikDesimal(e.target.value, mode === "rp" ? 2 : 4);
+                                        patchItem(index, (row) => {
+                                          const next = setDiskonBaris(row, mode, text);
+                                          return { ...next, hargaJual: jualFromMarkup(efektifBeli(next), row.markup) || row.hargaJual };
+                                        });
+                                      }}
+                                    />
+                                    <span className="inline-flex h-12 shrink-0 overflow-hidden rounded-lg border border-line text-sm font-bold">
+                                      <button type="button" aria-pressed={mode === "persen"} title="Diskon dalam persen" className={`w-9 ${mode === "persen" ? "bg-slate-800 text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`} onClick={() => patchItem(index, (row) => ({ ...row, diskonSumber: "persen" }))}>%</button>
+                                      <button type="button" aria-pressed={mode === "rp"} title="Diskon dalam rupiah" className={`w-9 border-l border-line ${mode === "rp" ? "bg-slate-800 text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`} onClick={() => patchItem(index, (row) => ({ ...row, diskonSumber: "rp" }))}>Rp</button>
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="px-2">
                               <div className="flex items-center justify-center gap-1">
@@ -777,7 +788,13 @@ function PemasokPage() {
                   </div>
                   <div className="mt-3 flex justify-end">
                     <div className="w-full max-w-md rounded-lg border border-line bg-slate-50 p-3 text-sm">
-                      <div className="flex justify-between py-1"><span>Sub Total</span><span className="num font-semibold">{rupiahNota(nota.subtotal)}</span></div>
+                      {diskonBarisTotal > 0 ? (
+                        <>
+                          <div className="flex justify-between py-1"><span>Sub Total</span><span className="num font-semibold">{rupiahNota(kotorBaris)}</span></div>
+                          <div className="flex justify-between py-1 text-red-700"><span>Diskon barang (jumlah per baris)</span><span className="num font-semibold">- {rupiahNota(diskonBarisTotal)}</span></div>
+                          <div className="flex justify-between border-t border-line py-1"><span>Setelah diskon barang</span><span className="num font-semibold">{rupiahNota(nota.subtotal)}</span></div>
+                        </>
+                      ) : <div className="flex justify-between py-1"><span>Sub Total</span><span className="num font-semibold">{rupiahNota(nota.subtotal)}</span></div>}
                       <div className="flex items-center justify-between gap-2 py-1">
                         <span>Diskon nota</span>
                         <span className="flex items-center gap-1">

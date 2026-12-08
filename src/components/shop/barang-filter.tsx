@@ -31,13 +31,14 @@ export function useBarangFilter(q: string, enabled = true) {
   return { kategori, setKategori, merek, setMerek, opsi, adaFilter, reset };
 }
 
-export function BarangFilterBar({ filter }: { filter: ReturnType<typeof useBarangFilter> }) {
+/** `stack`: kategori, merek, dan reset ditumpuk ke bawah (untuk kotak sempit seperti Cari & Tambah Barang). */
+export function BarangFilterBar({ filter, stack = false }: { filter: ReturnType<typeof useBarangFilter>; stack?: boolean }) {
   const { kategori, setKategori, merek, setMerek, opsi, adaFilter, reset } = filter;
   return (
-    <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1"><MultiFilter allLabel="Semua Kategori" noun="kategori" options={opsi.categories} value={kategori} onChange={setKategori} /></div>
-      <div className="min-w-0 flex-1"><MultiFilter allLabel="Semua Merek" noun="merek" options={opsi.mereks} extraOption={opsi.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={setMerek} /></div>
-      {adaFilter ? <button type="button" className="h-11 shrink-0 rounded-lg border border-line bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={reset}>Reset filter</button> : null}
+    <div className={`mt-2 flex flex-col gap-2 ${stack ? "" : "sm:flex-row sm:items-center"}`}>
+      <div className={`min-w-0 ${stack ? "" : "flex-1"}`}><MultiFilter allLabel="Semua Kategori" noun="kategori" options={opsi.categories} value={kategori} onChange={setKategori} /></div>
+      <div className={`min-w-0 ${stack ? "" : "flex-1"}`}><MultiFilter allLabel="Semua Merek" noun="merek" options={opsi.mereks} extraOption={opsi.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={setMerek} /></div>
+      {adaFilter ? <button type="button" className={`h-11 shrink-0 rounded-lg border border-line bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50 ${stack ? "w-full" : ""}`} onClick={reset}>Reset filter</button> : null}
     </div>
   );
 }
