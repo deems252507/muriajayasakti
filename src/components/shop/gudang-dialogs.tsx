@@ -277,7 +277,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
         }
       : null;
   // Draf: barang terpilih + jumlah + catatan disimpan otomatis per barang (atau satu draf untuk "barang baru").
-  const draft = useDialogDraft(`gudang:draft:tambah:${item ? item.productId : "baru"}`, { picked: awal as GudangPickItem | null, qty: "", unit: (awal ? defaultUnit(awal) : "base") as Unit, catatan: "" });
+  const draft = useDialogDraft(`gudang:draft:tambah:${item ? item.productId : "baru"}`, { picked: awal as GudangPickItem | null, qty: "", unit: (awal ? defaultUnit(awal) : "base") as Unit, catatan: "" }, { isEmpty: (f) => f.qty === "" && f.catatan === "" });
   const [picked, setPicked] = draft.field("picked");
   const [qty, setQty] = draft.field("qty");
   const [unit, setUnit] = draft.field("unit");
@@ -469,7 +469,7 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
   const ajukan = useRouteContext({ from: "/_shop", select: (c) => (c as unknown as { me: { role: string } }).me.role !== "Admin" });
   // Saran jumlah tidak boleh melebihi stok gudang.
   const saranAwal = initialQty && initialQty > 0 ? Math.min(initialQty, item.stokGudang) : 0;
-  const draft = useDialogDraft(`gudang:draft:ambil:${item.productId}`, { qty: saranAwal > 0 ? String(saranAwal) : "", unit: (saranAwal > 0 ? "base" : defaultUnit(item)) as Unit, catatan: "" });
+  const draft = useDialogDraft(`gudang:draft:ambil:${item.productId}`, { qty: saranAwal > 0 ? String(saranAwal) : "", unit: (saranAwal > 0 ? "base" : defaultUnit(item)) as Unit, catatan: "" }, { isEmpty: (f) => f.qty === "" && f.catatan === "" });
   const [qty, setQty] = draft.field("qty");
   const [unit, setUnit] = draft.field("unit");
   const [catatan, setCatatan] = draft.field("catatan");
@@ -615,7 +615,7 @@ export function AmbilProdukDialog({ product, onClose, onDone }: { product: Produ
 
 /** Simpan ke gudang: stok toko berkurang, stok gudang bertambah (kebalikan Ambil). */
 export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClose: () => void; onDone: () => void }) {
-  const draft = useDialogDraft(`gudang:draft:setor:${item.productId}`, { qty: "", unit: defaultUnit(item) as Unit, catatan: "" });
+  const draft = useDialogDraft(`gudang:draft:setor:${item.productId}`, { qty: "", unit: defaultUnit(item) as Unit, catatan: "" }, { isEmpty: (f) => f.qty === "" && f.catatan === "" });
   const [qty, setQty] = draft.field("qty");
   const [unit, setUnit] = draft.field("unit");
   const [catatan, setCatatan] = draft.field("catatan");
@@ -682,7 +682,7 @@ export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClo
 
 /** Admin: set stok gudang ke angka yang benar; alasan wajib dan tercatat di riwayat. */
 export function SesuaikanDialog({ item, onClose, onDone }: { item: GudangItem; onClose: () => void; onDone: () => void }) {
-  const draft = useDialogDraft(`gudang:draft:sesuaikan:${item.productId}`, { qty: "", unit: defaultUnit(item) as Unit, catatan: "" });
+  const draft = useDialogDraft(`gudang:draft:sesuaikan:${item.productId}`, { qty: "", unit: defaultUnit(item) as Unit, catatan: "" }, { isEmpty: (f) => f.qty === "" && f.catatan === "" });
   const [qty, setQty] = draft.field("qty");
   const [unit, setUnit] = draft.field("unit");
   const [catatan, setCatatan] = draft.field("catatan");

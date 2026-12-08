@@ -34,6 +34,16 @@ function MitraPage() {
   // Draf: form yang ditutup tanpa Simpan tetap diingat; tombol Tambah/Edit tidak menimpanya diam-diam.
   const [baseJson, setBaseJson] = usePersistedState("mitra:form:base", JSON.stringify(emptyForm("Pelanggan")));
   const hasDraft = JSON.stringify(form) !== baseJson && !!(form.nama.trim() || form.telp.trim() || form.alamat.trim());
+  const perubahan = (() => {
+    let base: typeof form | null = null;
+    try { base = JSON.parse(baseJson) as typeof form; } catch { /* abaikan */ }
+    if (!base) return [] as Array<{ label: string; from: string; to: string }>;
+    const b = base;
+    return ([["nama", "Nama"], ["tipe", "Tipe"], ["telp", "No. HP"], ["alamat", "Alamat"]] as const)
+      .filter(([k]) => String(b[k] ?? "").trim() !== String(form[k] ?? "").trim())
+      .map(([k, label]) => ({ label, from: String(b[k] ?? "").trim() || "(kosong)", to: String(form[k] ?? "").trim() || "(kosong)" }));
+  })();
+  function buangDraf() { setOpen(false); setForm(emptyForm(tab)); setBaseJson(JSON.stringify(emptyForm(tab))); toast.success("Draf dibuang"); }
   async function openForm(next: typeof form) {
     if (hasDraft) {
       if ((form.id ?? null) === (next.id ?? null)) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
@@ -79,6 +89,16 @@ function MitraPage() {
 
   return (
     <div className="space-y-4">
+      {isAdmin && hasDraft && !open ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="font-bold">Draf belum disimpan: {form.id ? "Ubah" : "Tambah"} {form.tipe.toLowerCase()} {form.nama ? `"${form.nama}"` : "(tanpa nama)"}</p>
+          <ul className="mt-1.5 grid gap-0.5 text-xs">{perubahan.map((c) => (<li key={c.label}><b>{c.label}:</b> {c.from} → <b>{c.to}</b></li>))}</ul>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={() => setOpen(true)} className="h-8 rounded-lg bg-amber-500 px-3 text-xs font-bold text-amber-950 hover:bg-amber-400">Lanjutkan</button>
+            <button type="button" onClick={async () => { if (await confirmDialog("Perubahan yang belum disimpan akan dibuang.", { title: "Buang draf?", confirmText: "Ya, buang", danger: true })) buangDraf(); }} className="h-8 rounded-lg border border-amber-400 bg-white px-3 text-xs font-bold text-amber-900 hover:bg-amber-100">Buang draf</button>
+          </div>
+        </div>
+      ) : null}
       <Panel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>

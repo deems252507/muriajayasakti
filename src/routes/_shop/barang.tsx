@@ -20,6 +20,7 @@ import { SheetSyncDialog } from "@/components/shop/sheet-sync-dialog";
 import { LABEL_DEFAULTS, cleanLabelOptions, labelAdaIsi, type LabelFields, type LabelOptions } from "@/lib/shop/label-settings";
 import { shopBrand } from "@/lib/shop/print";
 import type { Product } from "@/lib/shop/types";
+import { draftChanges } from "@/lib/shop/barang-draft";
 
 export const Route = createFileRoute("/_shop/barang")({ component: BarangPage });
 
@@ -107,7 +108,8 @@ function BarangPage() {
   useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setPage(1); setQ(t.label); });
 
   // Isian form yang belum disimpan (draf) bertahan walau form ditutup; tidak dibuang saat tombol Tambah/Ubah diklik.
-  const hasDraft = JSON.stringify(form) !== baseJson;
+  const changes = draftChanges(form, useDus, baseJson);
+  const hasDraft = changes.length > 0;
   async function openForm(next: typeof form, dus: boolean) {
     if (hasDraft) {
       if (form.id && form.id === next.id) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
@@ -119,7 +121,12 @@ function BarangPage() {
   // Batal/tutup: kalau tidak ada yang diubah, form dikosongkan lagi (bukan draf). Kalau ada perubahan, isian disimpan sebagai draf.
   function closeForm() {
     setOpen(false);
-    if (JSON.stringify(form) === baseJson) { setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false); }
+    if (!hasDraft) { setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false); }
+  }
+
+  function discardDraft() {
+    setOpen(false); setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false);
+    toast.success("Draf dibuang");
   }
 
   function openHistory(item: Product) {
@@ -173,6 +180,18 @@ function BarangPage() {
 
   return (
     <div className="space-y-4">
+      {canEdit && hasDraft && !open ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="font-bold">Draf belum disimpan: {form.id ? "Ubah" : "Tambah"} barang {form.nama ? `"${form.nama}"` : "(tanpa nama)"}</p>
+          <ul className="mt-1.5 grid gap-0.5 text-xs">
+            {changes.map((c) => (<li key={c.label}><b>{c.label}:</b> {c.from} → <b>{c.to}</b></li>))}
+          </ul>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={() => setOpen(true)} className="h-8 rounded-lg bg-amber-500 px-3 text-xs font-bold text-amber-950 hover:bg-amber-400">Lanjutkan</button>
+            <button type="button" onClick={async () => { if (await confirmDialog("Perubahan yang belum disimpan akan dibuang.", { title: "Buang draf?", confirmText: "Ya, buang", danger: true })) discardDraft(); }} className="h-8 rounded-lg border border-amber-400 bg-white px-3 text-xs font-bold text-amber-900 hover:bg-amber-100">Buang draf</button>
+          </div>
+        </div>
+      ) : null}
       <Panel>
         <div className="flex flex-col gap-3">
           <ExpandGroup align="start" className="self-start">
@@ -442,17 +461,24 @@ function BarangPage() {
             className="max-h-[92dvh] w-full max-w-full overflow-x-hidden overflow-y-auto rounded-t-2xl bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-3xl sm:rounded-2xl sm:p-8"
             onSubmit={(event) => {
               event.preventDefault();
-              if (useDus && (!form.satuanAlt.trim() || form.isiSatuanAlt <= 0)) {
+              if (useDus && form.isiSatuanAlt <= 0) {
                 toast.error(`Isi nama satuan kedua dan jumlah ${form.satuan || "Pcs"} di dalam 1 ${form.satuanAlt.trim() || "satuan kedua"}.`);
                 return;
               }
-              const payload = useDus ? form : { ...form, satuanAlt: "", isiSatuanAlt: 0, hargaJualAlt: 0 };
+              const payload = useDus ? { ...form, satuanAlt: form.satuanAlt.trim() || "Dus" } : { ...form, satuanAlt: "", isiSatuanAlt: 0, hargaJualAlt: 0 };
               void saveProduct({ data: payload })
                 .then(() => { setOpen(false); setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false); toast.success(form.id ? "Barang berhasil diubah" : "Barang berhasil ditambahkan", { description: `${form.nama}${form.partNumber ? ` · ${form.partNumber}` : ""}` }); load(); })
                 .catch((error: Error) => toast.error(error.message));
             }}
           >
             <h2 className="text-xl font-bold sm:text-2xl">{form.id ? "Ubah barang" : "Barang baru"}</h2>
+            {hasDraft ? (
+              <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <p className="font-bold">Belum disimpan ({changes.length} perubahan)</p>
+                <ul className="mt-1 grid gap-0.5">{changes.map((c) => (<li key={c.label}><b>{c.label}:</b> {c.from} → <b>{c.to}</b></li>))}</ul>
+                <button type="button" onClick={discardDraft} className="mt-1.5 font-bold underline">Buang draf</button>
+              </div>
+            ) : null}
             <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-5">
               <Field label="Nama"><input className={inputClass} value={form.nama} onChange={(e) => {
                 const nama = e.target.value;
@@ -492,7 +518,7 @@ function BarangPage() {
               <p className="text-base font-bold">Satuan jual</p>
               <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 [&>button]:min-h-12 [&>button]:text-base">
                 <button type="button" className={`${!useDus ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-300" : "bg-transparent text-slate-500"}`} onClick={() => setUseDus(false)}>Satu satuan</button>
-                <button type="button" className={`${useDus ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-300" : "bg-transparent text-slate-500"}`} onClick={() => { setUseDus(true); setForm((prev) => ({ ...prev, satuanAlt: prev.satuanAlt || "Dus" })); }}>Dua satuan</button>
+                <button type="button" className={`${useDus ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-300" : "bg-transparent text-slate-500"}`} onClick={() => setUseDus(true)}>Dua satuan</button>
               </div>
               {!useDus ? <p className="mt-2 text-sm text-slate-600">Barang ini hanya dijual per {form.satuan || "Pcs"}. Stok yang diisi adalah jumlah {form.satuan || "Pcs"}.</p> : (
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">

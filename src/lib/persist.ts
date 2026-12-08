@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isBarangDraft } from "@/lib/shop/barang-draft";
 
 const PREFIX = "mjs:";
 const HOUR = 60 * 60 * 1000;
@@ -246,7 +247,7 @@ export function draftRoutes(): string[] {
   if (filled("pemasok:form:items") || filled("pemasok:form:invoiceNo") || filled("retur:form:items")) out.push("/pemasok");
   if (filled("manual:items")) out.push("/manual");
   if (filled("kasir:cart") || listDrafts("kasir:draft:").length > 0) out.push("/kasir");
-  if (named("barang:form:data") && changed("barang:form:data", "barang:form:base", "barang:form:open", "")) out.push("/barang");
+  if (named("barang:form:data") && readPersisted<boolean>("barang:form:open") !== true && isBarangDraft(readPersisted<Record<string, unknown>>("barang:form:data") ?? {}, readPersisted<boolean>("barang:form:useDus") === true, readPersisted<string>("barang:form:base") ?? "")) out.push("/barang");
   if (named("mitra:form:data") && changed("mitra:form:data", "mitra:form:base", "mitra:form:open", "")) out.push("/mitra");
   return out;
 }
