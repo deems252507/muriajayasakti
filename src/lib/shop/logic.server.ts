@@ -6106,6 +6106,32 @@ export async function gudangReqCount() {
   return { menunggu: Number(row?.n ?? 0) };
 }
 
+/**
+ * Kotak masuk pindah stok untuk lencana menu dan kartu di dalam aplikasi (dipanggil berkala oleh shell).
+ * Admin: jumlah permintaan yang menunggu + permintaan terbaru. Staf berizin: hasil terbaru permintaannya (disetujui/ditolak).
+ */
+export async function gudangReqInbox() {
+  type Latest = { ts: number; id: number; kind: "baru" | "disetujui" | "ditolak"; nama: string; jumlahLabel: string; oleh: string; alasan: string };
+  const none = { pending: 0, latest: null as Latest | null };
+  const me = await readStaff();
+  if (!me || (me.role !== "Admin" && !me.canGudang)) return none;
+  const db = await sql();
+  if (me.role === "Admin") {
+    const [n] = await db.query<{ n: number }>(`select count(*)::int as n from gudang_pindah_req where status = 'menunggu'`);
+    const [row] = await db.query<Record<string, unknown>>(`${GUDANG_REQ_SELECT} where r.status = 'menunggu' order by r.diminta_pada desc, r.id desc limit 1`);
+    if (!row) return { pending: Number(n?.n ?? 0), latest: null as Latest | null };
+    const r = gudangReqRow(row);
+    return { pending: Number(n?.n ?? 0), latest: { ts: Date.parse(r.dimintaPada) || 0, id: r.id, kind: "baru" as const, nama: r.nama, jumlahLabel: r.jumlahLabel, oleh: r.dimintaNama, alasan: "" } };
+  }
+  const [row] = await db.query<Record<string, unknown>>(
+    `${GUDANG_REQ_SELECT} where r.diminta_oleh = $1 and r.status in ('disetujui', 'ditolak') order by r.diproses_pada desc, r.id desc limit 1`,
+    [me.username],
+  );
+  if (!row) return none;
+  const r = gudangReqRow(row);
+  return { pending: 0, latest: { ts: Date.parse(r.diprosesPada) || 0, id: r.id, kind: r.status as "disetujui" | "ditolak", nama: r.nama, jumlahLabel: r.jumlahLabel, oleh: r.diprosesNama, alasan: r.alasanTolak } };
+}
+
 /** Admin menyetujui: stok dipindahkan saat itu juga (dicek ulang di database). jumlah boleh dikurangi, tidak boleh ditambah. */
 export async function gudangReqSetujui(data: { id: number; jumlah?: number }) {
   const me = await requireGudangAdmin();

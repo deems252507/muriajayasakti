@@ -38,7 +38,7 @@ import { useCloseDropdownsOutside, useQuickKeys } from "@/components/shop/quick-
 import { QuickProducts } from "@/components/shop/quick-products";
 import { toast } from "sonner";
 import { installStockAlerts } from "@/lib/shop/alerts";
-import { alokasiInbox, chatUnread, itemCommentInbox, logout, listMasters } from "@/lib/shop/api";
+import { alokasiInbox, chatUnread, gudangReqInbox, itemCommentInbox, logout, listMasters } from "@/lib/shop/api";
 import { disablePush, showLocalNotification, syncPush } from "@/lib/shop/push";
 import { setPrintUser, setShopProfile } from "@/lib/shop/print";
 import { CommentHost, goToComment } from "@/components/shop/comment-ui";
@@ -286,6 +286,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   const [tagBadge, setTagBadge] = useState(0);
   const [dueBadge, setDueBadge] = useState(0);
   const [alokBadge, setAlokBadge] = useState(0);
+  const [gudangBadge, setGudangBadge] = useState(0);
   // Grup menu yang dilipat/dibuka sendiri oleh pengguna (diingat di perangkat ini). Grup yang berisi halaman aktif selalu terbuka.
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -479,9 +480,47 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
         }
       }).catch(() => undefined);
     };
+    // Pindah stok Gudang -> Toko: lencana menu Stok Gudang (Admin) + kartu saat ada permintaan baru / hasil permintaan (staf).
+    let gudangSeen = -1;
+    const tickGudang = () => {
+      void gudangReqInbox().then((res) => {
+        if (!alive) return;
+        setGudangBadge(res.pending);
+        const latest = res.latest;
+        if (!latest) { if (gudangSeen < 0) gudangSeen = 0; return; }
+        if (gudangSeen < 0) { gudangSeen = latest.ts; return; }
+        if (latest.ts <= gudangSeen) return;
+        gudangSeen = latest.ts;
+        beep();
+        const title = latest.kind === "baru" ? "Permintaan pindah stok" : latest.kind === "disetujui" ? "Permintaan pindah stok disetujui" : "Permintaan pindah stok ditolak";
+        const detail = latest.kind === "baru"
+          ? `${latest.oleh}: ${latest.nama} ${latest.jumlahLabel} dari gudang ke toko`
+          : latest.kind === "disetujui"
+            ? `${latest.nama}: ${latest.jumlahLabel} sudah dipindah ke toko`
+            : `${latest.nama}${latest.alasan ? `: ${latest.alasan}` : ""}`;
+        if (document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          void showLocalNotification(title, detail, "g:persetujuan");
+        } else {
+          toast.custom((id) => (
+            <div role="status" className={`flex w-[min(92vw,360px)] items-start gap-3 rounded-2xl border bg-white p-3 shadow-xl ring-1 ${latest.kind === "ditolak" ? "border-red-300 ring-red-100" : "border-sky-300 ring-sky-100"}`}>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-white ${latest.kind === "ditolak" ? "bg-red-600" : "bg-sky-600"}`}><PackageCheck className="size-5" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-extrabold text-slate-900">{title}</p>
+                <p className="mt-0.5 line-clamp-2 break-words text-xs text-slate-600">{detail}</p>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className="h-8 rounded-lg bg-sky-600 px-3 text-xs font-bold text-white" onClick={() => { toast.dismiss(id); void navRef.current({ to: "/gudang", search: { tab: "persetujuan" } } as never); }}>{latest.kind === "baru" ? "Tinjau permintaan" : "Lihat"}</button>
+                  <button type="button" className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600" onClick={() => toast.dismiss(id)}>Tutup</button>
+                </div>
+              </div>
+            </div>
+          ), { id: "gudang-req-toast", duration: 12000 });
+        }
+      }).catch(() => undefined);
+    };
     tick();
     tickTag();
     tickAlok();
+    tickGudang();
     // 6 detik saat tab terlihat (notifikasi tetap cepat), 30 detik saat tab tersembunyi (hemat; Web Push tetap jalan).
     let skip = 0;
     const timer = window.setInterval(() => {
@@ -489,6 +528,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
       tick();
       tickTag();
       tickAlok();
+      tickGudang();
     }, 6000);
     const onChat = () => tick();
     const onTagChange = () => tickTag();
@@ -505,7 +545,8 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
       if (event.data?.type !== "open-chat") return;
       const target = String(event.data.target ?? "");
       if (target === "g:persetujuan") {
-        window.location.href = "/gudang?tab=persetujuan";
+        // Permintaan pindah stok Gudang -> Toko: buka tab Persetujuan tanpa memuat ulang halaman.
+        void navRef.current({ to: "/gudang", search: { tab: "persetujuan" } } as never);
         return;
       }
       if (target.startsWith("r:")) {
@@ -529,7 +570,9 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     window.addEventListener("focus", tick);
     window.addEventListener("focus", tickTag);
     window.addEventListener("focus", tickAlok);
+    window.addEventListener("focus", tickGudang);
     window.addEventListener("mjs-alokasi-changed", tickAlok);
+    window.addEventListener("mjs-gudang-changed", tickGudang);
     window.addEventListener("click", askPermission, { once: true });
     return () => {
       alive = false;
@@ -538,7 +581,9 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
       window.removeEventListener("focus", tick);
       window.removeEventListener("focus", tickTag);
       window.removeEventListener("focus", tickAlok);
+      window.removeEventListener("focus", tickGudang);
       window.removeEventListener("mjs-alokasi-changed", tickAlok);
+      window.removeEventListener("mjs-gudang-changed", tickGudang);
       window.removeEventListener("mjs-comment-changed", onTagChange);
       window.removeEventListener("click", askPermission);
       if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", onWorkerMessage);
@@ -617,7 +662,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
                 // Lipatan grup hanya berlaku di sidebar penuh. Di mode mini semua ikon tampil, status lipatan tidak diubah.
                 const collapsed = !single && !hasActive && Boolean(folded[group.label]);
                 const showItems = mini || !collapsed;
-                const groupBadge = group.items.reduce((sum, item) => sum + ((item.to as string) === "/chat" ? chatBadge : (item.to as string) === "/alokasi" ? alokBadge : 0), 0);
+                const groupBadge = group.items.reduce((sum, item) => sum + ((item.to as string) === "/chat" ? chatBadge : (item.to as string) === "/alokasi" ? alokBadge : (item.to as string) === "/gudang" ? gudangBadge : 0), 0);
                 return (
                   <div key={group.label} className="mt-1">
                     <div className={`relative overflow-hidden ${animReady ? "transition-[height] duration-300 ease-in-out" : ""} ${mini ? "h-3" : "h-9"}`}>
@@ -648,7 +693,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
                         {group.items.map((item) => {
                           const Icon = item.icon;
                           const active = navPath === item.to;
-                          const badge = (item.to as string) === "/chat" ? chatBadge : (item.to as string) === "/alokasi" ? alokBadge : 0;
+                          const badge = (item.to as string) === "/chat" ? chatBadge : (item.to as string) === "/alokasi" ? alokBadge : (item.to as string) === "/gudang" ? gudangBadge : 0;
                           const badgeText = badge > 99 ? "99+" : String(badge);
                           const tip = badge > 0 ? `${item.label} (${badgeText})` : item.label;
                           return (

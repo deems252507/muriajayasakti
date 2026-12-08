@@ -1313,6 +1313,11 @@ export const gudangReqCount = createServerFn({ method: "GET" }).handler(async ()
   return run();
 });
 
+export const gudangReqInbox = createServerFn({ method: "GET" }).handler(async () => {
+  const { gudangReqInbox: run } = await import("./logic.server");
+  return run();
+});
+
 export const gudangReqSetujui = createServerFn({ method: "POST" })
   .validator((input: { id: number; jumlah?: number }) => ({ id: Number(input?.id), jumlah: input?.jumlah == null ? undefined : Number(input.jumlah) }))
   .handler(async ({ data }) => {

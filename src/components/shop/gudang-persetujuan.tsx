@@ -112,7 +112,7 @@ export function PersetujuanTab({ onChanged }: { onChanged?: () => void }) {
     return () => { alive = false; };
   }, [tick]);
 
-  const changed = () => { load(); onChanged?.(); };
+  const changed = () => { load(); onChanged?.(); window.dispatchEvent(new Event("mjs-gudang-changed")); };
 
   return (
     <div className="space-y-3">

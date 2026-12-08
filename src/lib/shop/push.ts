@@ -80,6 +80,7 @@ export async function showLocalNotification(title: string, body: string, target:
     const n = new Notification(title, { body, tag: "mjs-chat" });
     n.onclick = () => {
       window.focus();
+      if (target === "g:persetujuan") { window.location.href = "/gudang?tab=persetujuan"; return; }
       sessionStorage.setItem("mjs-chat-with", target);
       window.location.href = "/chat";
     };
