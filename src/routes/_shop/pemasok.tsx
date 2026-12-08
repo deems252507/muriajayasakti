@@ -641,17 +641,20 @@ function PemasokPage() {
                     {!productQ.trim() && !fAda ? <p className="px-3 py-6 text-center text-sm text-muted">Hasil pencarian muncul di sini. Pilih kategori / merek untuk menyaring.</p> : null}
                     {(productQ.trim() || fAda) && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted">Barang tidak ditemukan.</p> : null}
                     {hits.map((product, index) => (
-                      <button
+                      <div
                         key={product.id}
-                        type="button"
-                        className={`block w-full border-b border-line px-3 py-3 text-left ${index === activeHit ? "bg-blue-50" : "hover:bg-blue-50"}`}
+                        role="button"
+                        tabIndex={-1}
+                        className={`grid cursor-pointer gap-x-4 gap-y-0.5 border-b border-line px-3 py-2.5 text-left sm:grid-cols-[minmax(0,2fr)_minmax(0,1.7fr)_minmax(0,0.9fr)] sm:items-center ${index === activeHit ? "bg-blue-50" : "hover:bg-blue-50"}`}
                         onMouseEnter={() => setActiveHit(index)}
                         onClick={() => addProduct(product)}
                       >
-                        <p className="text-sm font-semibold"><Mark text={product.nama} q={productQ} /></p>
-                        {product.kodePajak ? <span className="mt-0.5 inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[{product.kodePajak}]</span> : null}
-                        <p className="mt-0.5 text-xs text-muted">PN: <Mark text={product.partNumber || product.kode || "-"} q={productQ} />{product.partNumbersAlt ? <> · Alt: <Mark text={product.partNumbersAlt} q={productQ} /></> : null} · {product.merek || "-"} · Stok: {product.stok} {product.satuan}</p>
-                      </button>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold"><Mark text={product.nama} q={productQ} />{product.merek ? <span className="ml-2 inline-block rounded bg-blue-100 px-1.5 py-px align-middle text-[11px] font-bold text-blue-800">{product.merek}</span> : null}{product.kodePajak ? <span className="ml-1 inline-block rounded bg-slate-200 px-1.5 py-px align-middle font-mono text-[11px] font-bold text-slate-800">[{product.kodePajak}]</span> : null}</p>
+                        </div>
+                        <p className="min-w-0 break-words text-xs text-muted">PN: <Mark text={product.partNumber || product.kode || "-"} q={productQ} />{product.partNumbersAlt ? <> · Alt: <Mark text={product.partNumbersAlt} q={productQ} /></> : null}</p>
+                        <p className="text-xs font-semibold sm:text-right">Stok: <span className={product.stok <= 0 ? "text-red-700" : ""}>{product.stok} {product.satuan}</span></p>
+                      </div>
                     ))}
                     <MoreHits paging={paging} count={hits.length} />
                   </div>
@@ -681,7 +684,7 @@ function PemasokPage() {
                         <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga Beli</th><th className="px-2 py-2 text-center">Diskon</th><th className="px-2 py-2 text-center">Persen Jual</th><th className="px-2 py-2 text-right">Harga Jual</th><th className="px-2 py-2 text-right">Subtotal</th><th className="w-20"></th></tr>
                       </thead>
                       <tbody>
-                        {items.length === 0 ? <tr><td colSpan={10} className="py-10 text-center text-muted">Belum ada barang. Cari barang di sebelah kiri lalu tekan Enter.</td></tr> : items.map((item, index) => (
+                        {items.length === 0 ? <tr><td colSpan={10} className="py-10 text-center text-muted">Belum ada barang. Cari barang di kotak pencarian atas lalu tekan Enter.</td></tr> : items.map((item, index) => (
                           <tr key={item.key} className={`border-t border-line ${justAdded?.key === item.key ? "bg-yellow-50" : ""}`}>
                             <td className="px-2 py-2 text-muted">{index + 1}</td>
                             <td className="min-w-[200px] px-2 py-2"><ProductInfo nama={item.product.nama} partNumber={item.product.partNumber || item.product.kode} partNumbersAlt={item.product.partNumbersAlt} merek={item.product.merek} kodePajak={item.product.kodePajak} kategori={item.product.kategori} /></td>

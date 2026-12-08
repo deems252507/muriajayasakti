@@ -219,10 +219,10 @@ function ManualPage() {
         </div>
       </Panel>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(440px,1fr)_1.3fr]">
+      <div className="grid grid-cols-1 gap-4">
         <Panel>
           <h3 className="text-base font-extrabold">1. Pilih jenis, lalu cari barang</h3>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid max-w-xl grid-cols-2 gap-2">
             <button type="button" onClick={() => pilihJenis("MASUK")} className={`h-14 rounded-xl border-2 text-base font-extrabold ${jenis === "MASUK" ? "border-emerald-600 bg-emerald-600 text-white" : "border-line bg-white text-slate-600"}`}>+ MASUK</button>
             <button type="button" onClick={() => pilihJenis("KELUAR")} className={`h-14 rounded-xl border-2 text-base font-extrabold ${jenis === "KELUAR" ? "border-red-600 bg-red-600 text-white" : "border-line bg-white text-slate-600"}`}>− KELUAR</button>
           </div>
@@ -245,14 +245,15 @@ function ManualPage() {
             {adaFilter ? <button type="button" className="h-11 shrink-0 rounded-lg border border-line bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => { setKategori([]); setMerek([]); }}>Reset filter</button> : null}
           </div>
           <p className="mt-1 text-xs text-slate-600">Enter = tambah per {hits[activeHit]?.satuan || "satuan dasar"} · Shift+Enter = tambah per {hits[activeHit]?.satuanAlt || "satuan kedua"}.</p>
-          <div className="mt-3 max-h-[72vh] min-h-[40vh] overflow-y-auto rounded-lg border-2 border-slate-300 bg-white">
+          <div className="mt-3 max-h-[52vh] min-h-[22vh] overflow-y-auto rounded-lg border-2 border-slate-300 bg-white">
             {!q.trim() && !adaFilter ? <p className="px-3 py-6 text-center text-sm text-slate-600">Hasil pencarian muncul di sini. Pilih kategori / merek di atas untuk menyaring daftar.</p> : null}
             {(q.trim() || adaFilter) && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-slate-600">Barang tidak ditemukan.</p> : null}
             {hits.length > 0 ? <p className="sticky top-0 z-10 border-b border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">{paging.total || hits.length} barang ditemukan</p> : null}
+            <div className="grid md:grid-cols-2 xl:grid-cols-3">
             {hits.map((item, index) => {
               const dusOk = Boolean(item.satuanAlt && item.isiSatuanAlt > 0);
               return (
-                <div key={item.id} ref={(el) => { if (el && index === activeHit) el.scrollIntoView({ block: "nearest" }); }} className={`border-b-2 border-slate-300 px-3 py-3 ${index === activeHit ? "border-l-8 border-l-blue-600 bg-blue-100" : "border-l-8 border-l-transparent bg-white"}`} onMouseEnter={() => setActiveHit(index)}>
+                <div key={item.id} ref={(el) => { if (el && index === activeHit) el.scrollIntoView({ block: "nearest" }); }} className={`border-b-2 border-slate-300 px-3 py-3 md:border-r-2 ${index === activeHit ? "border-l-8 border-l-blue-600 bg-blue-100" : "border-l-8 border-l-transparent bg-white"}`} onMouseEnter={() => setActiveHit(index)}>
                   <p className="text-lg font-extrabold leading-snug text-slate-900"><Mark text={item.nama} q={q} />{item.merek ? <span className="ml-2 inline-block rounded-md bg-blue-100 px-2 py-0.5 align-middle text-xs font-bold text-blue-800"><Mark text={item.merek} q={q} /></span> : null}{item.kodePajak ? <span className="ml-2 inline-block rounded-md bg-slate-200 px-2 py-0.5 align-middle font-mono text-xs font-bold text-slate-800">[<Mark text={item.kodePajak} q={q} />]</span> : null}</p>
                   {item.kategori ? <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-slate-600"><Mark text={item.kategori} q={q} /></p> : null}
                   <p className="mt-1 text-sm font-semibold text-slate-700">PN: <Mark text={item.partNumber || item.kode || "-"} q={q} /></p>
@@ -266,6 +267,7 @@ function ManualPage() {
                 </div>
               );
             })}
+            </div>
             <MoreHits paging={paging} count={hits.length} />
           </div>
           <details className="mt-3 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-3">
@@ -317,7 +319,7 @@ function ManualPage() {
                 <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2">Jenis</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga (opsional)</th><th className="px-2 py-2 text-right">Stok setelah</th><th className="w-20"></th></tr>
               </thead>
               <tbody>
-                {items.length === 0 ? <tr><td colSpan={8} className="py-10 text-center text-slate-600">Nota masih kosong. Cari barang di sebelah kiri lalu tekan Enter.</td></tr> : items.map((item, index) => {
+                {items.length === 0 ? <tr><td colSpan={8} className="py-10 text-center text-slate-600">Nota masih kosong. Cari barang di kotak pencarian atas lalu tekan Enter.</td></tr> : items.map((item, index) => {
                   const after = item.custom ? 0 : stokSetelah(item.product);
                   const bad = !item.custom && item.jenis === "KELUAR" && after < 0;
                   return (
