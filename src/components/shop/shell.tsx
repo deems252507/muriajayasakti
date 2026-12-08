@@ -395,22 +395,12 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     };
     // Komentar barang: lencana di menu Daftar Sparepart + kartu saat ada Admin lain yang men-tag saya.
     let tagSeen = -1;
-    let dueSeen = -1;
     const tickTag = () => {
       void itemCommentInbox().then((res) => {
         if (!alive) return;
         setTagBadge(res.unread);
         setDueBadge(res.due);
-        // Pengingat: kartu muncul saat pertama dibuka dan setiap jumlah komentar yang perlu dicek bertambah (tanpa bunyi).
-        if (res.due > 0 && (dueSeen < 0 || res.due > dueSeen)) {
-          toast.warning(`${res.due} komentar perlu dicek`, {
-            id: "comment-due",
-            description: "Pengingat jatuh tempo atau komentar sudah lama belum selesai.",
-            duration: 10000,
-            action: { label: "Lihat", onClick: () => window.dispatchEvent(new CustomEvent("mjs-open-inbox", { detail: { tab: "all", status: "due" } })) },
-          });
-        }
-        dueSeen = res.due;
+        // Pengingat jatuh tempo hanya ditandai lewat angka di ikon kotak komentar (tanpa kartu pop-up tiap halaman dimuat).
         const latest = res.latest;
         if (!latest) { if (tagSeen < 0) tagSeen = 0; return; }
         if (tagSeen < 0) { tagSeen = latest.ts; return; }
