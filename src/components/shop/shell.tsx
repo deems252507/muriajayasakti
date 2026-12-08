@@ -848,14 +848,14 @@ export function Field({
 }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block text-xs font-medium tracking-wide text-muted uppercase">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-semibold tracking-wide text-slate-600 uppercase">{label}</span>
       {children}
     </label>
   );
 }
 
 export const inputClass =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-blue-100";
+  "h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base outline-none transition focus:border-accent focus:ring-2 focus:ring-blue-100";
 
 export function PrimaryButton({
   children,
@@ -864,7 +864,7 @@ export function PrimaryButton({
   return (
     <button
       {...props}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-40 ${props.className ?? ""}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-base font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-40 ${props.className ?? ""}`}
     >
       {children}
     </button>

@@ -32,32 +32,32 @@ export function MultiFilter({
         <span className="truncate">{value.length === 0 ? allLabel : value.length <= 2 ? value.join(", ") : `${value.length} ${noun} dipilih`}</span>
         <span className="shrink-0 text-slate-500">▾</span>
       </summary>
-      <div className="absolute left-0 top-12 z-20 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
+      <div className="absolute left-0 top-14 z-20 w-full min-w-[min(360px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
         <div className="space-y-2 border-b border-line bg-white p-3">
           <input
-            className="h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-blue-500"
+            className="h-12 w-full rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-blue-500"
             placeholder={`Cari nama ${noun}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onClick={(e) => e.stopPropagation()}
           />
           <div className="flex gap-2">
-            <button type="button" className="flex-1 rounded-lg border border-line px-3 py-2 text-left text-sm font-bold hover:bg-slate-50" onClick={() => { onChange([]); setSearch(""); }}>
+            <button type="button" className="flex-1 rounded-lg border border-slate-300 px-3 py-3 text-left text-base font-bold hover:bg-slate-50" onClick={() => { onChange([]); setSearch(""); }}>
               ☑ {allLabel}
             </button>
             {value.length > 0 ? (
-              <button type="button" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-danger hover:bg-red-100" onClick={() => onChange([])}>
+              <button type="button" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-base font-bold text-danger hover:bg-red-100" onClick={() => onChange([])}>
                 Hapus semua
               </button>
             ) : null}
           </div>
         </div>
-        <div className="max-h-60 space-y-0.5 overflow-y-auto p-2">
+        <div className="max-h-72 space-y-0.5 overflow-y-auto p-2">
           {ordered.length === 0 ? <p className="px-2 py-4 text-center text-xs text-slate-600">Tidak ada {noun} cocok</p> : null}
           {ordered.map((item) => {
             const checked = selected.has(item.toLowerCase());
             return (
-              <label key={item} className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50 ${checked ? "bg-blue-50 font-semibold text-blue-800" : ""}`}>
+              <label key={item} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-base hover:bg-slate-50 ${checked ? "bg-blue-50 font-semibold text-blue-800" : ""}`}>
                 <input type="checkbox" checked={checked} onChange={(e) => toggle(item, e.target.checked)} />
                 <span>{item}</span>
               </label>
@@ -67,7 +67,7 @@ export function MultiFilter({
         <div className="border-t border-line bg-slate-50 p-3">
           <button
             type="button"
-            className="h-10 w-full rounded-lg bg-slate-800 text-sm font-bold text-white hover:bg-slate-900"
+            className="h-12 w-full rounded-lg bg-slate-800 text-base font-bold text-white hover:bg-slate-900"
             onClick={() => {
               const el = document.getElementById(id) as HTMLDetailsElement | null;
               if (el) el.open = false;

@@ -40,7 +40,7 @@ export function ItemIdentity({ item }: { item: { nama: string; kode: string; par
   );
 }
 
-export function Modal({ title, onClose, children, sheet = false, hero, wide = false }: { title: string; onClose: () => void; children: React.ReactNode; sheet?: boolean; /** Header biru berikon dengan subjudul (dipakai dialog Pindahkan Stok ke Toko). */ hero?: { icon: React.ReactNode; subtitle: string }; wide?: boolean }) {
+export function Modal({ title, onClose, children, sheet = false, hero, wide = false, xl = false }: { title: string; onClose: () => void; children: React.ReactNode; sheet?: boolean; /** Header biru berikon dengan subjudul (dipakai dialog Pindahkan Stok ke Toko). */ hero?: { icon: React.ReactNode; subtitle: string }; wide?: boolean; /** Dialog paling lebar (pilih barang dengan filter). */ xl?: boolean }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -50,7 +50,7 @@ export function Modal({ title, onClose, children, sheet = false, hero, wide = fa
   }, [onClose]);
   return (
     <div className={`fixed inset-0 z-50 grid overflow-y-auto bg-ink/40 ${sheet ? "place-items-end p-0 sm:place-items-center sm:p-4" : "place-items-center p-4"}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full ${wide ? "max-w-2xl" : "max-w-lg"} bg-panel shadow-xl ${hero ? "overflow-hidden" : "p-4"} ${sheet ? "max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:my-6 sm:rounded-2xl" : "my-6 rounded-2xl"}`}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={`w-full ${xl ? "max-w-4xl" : wide ? "max-w-2xl" : "max-w-lg"} bg-panel shadow-xl ${hero ? "overflow-hidden" : "p-4"} ${sheet ? "max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:my-6 sm:rounded-2xl" : "my-6 rounded-2xl"}`}>
         {hero ? (
           <div className="flex items-start justify-between gap-3 bg-accent px-4 py-4 text-white sm:px-5">
             <div className="flex min-w-0 items-center gap-3">
@@ -227,18 +227,18 @@ function PickRow({ row, q, onPick }: { row: GudangPickItem; q: string; onPick: (
           onPick();
         }
       }}
-      className={`block w-full cursor-pointer rounded-xl border border-l-4 border-slate-200 bg-white p-3 text-left transition hover:border-accent active:bg-slate-50 ${row.sudahDiGudang ? "border-l-emerald-500" : "border-l-slate-300"}`}
+      className={`block w-full cursor-pointer rounded-xl border border-l-4 border-slate-200 bg-white p-3.5 text-left transition hover:border-accent active:bg-slate-50 ${row.sudahDiGudang ? "border-l-emerald-500" : "border-l-slate-300"}`}
     >
-      <p className="break-words text-[15px] font-extrabold leading-snug text-slate-900">
+      <p className="break-words text-base font-extrabold leading-snug text-slate-900">
         <MarkWords text={row.nama} q={q} />
       </p>
       <div className="mt-1 flex flex-wrap items-center gap-1">
-        {row.merek ? <span className="rounded bg-blue-100 px-1.5 py-px text-[11px] font-bold text-blue-800"><MarkWords text={row.merek} q={q} /></span> : null}
-        {row.kodePajak ? <span className="rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[<MarkWords text={row.kodePajak} q={q} />]</span> : null}
-        {row.kategori ? <span className="text-[11px] font-semibold text-slate-500"><MarkWords text={row.kategori} q={q} /></span> : null}
-        {row.sudahDiGudang ? <span className="rounded-full bg-emerald-100 px-2 py-px text-[10px] font-bold text-emerald-800">Sudah di gudang</span> : null}
+        {row.merek ? <span className="rounded bg-blue-100 px-1.5 py-px text-xs font-bold text-blue-800"><MarkWords text={row.merek} q={q} /></span> : null}
+        {row.kodePajak ? <span className="rounded bg-slate-200 px-1.5 py-px font-mono text-xs font-bold text-slate-800">[<MarkWords text={row.kodePajak} q={q} />]</span> : null}
+        {row.kategori ? <span className="text-xs font-semibold text-slate-500"><MarkWords text={row.kategori} q={q} /></span> : null}
+        {row.sudahDiGudang ? <span className="rounded-full bg-emerald-100 px-2 py-px text-xs font-bold text-emerald-800">Sudah di gudang</span> : null}
       </div>
-      <p className="mt-1 break-words font-mono text-xs text-slate-700">
+      <p className="mt-1 break-words font-mono text-sm text-slate-700">
         <span className="font-sans text-slate-500">PN </span>
         <MarkWords text={row.partNumber || row.kode} q={q} />
         {row.partNumbersAlt ? <span className="text-slate-500"> · Alt: <MarkWords text={row.partNumbersAlt} q={q} /></span> : null}
@@ -359,10 +359,10 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
 
   const title = item ? "Tambah stok gudang" : "Tambah barang ke gudang";
   return (
-    <Modal title={title} onClose={onClose} sheet>
+    <Modal title={title} onClose={onClose} sheet xl={!picked}>
       {!picked ? (
         <div>
-          <p className="mb-2 text-xs text-slate-600">Pilih barang dari Daftar Sparepart. Barang yang belum ada di sana ditambahkan dulu di Daftar Sparepart.</p>
+          <p className="mb-3 text-sm text-slate-600">Pilih barang dari Daftar Sparepart. Barang yang belum ada di sana ditambahkan dulu di Daftar Sparepart.</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
@@ -370,22 +370,22 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
                 autoFocus
                 type="search"
                 enterKeyHint="search"
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-base outline-none transition focus:border-accent focus:ring-2 focus:ring-blue-100"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-base outline-none transition focus:border-accent focus:ring-2 focus:ring-blue-100"
                 placeholder="Ketik: nama, part number, kode pajak"
                 aria-label="Cari barang"
                 value={q}
                 onChange={(event) => { setLimit(40); setQ(event.target.value); }}
               />
             </div>
-            <div className="sm:w-56">
-              <KategoriPicker alignRight value={kategori} options={kategoriList} onChange={(next) => { setLimit(40); setKategori(next); }} />
+            <div className="sm:w-64">
+              <KategoriPicker value={kategori} options={kategoriList} onChange={(next) => { setLimit(40); setKategori(next); }} />
             </div>
-            <div className="sm:w-56">
+            <div className="sm:w-64">
               <KategoriPicker alignRight noun="merek" value={merek} options={merekOpsi?.mereks ?? []} extraOption={merekOpsi?.adaTanpaMerek ? "Tanpa Merek" : undefined} onChange={(next) => { setLimit(40); setMerek(next); }} />
             </div>
           </div>
           <ErrorLine text={error} />
-          <p className="mt-2 text-xs font-medium text-slate-500" aria-live="polite">
+          <p className="mt-3 text-sm font-medium text-slate-600" aria-live="polite">
             {searching && results.length === 0
               ? "Memuat..."
               : q.trim()
@@ -394,7 +394,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
                   ? `${results.length}${results.length >= limit ? "+" : ""} barang ${[kategori.length ? `kategori ${kategori.join(", ")}` : "", merek.length ? `merek ${merek.join(", ")}` : ""].filter(Boolean).join(", ")}. Ketuk untuk memilih.`
                   : `${results.length}${results.length >= limit ? "+" : ""} barang, urut kategori. Pilih kategori atau ketik untuk menyaring.`}
           </p>
-          <div className="mt-2 max-h-[55dvh] space-y-2 overflow-y-auto overscroll-contain sm:max-h-[50vh]">
+          <div className="mt-2 max-h-[55dvh] space-y-2 overflow-y-auto overscroll-contain sm:max-h-[56vh]">
             {!searching && results.length === 0 ? <p className="p-3 text-center text-sm text-slate-500">{q.trim() ? "Barang tidak ditemukan di Daftar Sparepart." : "Daftar Sparepart masih kosong."}</p> : null}
             {results.map((row, index) => {
               const showKategori = !q.trim() && kategori.length === 0 && merek.length === 0 && (index === 0 || (results[index - 1].kategori || "").toLowerCase() !== (row.kategori || "").toLowerCase());
@@ -413,10 +413,10 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
                           setKategori([row.kategori]);
                         }
                       }}
-                      className="sticky top-0 z-10 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-extrabold tracking-wide text-blue-900"
+                      className="sticky top-0 z-10 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-extrabold tracking-wide text-blue-900"
                     >
                       <span>{(row.kategori || "TANPA KATEGORI").toUpperCase()}</span>
-                      {row.kategori ? <span className="shrink-0 text-[10px] font-bold text-blue-700">Hanya kategori ini</span> : null}
+                      {row.kategori ? <span className="shrink-0 text-xs font-bold text-blue-700">Hanya kategori ini</span> : null}
                     </div>
                   ) : null}
                   <PickRow row={row} q={q} onPick={() => pick(row)} />

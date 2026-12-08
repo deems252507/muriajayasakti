@@ -91,6 +91,8 @@ function BarangPage() {
   const [form, setForm] = usePersistedState<typeof empty & { stokGudang?: number | null; stokAsal?: number }>("barang:form:data", empty);
   const [useDus, setUseDus] = usePersistedState("barang:form:useDus", false);
   const [open, setOpen] = usePersistedState("barang:form:open", false);
+  // Isi form saat dibuka (pembanding). Draf baru dianggap ada kalau isi form BERBEDA dari ini.
+  const [baseJson, setBaseJson] = usePersistedState("barang:form:base", JSON.stringify(empty));
   const [replaceStock, setReplaceStock] = useState(true);
   const [importing, setImporting] = useState(false);
   const [history, setHistory] = useState<{ item: Product; rows: PriceRow[] | null } | null>(null);
@@ -105,14 +107,19 @@ function BarangPage() {
   useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setPage(1); setQ(t.label); });
 
   // Isian form yang belum disimpan (draf) bertahan walau form ditutup; tidak dibuang saat tombol Tambah/Ubah diklik.
-  const hasDraft = JSON.stringify(form) !== JSON.stringify(empty);
+  const hasDraft = JSON.stringify(form) !== baseJson;
   async function openForm(next: typeof form, dus: boolean) {
     if (hasDraft) {
       if (form.id && form.id === next.id) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
       if (!next.id && !form.id) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
       if (!(await confirmDialog("Ada draf barang yang belum disimpan. Lanjutkan akan menimpa draf tersebut.", { title: "Timpa draf?", confirmText: "Ya, timpa draf", danger: true }))) return;
     }
-    setForm(next); setUseDus(dus); setOpen(true);
+    setBaseJson(JSON.stringify(next)); setForm(next); setUseDus(dus); setOpen(true);
+  }
+  // Batal/tutup: kalau tidak ada yang diubah, form dikosongkan lagi (bukan draf). Kalau ada perubahan, isian disimpan sebagai draf.
+  function closeForm() {
+    setOpen(false);
+    if (JSON.stringify(form) === baseJson) { setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false); }
   }
 
   function openHistory(item: Product) {
@@ -432,7 +439,7 @@ function BarangPage() {
       {open ? (
         <div className="fixed inset-0 z-50 grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-4">
           <form
-            className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-4 sm:max-w-xl sm:rounded-2xl"
+            className="max-h-[92dvh] w-full max-w-full overflow-x-hidden overflow-y-auto rounded-t-2xl bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-3xl sm:rounded-2xl sm:p-8"
             onSubmit={(event) => {
               event.preventDefault();
               if (useDus && (!form.satuanAlt.trim() || form.isiSatuanAlt <= 0)) {
@@ -441,12 +448,12 @@ function BarangPage() {
               }
               const payload = useDus ? form : { ...form, satuanAlt: "", isiSatuanAlt: 0, hargaJualAlt: 0 };
               void saveProduct({ data: payload })
-                .then(() => { setOpen(false); setForm(empty); setUseDus(false); toast.success(form.id ? "Barang berhasil diubah" : "Barang berhasil ditambahkan", { description: `${form.nama}${form.partNumber ? ` · ${form.partNumber}` : ""}` }); load(); })
+                .then(() => { setOpen(false); setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false); toast.success(form.id ? "Barang berhasil diubah" : "Barang berhasil ditambahkan", { description: `${form.nama}${form.partNumber ? ` · ${form.partNumber}` : ""}` }); load(); })
                 .catch((error: Error) => toast.error(error.message));
             }}
           >
-            <h2 className="text-lg font-semibold">{form.id ? "Ubah barang" : "Barang baru"}</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <h2 className="text-xl font-bold sm:text-2xl">{form.id ? "Ubah barang" : "Barang baru"}</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-5">
               <Field label="Nama"><input className={inputClass} value={form.nama} onChange={(e) => {
                 const nama = e.target.value;
                 const pack = packFromName(nama);
@@ -471,7 +478,7 @@ function BarangPage() {
                   </Field>
                   <Field label={`Stok toko (${form.satuan || "Pcs"})`}><input className={`${inputClass} num`} value={form.stok} onChange={(e) => setForm({ ...form, stok: Number(e.target.value) || 0 })} /></Field>
                   {form.stokAsal != null && form.stok !== form.stokAsal ? (
-                    <p className="sm:col-span-2 -mt-1 text-[11px] font-medium text-amber-700">Stok toko diubah dari {form.stokAsal.toLocaleString("id-ID")} menjadi {form.stok.toLocaleString("id-ID")} dan akan tercatat di riwayat aktivitas. Stok gudang tidak ikut berubah.</p>
+                    <p className="sm:col-span-2 -mt-1 text-xs font-medium text-amber-700">Stok toko diubah dari {form.stokAsal.toLocaleString("id-ID")} menjadi {form.stok.toLocaleString("id-ID")} dan akan tercatat di riwayat aktivitas. Stok gudang tidak ikut berubah.</p>
                   ) : null}
                 </>
               ) : (
@@ -481,14 +488,14 @@ function BarangPage() {
               <Field label="Harga beli"><input className={`${inputClass} num`} value={grouped(form.hargaBeli)} onChange={(e) => setForm({ ...form, hargaBeli: digits(e.target.value) })} /></Field>
               <Field label={`Harga jual per ${form.satuan || "Pcs"}`}><input className={`${inputClass} num`} value={grouped(form.hargaJual)} onChange={(e) => setForm({ ...form, hargaJual: digits(e.target.value) })} /></Field>
             </div>
-            <div className="mt-4 rounded-xl border border-line p-3">
-              <p className="text-sm font-bold">Satuan jual</p>
-              <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+            <div className="mt-5 rounded-xl border border-line p-3 sm:p-4">
+              <p className="text-base font-bold">Satuan jual</p>
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 [&>button]:min-h-12 [&>button]:text-base">
                 <button type="button" className={`${!useDus ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-300" : "bg-transparent text-slate-500"}`} onClick={() => setUseDus(false)}>Satu satuan</button>
                 <button type="button" className={`${useDus ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-300" : "bg-transparent text-slate-500"}`} onClick={() => { setUseDus(true); setForm((prev) => ({ ...prev, satuanAlt: prev.satuanAlt || "Dus" })); }}>Dua satuan</button>
               </div>
-              {!useDus ? <p className="mt-2 text-xs text-slate-600">Barang ini hanya dijual per {form.satuan || "Pcs"}. Stok yang diisi adalah jumlah {form.satuan || "Pcs"}.</p> : (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {!useDus ? <p className="mt-2 text-sm text-slate-600">Barang ini hanya dijual per {form.satuan || "Pcs"}. Stok yang diisi adalah jumlah {form.satuan || "Pcs"}.</p> : (
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
                   <Field label="Nama satuan"><input className={inputClass} value={form.satuanAlt} onChange={(e) => setForm({ ...form, satuanAlt: e.target.value })} placeholder="Dus" /></Field>
                   <Field label={`Isi 1 ${form.satuanAlt || "dus"} (berapa ${form.satuan || "pcs"})`}><input className={`${inputClass} num`} value={form.isiSatuanAlt || ""} onChange={(e) => setForm({ ...form, isiSatuanAlt: Number(e.target.value) || 0 })} placeholder="12" /></Field>
                   <Field label={`Harga jual 1 ${form.satuanAlt || "dus"}`}><input className={`${inputClass} num`} value={grouped(form.hargaJualAlt)} onChange={(e) => setForm({ ...form, hargaJualAlt: digits(e.target.value) })} /></Field>
@@ -500,7 +507,7 @@ function BarangPage() {
                 </div>
               )}
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-x-5">
               <Field label="Status pajak">
                 <select className={inputClass} value={form.pajakStatus} onChange={(e) => setForm({ ...form, pajakStatus: e.target.value })}>
                   <option>Non Pajak</option>
@@ -509,8 +516,8 @@ function BarangPage() {
               </Field>
               <Field label="Kode pajak"><input className={inputClass} disabled={form.pajakStatus !== "Pajak"} value={form.kodePajak} onChange={(e) => setForm({ ...form, kodePajak: e.target.value })} /></Field>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="h-11 px-3" onClick={() => setOpen(false)}>Batal</button>
+            <div className="mt-6 flex justify-end gap-3">
+              <button type="button" className="h-12 rounded-xl px-5 text-base font-semibold" onClick={closeForm}>Batal</button>
               <PrimaryButton type="submit">Simpan</PrimaryButton>
             </div>
           </form>

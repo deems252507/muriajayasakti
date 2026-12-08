@@ -7,11 +7,11 @@ const HOUR = 60 * 60 * 1000;
  * Draf pekerjaan (keranjang kasir, transaksi manual, semua form Tambah/Ubah) disimpan di localStorage, bukan sessionStorage,
  * supaya tetap ada setelah browser tertutup, komputer mati mendadak, atau sesi login habis. Syaratnya:
  *  - dipisah per akun (kasir lain yang masuk di komputer yang sama tidak melihat draf orang lain),
- *  - dibuang otomatis kalau tidak disentuh melebihi batas umur (kasir/manual 12 jam, form 7 hari), supaya draf kemarin tidak muncul lagi.
+ *  - dibuang otomatis kalau tidak disentuh melebihi batas umur (kasir/manual 7 hari, form 14 hari), supaya draf kemarin tidak muncul lagi.
  * Sisanya (kolom cari, filter, halaman) tetap per tab di sessionStorage.
  */
 function draftTtl(key: string): number {
-  if (/^(kasir|manual):/.test(key)) return 12 * HOUR;
+  if (/^(kasir|manual):/.test(key)) return 7 * 24 * HOUR;
   if (key.includes(":form:") || key.includes(":draft:")) return 14 * 24 * HOUR;
   return 0;
 }
@@ -228,6 +228,14 @@ export function draftRoutes(): string[] {
     return !!v && typeof v.nama === "string" && v.nama.trim().length > 0;
   };
   const has = (key: string) => readPersisted<unknown>(key) != null;
+  // Form Tambah/Ubah: draf hanya kalau isinya benar-benar berbeda dari saat form dibuka, dan jendelanya sudah ditutup.
+  const changed = (dataKey: string, baseKey: string, openKey: string, empty: string) => {
+    if (readPersisted<boolean>(openKey) === true) return false;
+    const v = readPersisted<unknown>(dataKey);
+    if (v == null) return false;
+    const base = readPersisted<string>(baseKey) ?? empty;
+    return JSON.stringify(v) !== base;
+  };
   const out: string[] = [];
   if (filled("kas:form:kasAwal") || filled("kas:form:counted") || filled("kas:form:jumlah") || filled("kas:form:keluarJumlah") || filled("kas:form:ket") || filled("kas:form:keluarKet")) out.push("/kas");
   if (filled("retur-jual:form:lines") || filled("retur-jual:form:exchange")) out.push("/retur");
@@ -238,8 +246,8 @@ export function draftRoutes(): string[] {
   if (filled("pemasok:form:items") || filled("pemasok:form:invoiceNo") || filled("retur:form:items")) out.push("/pemasok");
   if (filled("manual:items")) out.push("/manual");
   if (filled("kasir:cart") || listDrafts("kasir:draft:").length > 0) out.push("/kasir");
-  if (named("barang:form:data")) out.push("/barang");
-  if (named("mitra:form:data")) out.push("/mitra");
+  if (named("barang:form:data") && changed("barang:form:data", "barang:form:base", "barang:form:open", "")) out.push("/barang");
+  if (named("mitra:form:data") && changed("mitra:form:data", "mitra:form:base", "mitra:form:open", "")) out.push("/mitra");
   return out;
 }
 

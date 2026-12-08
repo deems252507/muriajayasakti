@@ -32,13 +32,14 @@ function MitraPage() {
   const [form, setForm] = usePersistedState("mitra:form:data", emptyForm("Pelanggan"));
   const [open, setOpen] = usePersistedState("mitra:form:open", false);
   // Draf: form yang ditutup tanpa Simpan tetap diingat; tombol Tambah/Edit tidak menimpanya diam-diam.
-  const hasDraft = !!(form.nama.trim() || form.telp.trim() || form.alamat.trim());
+  const [baseJson, setBaseJson] = usePersistedState("mitra:form:base", JSON.stringify(emptyForm("Pelanggan")));
+  const hasDraft = JSON.stringify(form) !== baseJson && !!(form.nama.trim() || form.telp.trim() || form.alamat.trim());
   async function openForm(next: typeof form) {
     if (hasDraft) {
       if ((form.id ?? null) === (next.id ?? null)) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
       if (!(await confirmDialog("Ada draf data mitra yang belum disimpan. Lanjutkan akan menimpa draf tersebut.", { title: "Timpa draf?", confirmText: "Ya, timpa draf", danger: true }))) return;
     }
-    setForm(next); setOpen(true);
+    setBaseJson(JSON.stringify(next)); setForm(next); setOpen(true);
   }
   const { q: qParam, tab: tabParam } = Route.useSearch();
   useEffect(() => { if (qParam) { if (tabParam) setTab(tabParam); setQ(qParam); } }, [qParam, tabParam, setTab, setQ]);
