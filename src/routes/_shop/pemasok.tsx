@@ -620,7 +620,7 @@ function PemasokPage() {
                 <Field label="Keterangan"><input className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Opsional" /></Field>
               </div>
 
-              <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(400px,440px)_minmax(0,1fr)]">
+              <div className="mt-5 grid gap-5">
                 <section className="rounded-xl border border-line bg-slate-50 p-4">
                   <h4 className="text-base font-extrabold">1. Cari & Tambah Barang</h4>
                   <input
@@ -635,9 +635,9 @@ function PemasokPage() {
                       else if (e.key === "Enter" && hits[activeHit]) { e.preventDefault(); addProduct(hits[activeHit]); }
                     }}
                   />
-                  <BarangFilterBar filter={barangFilter} stack />
+                  <BarangFilterBar filter={barangFilter} />
                   <p className="mt-2 text-xs text-muted">Tips: panah atas/bawah untuk memilih, Enter untuk menambah. Kursor langsung pindah ke kolom Qty.</p>
-                  <div className="mt-3 max-h-[52vh] overflow-y-auto rounded-lg border border-line bg-white">
+                  <div className="mt-3 max-h-[34vh] overflow-y-auto rounded-lg border border-line bg-white">
                     {!productQ.trim() && !fAda ? <p className="px-3 py-6 text-center text-sm text-muted">Hasil pencarian muncul di sini. Pilih kategori / merek untuk menyaring.</p> : null}
                     {(productQ.trim() || fAda) && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted">Barang tidak ditemukan.</p> : null}
                     {hits.map((product, index) => (
@@ -676,7 +676,7 @@ function PemasokPage() {
                     <span className="text-xs text-muted">Harga jual = harga beli + persen, dibulatkan ke ribuan terdekat. Tiap barang tetap bisa diubah sendiri.</span>
                   </div>
                   <div className="no-row-hover mt-3 max-h-[60vh] overflow-auto rounded-lg border border-line">
-                    <table className="w-full min-w-[1100px] text-sm">
+                    <table className="w-full text-sm">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
                         <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga Beli</th><th className="px-2 py-2 text-center">Diskon</th><th className="px-2 py-2 text-center">Persen Jual</th><th className="px-2 py-2 text-right">Harga Jual</th><th className="px-2 py-2 text-right">Subtotal</th><th className="w-20"></th></tr>
                       </thead>
@@ -701,7 +701,7 @@ function PemasokPage() {
                             <td className="px-2">
                               <input
                                 ref={(el) => { cellRefs.current[`q-${item.key}`] = el; }}
-                                className="num h-12 w-24 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
+                                className="num h-12 w-20 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
                                 inputMode="numeric"
                                 value={item.qty}
                                 onFocus={(e) => e.target.select()}
@@ -712,7 +712,7 @@ function PemasokPage() {
                             <td className="px-2">
                               <input
                                 ref={(el) => { cellRefs.current[`h-${item.key}`] = el; }}
-                                className="num h-12 w-36 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
+                                className="num h-12 w-32 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
                                 inputMode="decimal"
                                 title="Boleh memakai koma, mis. 1.293.513,51"
                                 value={item.hargaText ?? tampilDesimal(item.hargaBeli, 4)}
@@ -728,7 +728,7 @@ function PemasokPage() {
                                   <div className="flex items-center justify-center gap-1">
                                     <input
                                       ref={(el) => { cellRefs.current[`d-${item.key}`] = el; }}
-                                      className={`num h-12 ${mode === "rp" ? "w-32 text-right" : "w-24 text-center"} rounded-lg border border-line text-base selection:bg-amber-200 selection:text-slate-900`}
+                                      className={`num h-12 ${mode === "rp" ? "w-28 text-right" : "w-20 text-center"} rounded-lg border border-line text-base selection:bg-amber-200 selection:text-slate-900`}
                                       inputMode="decimal"
                                       placeholder="0"
                                       title={mode === "rp" ? "Diskon baris ini dalam rupiah (total)" : "Diskon baris ini dalam persen"}
@@ -743,10 +743,15 @@ function PemasokPage() {
                                         });
                                       }}
                                     />
-                                    <span className="inline-flex h-12 shrink-0 overflow-hidden rounded-lg border border-line text-sm font-bold">
-                                      <button type="button" aria-pressed={mode === "persen"} title="Diskon dalam persen" className={`w-9 ${mode === "persen" ? "bg-slate-800 text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`} onClick={() => patchItem(index, (row) => ({ ...row, diskonSumber: "persen" }))}>%</button>
-                                      <button type="button" aria-pressed={mode === "rp"} title="Diskon dalam rupiah" className={`w-9 border-l border-line ${mode === "rp" ? "bg-slate-800 text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`} onClick={() => patchItem(index, (row) => ({ ...row, diskonSumber: "rp" }))}>Rp</button>
-                                    </span>
+                                    <button
+                                      type="button"
+                                      title={mode === "rp" ? "Diskon dalam Rupiah. Klik untuk ganti ke Persen (%)" : "Diskon dalam Persen. Klik untuk ganti ke Rupiah (Rp)"}
+                                      aria-label={mode === "rp" ? "Diskon dalam Rupiah, klik untuk ganti ke persen" : "Diskon dalam persen, klik untuk ganti ke rupiah"}
+                                      className="flex h-12 w-14 shrink-0 items-center justify-center gap-1 rounded-lg border border-blue-300 bg-blue-50 text-sm font-extrabold text-blue-800 hover:bg-blue-100"
+                                      onClick={() => patchItem(index, (row) => ({ ...row, diskonSumber: mode === "rp" ? "persen" : "rp" }))}
+                                    >
+                                      {mode === "rp" ? "Rp" : "%"}<span aria-hidden="true" className="text-xs font-bold text-blue-500">⇄</span>
+                                    </button>
                                   </div>
                                 );
                               })()}
@@ -755,7 +760,7 @@ function PemasokPage() {
                               <div className="flex items-center justify-center gap-1">
                                 <input
                                   ref={(el) => { cellRefs.current[`m-${item.key}`] = el; }}
-                                  className="num h-12 w-20 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
+                                  className="num h-12 w-16 rounded-lg border border-line text-center text-base selection:bg-amber-200 selection:text-slate-900"
                                   inputMode="decimal"
                                   placeholder="0"
                                   value={item.markup}
@@ -769,7 +774,7 @@ function PemasokPage() {
                             <td className="px-2">
                               <input
                                 ref={(el) => { cellRefs.current[`j-${item.key}`] = el; }}
-                                className="num h-12 w-36 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
+                                className="num h-12 w-32 rounded-lg border border-line text-right text-base selection:bg-amber-200 selection:text-slate-900"
                                 inputMode="numeric"
                                 placeholder="Tetap"
                                 title="Kosong = harga jual barang tidak diubah"
