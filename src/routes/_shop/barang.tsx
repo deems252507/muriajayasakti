@@ -17,7 +17,7 @@ import { CommentButton, useCommentFinder, useComments } from "@/components/shop/
 import { digits, grouped, packFromName, rupiah } from "@/lib/shop/format";
 import { buildSheetChanges, type SheetChanges } from "@/lib/shop/sheet-export";
 import { SheetSyncDialog } from "@/components/shop/sheet-sync-dialog";
-import { LABEL_DEFAULTS, cleanLabelOptions, labelAdaIsi, type LabelFields, type LabelOptions } from "@/lib/shop/label-settings";
+import { LABEL_DEFAULTS, cleanLabelOptions, labelAdaIsi, labelStyleCss, type LabelFields, type LabelOptions } from "@/lib/shop/label-settings";
 import { shopBrand } from "@/lib/shop/print";
 import type { Product } from "@/lib/shop/types";
 import { draftChanges } from "@/lib/shop/barang-draft";
@@ -714,13 +714,14 @@ async function printBarcode(item: Product, opt: LabelOptions) {
     toast.error(item.satuanAlt ? "Tidak ada label yang diaktifkan. Atur di Pengaturan > Label Barcode." : "Label Pcs tidak diaktifkan dan barang ini tidak punya Dus. Atur di Pengaturan > Label Barcode.");
     return;
   }
+  const g = opt.gaya;
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const JsBarcode = plan.some((p) => p.f.barcode) ? (await import("jsbarcode")).default : null;
   /** Barcode dibuat memenuhi lebar label (viewBox) supaya tajam dan rapi di kertas berapa pun. */
   const make = (code: string, tampilKode: boolean) => {
     if (!JsBarcode) return "";
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    JsBarcode(svg, code, { format: "CODE128", width: 2, height: 54, displayValue: tampilKode, fontSize: 15, textMargin: 2, font: "Consolas, 'Courier New', monospace", margin: 6 });
+    JsBarcode(svg, code, { format: "CODE128", width: g.barTebal, height: 54, displayValue: tampilKode, fontSize: g.kodeBarcode.ukuran, fontOptions: g.kodeBarcode.tebal >= 600 ? "bold" : "", textMargin: 2, font: "Consolas, 'Courier New', monospace", margin: 6 });
     const w = parseFloat(svg.getAttribute("width") ?? "") || 0;
     const h = parseFloat(svg.getAttribute("height") ?? "") || 0;
     if (w && h) svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
@@ -731,15 +732,16 @@ async function printBarcode(item: Product, opt: LabelOptions) {
     return svg.outerHTML;
   };
   const label = ({ f, code, harga, satuan }: (typeof plan)[number]) => {
-    const sub = [f.merek && item.merek, f.partNumber && (item.partNumber ? `PN ${item.partNumber}` : "")].filter(Boolean).join("  ·  ");
+    const subParts = [f.merek && item.merek, f.partNumber && (item.partNumber ? `PN ${item.partNumber}` : "")].filter(Boolean) as string[];
+    const sub = g.subPisah ? subParts.map((t) => `<div class="sub">${esc(t)}</div>`).join("") : subParts.length ? `<div class="sub">${esc(subParts.join("  ·  "))}</div>` : "";
     const pajak = f.kodePajak && item.kodePajak ? `<span class="pajak">${esc(item.kodePajak)}</span>` : "";
-    const head = (f.nama ? `<div class="nama">${esc(item.nama)}</div>` : "") + (sub ? `<div class="sub">${esc(sub)}</div>` : "") + (pajak ? `<div class="meta">${pajak}</div>` : "");
+    const head = (f.nama ? `<div class="nama">${esc(item.nama)}</div>` : "") + sub + (pajak ? `<div class="meta">${pajak}</div>` : "");
     const price = f.harga ? `<div class="harga"><span class="rp">Rp</span>${esc(rupiah(harga).replace(/^Rp\s*/, ""))}<span class="satuan">/ ${esc(satuan)}</span></div>` : "";
     return `<section class="label">${head ? `<div class="head">${head}</div>` : ""}${f.barcode ? `<div class="bar">${make(code, f.kodeBarcode)}</div>` : ""}${price}</section>`;
   };
   const labels = plan.map(label);
   const u = opt.ukuran;
-  const data = JSON.stringify({ labels, ukuran: u }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ labels, ukuran: u, barTinggi: g.barTinggi }).replace(/</g, "\\u003c");
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Label ${esc(item.nama)}</title>
   <style id="pg"></style>
   <style>
@@ -757,19 +759,19 @@ async function printBarcode(item: Product, opt: LabelOptions) {
     .label { width: var(--w); background: #fff; padding: max(.8mm, calc(3.5mm * var(--s))) max(1mm, calc(4mm * var(--s))); text-align: center; border-radius: 2mm; box-shadow: 0 1px 4px rgba(0,0,0,.18); break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
     .label.kotak { border: .35mm solid #111; box-shadow: none; }
     .head { padding-bottom: calc(1.6mm * var(--s)); }
-    .nama { font-size: calc(14px * var(--s)); font-weight: 800; line-height: 1.22; letter-spacing: .1px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .sub { margin-top: 1mm; font-size: calc(10.5px * var(--s)); line-height: 1.3; color: #374151; }
+    .nama { line-height: 1.22; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+    .sub { margin-top: 1mm; line-height: 1.3; }
     .meta { margin-top: 1.2mm; }
-    .pajak { display: inline-block; padding: .2mm 2mm; border: .3mm solid #111; border-radius: 1mm; font: 700 calc(10px * var(--s)) Consolas, "Courier New", monospace; letter-spacing: .4px; }
+    .pajak { display: inline-block; padding: .2mm 2mm; border: .3mm solid #111; border-radius: 1mm; }
     .bar { padding-top: .5mm; min-height: 0; }
     .bar svg { max-height: var(--bar) !important; }
-    .harga { font-size: calc(22px * var(--s)); font-weight: 800; line-height: 1.1; letter-spacing: .2px; }
+    .harga { line-height: 1.1; }
     .harga:not(:first-child) { margin-top: 1mm; padding-top: calc(1.4mm * var(--s)); border-top: .3mm solid #111; }
     .head:last-child { padding-bottom: 0; }
     .label > .bar:first-child { padding-top: 0; }
-    .label > .head:only-child .nama:only-child { font-size: calc(16px * var(--s)); }
-    .harga .rp { margin-right: 1mm; font-size: calc(13px * var(--s)); font-weight: 700; }
-    .harga .satuan { margin-left: 1.5mm; font-size: calc(10.5px * var(--s)); font-weight: 600; color: #4b5563; }
+    .harga .rp { margin-right: 1mm; }
+    .harga .satuan { margin-left: 1.5mm; }
+    ${labelStyleCss(g)}
     @media print {
       body { background: #fff; }
       .bar-top { display: none; }
@@ -806,7 +808,7 @@ async function printBarcode(item: Product, opt: LabelOptions) {
         var root = document.documentElement.style;
         root.setProperty("--s", String(s / 100));
         root.setProperty("--w", w + "mm");
-        root.setProperty("--bar", (h > 0 ? Math.max(6, h * 0.38) : 20 * s / 100) + "mm");
+        root.setProperty("--bar", (h > 0 ? Math.max(6, h * 0.38) : 20 * s / 100) * D.barTinggi / 20 + "mm");
         // Tinggi diisi: kertas dicetak persis seukuran label (cocok untuk printer label). Kosong/0: kertas ikut printer, label di tengah.
         if (m === "kertas") {
           // Printer biasa (A4): label berjajar memenuhi kertas, pindah baris/halaman otomatis.

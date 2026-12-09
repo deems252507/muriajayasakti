@@ -233,7 +233,7 @@ export const getLabelBarcode = createServerFn({ method: "GET" }).handler(async (
 });
 
 export const saveLabelBarcode = createServerFn({ method: "POST" })
-  .validator((input: LabelOptions) => ({ pcs: input?.pcs, dus: input?.dus, ukuran: input?.ukuran }))
+  .validator((input: LabelOptions) => ({ pcs: input?.pcs, dus: input?.dus, ukuran: input?.ukuran, gaya: input?.gaya }))
   .handler(async ({ data }) => {
     const { saveLabelBarcode: run } = await import("./logic.server");
     return run(data);
