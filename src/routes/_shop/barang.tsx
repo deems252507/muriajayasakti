@@ -557,7 +557,7 @@ function BarangPage() {
   );
 }
 
-type PriceRow = { tanggal: string; hargaBeli: number; hargaJual: number; hargaJualAlt: number; awal: boolean; sumber?: { tipe: "pemasok" | "manual"; invoiceNo: string; supplierName: string; supplierId: number | null; diubah: boolean; tersedia: boolean } | null };
+type PriceRow = { tanggal: string; hargaBeli: number; hargaJual: number; hargaJualAlt: number; awal: boolean; sumber?: { tipe: "pemasok" | "manual" | "opname"; oleh?: string; invoiceNo: string; supplierName: string; supplierId: number | null; diubah: boolean; tersedia: boolean } | null };
 
 function dateOnly(iso: string) {
   const d = new Date(iso);
@@ -635,6 +635,11 @@ function PriceHistoryModal({ item, rows, showBeli, showSumber, onGoInvoice, onCl
                               ) : <span className="font-mono font-bold">{row.sumber.invoiceNo}</span>}
                             </span>
                             {!row.sumber.tersedia ? <span className="block text-xs font-semibold text-slate-600">(penerimaan sudah dihapus)</span> : null}
+                          </>
+                        ) : row.sumber?.tipe === "opname" ? (
+                          <>
+                            <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-muted">Stok Opname</span>
+                            <span className="block font-semibold">Diubah saat cek stok{row.sumber.oleh ? ` oleh ${row.sumber.oleh}` : ""}</span>
                           </>
                         ) : row.sumber?.tipe === "manual" ? <span className="text-muted">Perubahan manual</span> : <span className="text-muted">-</span>}
                       </td>

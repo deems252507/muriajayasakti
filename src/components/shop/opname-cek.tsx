@@ -5,12 +5,12 @@ import { confirmDialog } from "@/lib/confirm";
 import { usePersistedState } from "@/lib/persist";
 import { opnameDraftConfirm, opnameDraftDelete, opnameDraftSave, opnameGetItem, opnameNext, opnameReset, opnameSave, opnameSettings } from "@/lib/shop/api";
 import type { OpnameDraftEntry, OpnameItem, OpnameLog, OpnameSaveResult } from "@/lib/shop/types";
+import { HargaJualEditor } from "@/components/shop/opname-harga";
 import {
   HASIL_LABEL,
   draftEntryText,
   umurHari,
   HasilBadge,
-  HargaJual,
   ItemTitle,
   MetaLine,
   StatusBadge,
@@ -410,7 +410,7 @@ export function OpnameCek({
                 {dusText(item, expected) ? <p className="mt-0.5 text-[11px] font-medium text-blue-700">= {dusText(item, expected)}</p> : null}
               </div>
             </div>
-            <HargaJual item={item} className="mt-3" />
+            <HargaJualEditor key={item.id} productId={item.id} item={item} canEdit={canSave} className="mt-3" onSaved={(harga) => setData((cur) => (cur ? { ...cur, item: { ...cur.item, ...harga } } : cur))} />
           </section>
 
           <section className={`rounded-xl border p-3 text-sm ${TONE[itemTone(item)].panel}`}>

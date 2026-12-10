@@ -584,6 +584,28 @@ export async function getSalesTrend(data: { days?: number } | undefined) {
   return { days, series: rows.map((row) => ({ date: String(row.d), total: Number(row.n ?? 0) })) };
 }
 
+export async function opnameUbahHarga(data: { productId: number; hargaJual: number; hargaJualAlt: number; lamaJual: number; lamaJualAlt: number }) {
+  const me = await requireStaff();
+  assertAdmin(me);
+  const valid = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (![data.productId, data.hargaJual, data.hargaJualAlt, data.lamaJual, data.lamaJualAlt].every(valid) || data.productId <= 0 || data.hargaJual <= 0) {
+    throw new Error("Harga jual tidak valid.");
+  }
+  const db = await sql();
+  try {
+    const [row] = await db.query<{ r: unknown }>(`select shop_set_harga_opname($1::jsonb) as r`, [JSON.stringify({ ...data, actorName: me.name })]);
+    const r = (typeof row?.r === "string" ? JSON.parse(row.r) : row?.r) as { kode: string; nama: string };
+    const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+    const changes: string[] = [];
+    if (data.lamaJual !== data.hargaJual) changes.push(`harga jual ${rp(data.lamaJual)} → ${rp(data.hargaJual)}`);
+    if (data.lamaJualAlt !== data.hargaJualAlt) changes.push(`harga jual dus ${rp(data.lamaJualAlt)} → ${rp(data.hargaJualAlt)}`);
+    if (changes.length) await audit(me, `Stok Opname ${r.kode} ${r.nama} — ${changes.join("; ")}`);
+    return { ok: true as const };
+  } catch (error) {
+    throw new Error(cleanError(error));
+  }
+}
+
 export async function listPriceHistory(data: any) {
   // Staf juga boleh melihat riwayat harga jual; harga beli tetap disembunyikan untuk Staf dan Kasir.
   const me = await requireStaffAny();
@@ -593,7 +615,7 @@ export async function listPriceHistory(data: any) {
   const rows = await db.query<Record<string, unknown>>(
     // Sumber perubahan dicatat trigger lewat receipt_id (penerimaan pemasok baru maupun hasil "Ubah").
     // Nama pemasok & invoice terkini diambil dari penerimaan; kalau penerimaan sudah dihapus, pakai salinan saat itu.
-    `select h.tanggal, h.harga_beli, h.harga_jual, h.harga_jual_alt, h.awal, h.receipt_edit,
+    `select h.tanggal, h.harga_beli, h.harga_jual, h.harga_jual_alt, h.awal, h.receipt_edit, h.sumber, h.diubah_oleh,
             h.receipt_id, coalesce(r.invoice_no, h.receipt_invoice) as invoice_no,
             coalesce(p.nama, h.receipt_supplier) as supplier_name, r.supplier_id
      from product_price_history h
@@ -617,7 +639,7 @@ export async function listPriceHistory(data: any) {
           // Penerimaan sudah dihapus: tampilkan teks saja, tanpa link.
           tersedia: row.receipt_id != null,
         }
-      : { tipe: "manual" as const, invoiceNo: "", supplierName: "", supplierId: null, diubah: false, tersedia: false },
+      : { tipe: row.sumber === "opname" ? ("opname" as const) : ("manual" as const), invoiceNo: "", supplierName: "", supplierId: null, diubah: false, tersedia: false, oleh: String(row.diubah_oleh ?? "") },
     tanggal: row.tanggal ? new Date(String(row.tanggal)).toISOString() : "",
     hargaBeli: showBeli ? Number(row.harga_beli ?? 0) : 0,
     hargaJual: Number(row.harga_jual ?? 0),

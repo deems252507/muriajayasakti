@@ -231,7 +231,7 @@ export function OpnameGudang({ canSave, seed, onGoToko }: { canSave: boolean; se
                       <th className={th}>Nama Barang</th>
                       <th className={`${th} hidden 2xl:table-cell`}>Kategori</th>
                       <th className={th}>Part Number</th>
-                      <th className={`${th} text-right !bg-emerald-700 !text-white`}>Harga Jual</th>
+                      <th className={`${th} text-center !bg-emerald-700 !text-white`}>Harga Jual</th>
                       <th className={`${th} text-center !bg-amber-600 !text-white`}>Stok Gudang</th>
                       <th className={`${th} text-center !bg-amber-600 !text-white`}>Stok Fisik</th>
                       <th className={`${th} text-center !bg-amber-600 !text-white`}>Selisih</th>
@@ -254,7 +254,7 @@ export function OpnameGudang({ canSave, seed, onGoToko }: { canSave: boolean; se
                           </td>
                           <td className={`${td} hidden text-xs font-semibold text-slate-700 2xl:table-cell`}><MarkWords text={item.kategori || "-"} q={dq} /></td>
                           <td className={`${td} font-mono text-xs`}><MarkWords text={item.partNumber || item.kode || "-"} q={dq} /></td>
-                          <td className={`${td} whitespace-nowrap bg-emerald-50/60 text-right`}><HargaJual item={item} variant="cell" /></td>
+                          <td className={`${td} whitespace-nowrap bg-emerald-50/60 text-center`}><HargaJual item={item} variant="cell" /></td>
                           <td className={`${td} whitespace-nowrap bg-amber-50 text-center`}><QtyDus item={item} value={item.stokGudang} /></td>
                           <td className={`${td} whitespace-nowrap bg-amber-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameFisik ?? 0} /> : "-"}</td>
                           <td className={`${td} whitespace-nowrap bg-amber-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameSelisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.opnameSelisih)} /> : "-"}</td>

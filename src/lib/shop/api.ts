@@ -82,6 +82,20 @@ export const listPriceHistory = createServerFn({ method: "GET" })
     return run(data);
   });
 
+/** Ubah harga jual dari halaman pengecekan Stok Opname (hanya Admin). */
+export const opnameUbahHarga = createServerFn({ method: "POST" })
+  .validator((input: { productId: number; hargaJual: number; hargaJualAlt: number; lamaJual: number; lamaJualAlt: number }) => ({
+    productId: Number(input?.productId),
+    hargaJual: Number(input?.hargaJual),
+    hargaJualAlt: Number(input?.hargaJualAlt),
+    lamaJual: Number(input?.lamaJual),
+    lamaJualAlt: Number(input?.lamaJualAlt),
+  }))
+  .handler(async ({ data }) => {
+    const { opnameUbahHarga: run } = await import("./logic.server");
+    return run(data);
+  });
+
 export const listProductSuppliers = createServerFn({ method: "GET" })
   .validator((input: { productId: number }) => ({ productId: Number(input?.productId) }))
   .handler(async ({ data }) => {
