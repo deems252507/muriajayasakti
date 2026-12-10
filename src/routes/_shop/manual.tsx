@@ -1,3 +1,4 @@
+import { useDraf } from "@/components/shop/draf";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -159,6 +160,7 @@ function ManualPage() {
   async function simpan() {
     if (melebihi.length) return toast.error(`Stok ${melebihi[0].product.nama} tidak cukup untuk barang keluar.`);
     if (bonMasalah.length) return toast.error(bonMasalah[0]);
+    if (!(await draf.cek())) return;
     setBusy(true);
     try {
       const res = (await manualNota({
@@ -191,6 +193,13 @@ function ManualPage() {
     }
   }
 
+  const draf = useDraf({
+    jenis: "manual", isi: { items, tanggal, tujuan, ket, bon }, ada: items.length > 0,
+    pasang: (d) => { setItems(d.items); setTanggal(d.tanggal); setTujuan(d.tujuan); setKet(d.ket); setBon(d.bon); },
+    kosong: () => { draf.selesai(); resetAll(); },
+    judul: (d) => `${d.tanggal} · ${d.items.length} barang${d.bon ? " · Bon" : ""}`,
+    baris: (d) => d.items.map((x) => `${x.jenis} ${x.qty} × ${x.product.nama}`),
+  });
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   if (me.role === "Kasir") return <p>Halaman ini untuk Admin.</p>;
 
@@ -200,6 +209,7 @@ function ManualPage() {
   return (
     <div className="space-y-4">
       <Panel>
+        {draf.daftar}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-extrabold">Nota Mutasi Barang (Masuk/Keluar)</h2>
@@ -395,6 +405,7 @@ function ManualPage() {
           </label>
           {bon && bonMasalah.length ? <ul className="mt-2 list-disc rounded-lg bg-amber-50 py-2 pl-7 pr-3 text-sm font-semibold text-amber-800">{bonMasalah.map((m) => <li key={m}>{m}</li>)}</ul> : null}
           {bon && !bonMasalah.length ? <p className="num mt-2 text-right text-sm font-bold text-amber-800">Piutang yang akan dicatat: {rupiah(totalKeluarNilai)}{totalKeluarNilai <= 0 ? " (harga bisa diisi nanti di Bon / Piutang)" : ""}</p> : null}
+          {draf.tombol}
           <PrimaryButton className="mt-4 h-14 w-full text-base" disabled={items.length === 0 || busy || melebihi.length > 0 || bonMasalah.length > 0} onClick={() => void simpan()}>{busy ? "Menyimpan..." : bon ? `Simpan sebagai Bon (${items.length} baris)` : `Simpan Nota (${items.length} baris)`}</PrimaryButton>
         </Panel>
       </div>

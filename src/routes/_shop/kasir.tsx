@@ -1,3 +1,4 @@
+import { useDraf } from "@/components/shop/draf";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { BadgePercent, CheckCircle2, Info, Plus, RotateCcw, ScanBarcode, Search, Store, Trash2, Wrench } from "lucide-react";
@@ -256,6 +257,7 @@ function KasirPage() {
     if (cart.length === 0) return toast.error("Keranjang kosong.");
     const over = cart.find((line) => line.productId != null && line.qty * line.konv + usedPcs(line.productId, line.key) > line.stok);
     if (over) return toast.error(`Stok ${over.nama} tidak cukup. Tersedia ${over.stok} ${over.satuanBase}.`);
+    if (!(await draf.cek())) return;
     setBusy(true);
     try {
       const result = (await checkout({
@@ -287,6 +289,7 @@ function KasirPage() {
         kasir: string;
         lines: Array<{ nama: string; qty: number; satuan: string; harga: number; kodePajak?: string }>;
       };
+      draf.selesai();
       printSaleReceipt(result);
       setCart([]);
       setBayar("");
@@ -301,10 +304,18 @@ function KasirPage() {
     }
   }
 
+  const draf = useDraf({
+    jenis: "kasir", isi: { cart, customer, metode, bank, bayar, diskon }, ada: cart.length > 0,
+    pasang: (d) => { setCart(d.cart); setCustomer(d.customer); setMetode(d.metode); setBank(d.bank); setBayar(d.bayar); setDiskon(d.diskon); },
+    kosong: () => { setCart([]); setCustomer("Umum"); setMetode("Tunai"); setBank(""); setBayar(""); setDiskon(""); },
+    judul: (d) => `${d.customer} · ${d.cart.length} barang`,
+    baris: (d) => d.cart.map((l) => `${l.qty} × ${l.nama}`),
+  });
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   return (
     <div className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_430px] lg:items-start lg:pb-0 xl:grid-cols-[minmax(0,1fr)_500px]">
       <Panel className="min-w-0">
+        {draf.daftar}
         <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-700" aria-hidden />
         <input
@@ -592,6 +603,7 @@ function KasirPage() {
               <span className="text-base font-extrabold text-blue-950">Total Bayar</span>
               <span className="num text-3xl font-extrabold text-red-600">{rupiah(total)}</span>
             </div>
+            {draf.tombol}
             <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-500 p-4 text-base! font-bold text-white shadow-md hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy || !shiftId || cart.length === 0 || (metode === "Tunai" && bayarNum < total) || (metode === "Split" && (bayarNum <= 0 || bayarNum >= total || !bank)) || (metode === "Transfer" && !bank) || (metode === "Bon" && customer === "Umum")} onClick={() => void pay()}>
             <CheckCircle2 className="size-5" aria-hidden />{busy ? "Menyimpan..." : metode === "Bon" ? "Simpan Bon (Hutang)" : "Proses Bayar & Simpan"}
           </button>

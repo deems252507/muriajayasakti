@@ -7459,3 +7459,61 @@ export async function requireBackupAdmin() {
   if (me.role !== "Admin" || !me.canManageStaff) throw new Error("Hanya Admin 1 yang dapat membuat atau memulihkan backup.");
   return me;
 }
+
+// ---- Draf faktur pembelian (tidak menyentuh stok) ----
+export async function listDrafFaktur() {
+  const me = await requireStaff();
+  if (me.role === 'Kasir') return [];
+  const db = await sql();
+  return db.query<{ id: number; isi: any; oleh: string; diubah: string }>(
+    `select id::int as id, isi, dibuat_oleh as oleh, diubah_at::text as diubah from draf_faktur_pembelian order by diubah_at desc`,
+  );
+}
+
+export async function saveDrafFaktur(data: { id: number | null; isi: string }) {
+  const me = await requireStaff();
+  assertAdmin(me);
+  const db = await sql();
+  if (data.id) {
+    const rows = await db.query(`update draf_faktur_pembelian set isi = $2::jsonb, diubah_at = now() where id = $1 returning id`, [data.id, data.isi]);
+    if (!rows.length) throw new Error('Draf ini sudah disimpan atau dihapus di perangkat lain.');
+    return;
+  }
+  await db.query(`insert into draf_faktur_pembelian (isi, dibuat_oleh) values ($1::jsonb, $2)`, [data.isi, String((me as any).nama ?? (me as any).name ?? '')]);
+}
+
+export async function deleteDrafFaktur(data: { id: number }) {
+  const me = await requireStaff();
+  assertAdmin(me);
+  const db = await sql();
+  await db.query(`delete from draf_faktur_pembelian where id = $1`, [data.id]);
+}
+
+// ---- Draf kasir / manual / retur (tidak menyentuh stok maupun kas) ----
+async function aksesDraf(jenis: string) {
+  const me = await requireStaff();
+  if (me.role === 'Owner') throw new Error('Akun Owner hanya melihat.');
+  if (jenis === 'retur-pemasok') assertAdmin(me);
+  return me;
+}
+export async function listDraf(data: { jenis: string }) {
+  await aksesDraf(data.jenis);
+  const db = await sql();
+  return db.query<{ id: number; isi: any; oleh: string; tgl: string }>(
+    `select id::int as id, isi, dibuat_oleh as oleh, (diubah_at at time zone 'Asia/Makassar')::date::text as tgl from draf_transaksi where jenis = $1 order by diubah_at desc`, [data.jenis]);
+}
+export async function saveDraf(data: { jenis: string; id: number | null; isi: string }) {
+  const me = await aksesDraf(data.jenis);
+  const db = await sql();
+  if (data.id) {
+    const rows = await db.query(`update draf_transaksi set isi = $3::jsonb, diubah_at = now() where id = $1 and jenis = $2 returning id`, [data.id, data.jenis, data.isi]);
+    if (!rows.length) throw new Error('Draf ini sudah diproses atau dihapus di perangkat lain.');
+    return;
+  }
+  await db.query(`insert into draf_transaksi (jenis, isi, dibuat_oleh) values ($1, $2::jsonb, $3)`, [data.jenis, data.isi, String((me as any).name ?? '')]);
+}
+export async function deleteDraf(data: { jenis: string; id: number }) {
+  await aksesDraf(data.jenis);
+  const db = await sql();
+  await db.query(`delete from draf_transaksi where id = $1 and jenis = $2`, [data.id, data.jenis]);
+}

@@ -1,3 +1,4 @@
+import { AksiDraf, FilterStatus, labelDraf, useDraf } from "@/components/shop/draf";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -275,6 +276,21 @@ function ReturPemasokPage() {
     setFakturTotal(0);
   }
 
+  const draf = useDraf({
+    jenis: "retur-pemasok", isi: { formSupplierId, returnedAt, notes, chosen, items, fullLines }, ada: items.some((x) => x.qty > 0),
+    pasang: (d) => { setFormSupplierId(d.formSupplierId); setReturnedAt(d.returnedAt); setNotes(d.notes); setChosen(d.chosen); setItems(d.items); setFullLines(d.fullLines); setOpen(true); },
+    kosong: () => { resetForm(); setOpen(false); },
+    judul: (d) => `${d.chosen?.supplierName} · faktur ${d.chosen?.invoiceNo}`,
+    baris: (d) => d.items.filter((x) => x.qty > 0).map((x) => `${x.qty} ${x.satuan} × ${(x.line as any).nama ?? ""}`),
+  });
+
+  const [status, setStatus] = usePersistedState("retur:status", "semua");
+  const cari = q.trim().toLowerCase();
+  const drafRows = (status === "tersimpan" || (status === "semua" && page > 1) ? [] : draf.list).filter(({ isi }) =>
+    (!supplierIds.length || supplierIds.includes(Number(isi.formSupplierId))) && (!start || isi.returnedAt >= start) && (!end || isi.returnedAt <= end)
+    && (!cari || [isi.chosen?.supplierName, isi.chosen?.invoiceNo, ...isi.items.map((x) => x.line.nama)].join(" ").toLowerCase().includes(cari)));
+  const savedRows = status === "draf" ? [] : rows;
+
   function backToFakturList() {
     setChosen(null);
     setItems([]);
@@ -328,8 +344,8 @@ function ReturPemasokPage() {
       .catch((error: Error) => toast.error(error.message));
   }
 
-  function save() {
-    if (busy || !chosen) return;
+  async function save() {
+    if (busy || !chosen || !(await draf.cek())) return;
     setBusy(true);
     void createSupplierReturn({
       data: {
@@ -341,6 +357,7 @@ function ReturPemasokPage() {
     })
       .then(async (res) => {
         toast.success(`Retur ${res.returNo} tersimpan`, { description: `Stok sudah dikurangi dan faktur ${chosen.invoiceNo} dicatat ada retur. Surat retur siap dicetak.` });
+        draf.selesai();
         setOpen(false);
         resetForm();
         setPage(1);
@@ -391,6 +408,7 @@ function ReturPemasokPage() {
   return (
     <div className="space-y-4">
       <PembelianTabs active="retur" returCount={total || undefined} />
+
       <Panel>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -409,20 +427,28 @@ function ReturPemasokPage() {
             </div>
           </div>
         ) : null}
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
           <input className={`${inputClass} sm:col-span-2 lg:col-span-1`} placeholder="Cari no. retur, faktur, pemasok, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <FilterStatus value={status} onChange={(v) => { setPage(1); setStatus(v); }} />
           <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
           <input className={inputClass} type="date" aria-label="Dari tanggal" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
           <input className={inputClass} type="date" aria-label="Sampai tanggal" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
-          <ExpandGroup align="start" className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setPage(1); }} /></ExpandGroup>
+          <ExpandGroup align="start" className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setStatus("semua"); setPage(1); }} /></ExpandGroup>
         </div>
       </Panel>
 
       <Panel className="overflow-x-auto">
-        {rows.length === 0 ? <p className="py-8 text-center text-sm text-muted">Belum ada retur ke pemasok sesuai filter.</p> : null}
-        {rows.length > 0 && !wide ? (
+        {savedRows.length + drafRows.length === 0 ? <p className="py-8 text-center text-sm text-muted">Belum ada retur ke pemasok sesuai filter.</p> : null}
+        {!wide ? drafRows.map((d) => (
+          <div key={d.id} className="mb-3 rounded-xl border border-line p-3">
+            <p className="text-sm font-extrabold">{d.isi.chosen?.supplierName} {labelDraf}</p>
+            <p className="mb-2 text-xs">{d.isi.returnedAt} · faktur {d.isi.chosen?.invoiceNo} · {d.isi.items.filter((x) => x.qty > 0).length} barang</p>
+            <AksiDraf cetak={() => draf.cetak(d.isi)} buka={() => draf.buka(d)} hapus={() => void draf.hapus(d.id)} />
+          </div>
+        )) : null}
+        {savedRows.length > 0 && !wide ? (
           <div className="space-y-3">
-            {rows.map((row) => {
+            {savedRows.map((row) => {
               const invoices = [...new Set(row.items.map((item) => item.invoiceNo))];
               return (
                 <div key={row.id} role="button" tabIndex={0} className="rounded-xl border border-line bg-white p-3 active:bg-blue-50" onClick={() => setViewing(row)} onKeyDown={(e) => { if (e.key === "Enter") setViewing(row); }}>
@@ -447,13 +473,23 @@ function ReturPemasokPage() {
             })}
           </div>
         ) : null}
-        {rows.length > 0 && wide ? (
+        {savedRows.length + drafRows.length > 0 && wide ? (
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
               <tr><th className="px-2 py-3">Tanggal</th><th className="px-2 py-3">Pemasok</th><th className="px-2 py-3">No. Retur</th><th className="px-2 py-3">Faktur Asal</th><th className="px-2 py-3">Barang</th><th className="px-2 py-3 text-center">Qty</th><th className="px-2 py-3 text-right">Nilai</th><th className="px-2 py-3">Dibuat Oleh</th><th className="px-2 py-3">Aksi</th></tr>
             </thead>
             <tbody>
-              {rows.map((row) => {
+              {drafRows.map((d) => (
+                <tr key={`draf-${d.id}`} className="border-t border-line bg-slate-50 align-top">
+                  <td className="px-2 py-3 whitespace-nowrap">{tglPendek(d.isi.returnedAt)}</td>
+                  <td className="px-2 py-3 font-semibold">{d.isi.chosen?.supplierName}</td>
+                  <td className="px-2 py-3">{labelDraf}</td>
+                  <td className="px-2 py-3 font-mono text-xs">{d.isi.chosen?.invoiceNo}</td>
+                  <td className="px-2 py-3 text-sm">{d.isi.items.filter((x) => x.qty > 0).map((x) => <p key={x.line.lineId}>{x.qty} {x.satuan} × {x.line.nama}</p>)}</td>
+                  <td className="px-2 py-3" colSpan={2}><AksiDraf cetak={() => draf.cetak(d.isi)} buka={() => draf.buka(d)} hapus={() => void draf.hapus(d.id)} /></td>
+                </tr>
+              ))}
+              {savedRows.map((row) => {
                 const invoices = [...new Set(row.items.map((item) => item.invoiceNo))];
                 return (
                   <tr key={row.id} className="cursor-pointer border-t border-line align-top" onClick={() => { if (!window.getSelection()?.toString()) setViewing(row); }}>
@@ -485,7 +521,7 @@ function ReturPemasokPage() {
             </tbody>
           </table>
         ) : null}
-        <PageBar page={page} total={total} perPage={perPage} unit="retur" onPage={setPage} />
+        {status !== "draf" ? <PageBar page={page} total={total} perPage={perPage} unit="retur" onPage={setPage} /> : null}
       </Panel>
 
       {viewing ? (
@@ -692,6 +728,7 @@ function ReturPemasokPage() {
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
                 <button className="h-12 rounded-lg border border-line px-5" onClick={() => setOpen(false)}>Batal</button>
+                {draf.tombol}
                 <PrimaryButton disabled={busy || !chosen || filled.length === 0 || hasProblem} onClick={save}>{busy ? "Menyimpan..." : "Simpan Retur"}</PrimaryButton>
               </div>
             </div>

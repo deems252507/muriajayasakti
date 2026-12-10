@@ -10,6 +10,7 @@ import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { StatusBadge } from "@/components/shop/alokasi-badge";
+import { deleteDrafFaktur, listDrafFaktur, saveDrafFaktur } from "@/lib/shop/draf-api";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
 import { PageBar, useIsWide } from "@/components/shop/page-bar";
 import { createSupplierReceipt, deleteSupplierReceipt, getPpnSetting, listPartners, listSupplierReceipts, searchProducts, updateSupplierReceipt } from "@/lib/shop/api";
@@ -272,6 +273,9 @@ function PemasokPage() {
   const [defaultMarkup, setDefaultMarkup] = usePersistedState("pemasok:form:markup", "");
   const [tujuan, setTujuan] = usePersistedState<"tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf">("pemasok:form:tujuan", "toko");
   const [editStatus, setEditStatus] = usePersistedState<{ status: string; nGudang: number } | null>("pemasok:form:editStatus", null);
+  const [drafId, setDrafId] = usePersistedState<number | null>("pemasok:form:drafId", null);
+  const [drafList, setDrafList] = useState<Awaited<ReturnType<typeof listDrafFaktur>>>([]);
+  const [menyimpanDraf, setMenyimpanDraf] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const cellRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const canEdit = me.role === "Admin";
@@ -342,6 +346,82 @@ function PemasokPage() {
   // Ada isian form yang belum disimpan (draf). Draf otomatis tersimpan di perangkat ini, jadi aman kalau form ditutup.
   const hasDraft = items.length > 0 || !!invoiceNo.trim() || !!formSupplierId || !!notes.trim();
 
+  function loadDraf() {
+    void listDrafFaktur().then(setDrafList).catch((error: Error) => toast.error(error.message));
+  }
+  useEffect(() => { loadDraf(); }, []);
+
+  async function simpanDraf() {
+    setMenyimpanDraf(true);
+    try {
+      const isi = JSON.stringify({ invoiceNo, receivedAt, supplierId: formSupplierId, notes, tujuan, ppnMode, ppnPersen, ppnDpp11, notaDiskonPersen, notaDiskonRp, notaSumber, markup: defaultMarkup, items });
+      await saveDrafFaktur({ data: { id: drafId, isi } });
+      setOpen(false); resetForm(); loadDraf();
+      toast.success("Disimpan sebagai draf", { description: "Stok belum bertambah." });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan draf");
+    } finally { setMenyimpanDraf(false); }
+  }
+
+  async function bukaDraf(id: number, d: any) {
+    if (hasDraft && drafId !== id && !(await confirmDialog("Isian form yang belum disimpan akan ditimpa. Lanjutkan?", { title: "Timpa isian?", confirmText: "Ya, timpa", danger: true }))) return;
+    resetForm();
+    setDrafId(id);
+    setInvoiceNo(d.invoiceNo); setReceivedAt(d.receivedAt); setFormSupplierId(d.supplierId); setNotes(d.notes);
+    setTujuan(d.tujuan); setPpnMode(d.ppnMode); setPpnPersen(d.ppnPersen); setPpnDpp11(d.ppnDpp11);
+    setNotaDiskonPersen(d.notaDiskonPersen); setNotaDiskonRp(d.notaDiskonRp); setNotaSumber(d.notaSumber);
+    setDefaultMarkup(d.markup); setItems(d.items);
+    setOpen(true);
+  }
+
+  async function hapusDraf(id: number) {
+    if (!(await confirmDialog("Hapus draf ini? Stok tidak terpengaruh.", { title: "Hapus draf?", danger: true }))) return;
+    try {
+      await deleteDrafFaktur({ data: { id } });
+      if (drafId === id) { resetForm(); setOpen(false); }
+      loadDraf();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal menghapus draf"); }
+  }
+
+  const [statusDaftar, setStatusDaftar] = usePersistedState<"semua" | "draf" | "tersimpan">("pemasok:status", "semua");
+  const cari = q.trim().toLowerCase();
+  const barisDraf = (statusDaftar === "tersimpan" || (statusDaftar === "semua" && page > 1) ? [] : drafList).map(({ id, isi, oleh }) => {
+    const baris = isi.items as Draft[];
+    return {
+      id, isi, oleh, baris,
+      nomor: `DFT.${String(id).padStart(5, "0")}`,
+      pemasok: suppliers.find((s) => String(s.id) === isi.supplierId)?.nama ?? "Belum dipilih",
+      umur: Math.max(0, Math.round((Date.parse(todayInput()) - Date.parse(isi.receivedAt)) / 86400000)) || 0,
+      total: hitungNota(baris.map((x) => ({ qty: x.qty, hargaBeli: x.hargaBeli, diskonPersen: x.diskonPersen ?? "", diskonRp: x.diskonRp ?? "" })), { diskonPersen: isi.notaDiskonPersen, diskonRp: isi.notaDiskonRp }, { mode: isi.ppnMode, persen: isi.ppnPersen, dpp11: isi.ppnDpp11 }).total,
+    };
+  }).filter((d) => (!cari || [d.nomor, d.isi.invoiceNo, d.pemasok, ...d.baris.map((x) => x.product.nama)].join(" ").toLowerCase().includes(cari))
+    && (!supplierIds.length || supplierIds.includes(Number(d.isi.supplierId)))
+    && (!start || d.isi.receivedAt >= start) && (!end || d.isi.receivedAt <= end));
+  const barisSimpan = statusDaftar === "draf" ? [] : rows;
+  const cetakFakturDraf = (d: (typeof barisDraf)[number]) => {
+    const isi = d.isi;
+    const n = hitungNota(d.baris.map((x) => ({ qty: x.qty, hargaBeli: x.hargaBeli, diskonPersen: x.diskonPersen ?? "", diskonRp: x.diskonRp ?? "" })), { diskonPersen: isi.notaDiskonPersen, diskonRp: isi.notaDiskonRp }, { mode: isi.ppnMode, persen: isi.ppnPersen, dpp11: isi.ppnDpp11 });
+    try {
+      printSupplierInvoice({
+        invoiceNo: isi.invoiceNo || d.nomor, receivedAt: isi.receivedAt, supplierName: d.pemasok, notes: isi.notes, createdBy: d.oleh,
+        totalQty: d.baris.reduce((sum, x) => sum + x.qty, 0), totalValue: n.total, subtotal: n.subtotal,
+        diskonNotaPersen: parseDesimal(isi.notaDiskonPersen), diskonNotaRp: n.diskonNota, ppnMode: isi.ppnMode, ppnPersen: isi.ppnPersen, ppnDpp11: isi.ppnDpp11, ppnRp: n.ppn,
+        items: d.baris.map((x) => ({ nama: x.product.nama, partNumber: x.product.partNumber, partNumbersAlt: x.product.partNumbersAlt, merek: x.product.merek, kodePajak: x.product.kodePajak, qty: x.qty, satuan: x.satuan, hargaBeli: x.hargaBeli, diskonPersen: parseDesimal(x.diskonPersen ?? ""), diskonRp: hitungBaris({ qty: x.qty, hargaBeli: x.hargaBeli, diskonPersen: x.diskonPersen ?? "", diskonRp: x.diskonRp ?? "" }).diskon })),
+      }, suppliers.find((s) => String(s.id) === isi.supplierId), true);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }
+  };
+  const tombolDraf = (d: (typeof barisDraf)[number]) => canEdit ? (
+    <div className="flex gap-2">
+      <button type="button" className="h-9 rounded-lg bg-accent px-3 text-sm font-bold text-white" onClick={() => void bukaDraf(d.id, d.isi)}>Buka</button>
+      <button type="button" className="h-9 rounded-lg border border-line px-3 text-sm font-bold" onClick={() => cetakFakturDraf(d)}>Cetak PDF</button>
+      <button type="button" className="h-9 rounded-lg border border-red-200 px-3 text-sm font-bold text-red-700" onClick={() => void hapusDraf(d.id)}>Hapus</button>
+    </div>
+  ) : null;
+  const isiDraf = (d: (typeof barisDraf)[number]) => (
+    <details><summary className="cursor-pointer text-xs font-semibold text-blue-700">{d.baris.length} barang, lihat isi</summary>{d.baris.map((x) => <p key={x.key} className="text-xs">{x.qty} {x.satuan} × {x.product.nama}</p>)}</details>
+  );
+  const labelDraf = <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">Draf</span>;
+
   async function discardDraft() {
     if (!(await confirmDialog("Buang draf barang masuk yang belum disimpan? Isian form akan dikosongkan.", { title: "Buang draf?", confirmText: "Ya, buang draf", danger: true }))) return;
     resetForm();
@@ -350,6 +430,7 @@ function PemasokPage() {
   }
 
   function resetForm() {
+    setDrafId(null);
     setEditingId(null);
     setInvoiceNo("");
     setReceivedAt(todayInput());
@@ -382,6 +463,7 @@ function PemasokPage() {
       if (editingId === row.id) { setOpen(true); toast.info("Melanjutkan draf ubah faktur ini yang belum disimpan"); return; }
       if (!(await confirmDialog("Ada draf barang masuk yang belum disimpan. Membuka faktur ini akan menimpa draf tersebut. Lanjutkan?", { title: "Timpa draf?", confirmText: "Ya, timpa draf", danger: true }))) return;
     }
+    setDrafId(null);
     setEditingId(row.id);
     setTujuan("tetap");
     setEditStatus({ status: row.alokasiStatus ?? "selesai", nGudang: row.nGudang ?? 0 });
@@ -513,14 +595,19 @@ function PemasokPage() {
             </div>
           </div>
         ) : null}
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+          <select className={inputClass} aria-label="Status faktur" value={statusDaftar} onChange={(e) => { setPage(1); setStatusDaftar(e.target.value as typeof statusDaftar); }}>
+            <option value="semua">Status: Semua</option>
+            <option value="draf">Status: Draf ({drafList.length})</option>
+            <option value="tersimpan">Status: Tersimpan</option>
+          </select>
           <input className={`${inputClass} sm:col-span-2 lg:col-span-1`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
           <input className={inputClass} type="date" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
           <input className={inputClass} type="date" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
           <div className="flex gap-2">
             <ExpandGroup align="start" className="self-start">
-            <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setPage(1); }} />
+            <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setStatusDaftar("semua"); setPage(1); }} />
             <ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => {
               void listSupplierReceipts({ data: { q, supplierIds, start, end, page: 1, all: true } }).then((res) => {
                 try { printSupplierReceiptReport(res.items as SupplierReceipt[], { start, end }); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }
@@ -532,9 +619,18 @@ function PemasokPage() {
       </Panel>
 
       <Panel className="overflow-x-auto">
-        {!loaded ? <SkeletonBlock rows={7} /> : rows.length === 0 ? <EmptyState title="Belum ada faktur pembelian" hint={q || supplierIds.length || start || end ? "Tidak ada faktur yang cocok. Coba ubah filter atau tanggal." : "Klik Barang Masuk untuk mencatat penerimaan barang dari pemasok."} /> : null}
-        {rows.length > 0 && !wide ? <div className="space-y-3">
-            {rows.map((row) => (
+        {!loaded ? <SkeletonBlock rows={7} /> : barisSimpan.length + barisDraf.length === 0 ? <EmptyState title="Belum ada faktur pembelian" hint={q || supplierIds.length || start || end ? "Tidak ada faktur yang cocok. Coba ubah filter atau tanggal." : "Klik Barang Masuk untuk mencatat penerimaan barang dari pemasok."} /> : null}
+        {barisSimpan.length + barisDraf.length > 0 && !wide ? <div className="space-y-3">
+            {barisDraf.map((d) => (
+              <div key={`draf-${d.id}`} className="rounded-xl border border-dashed border-slate-400 p-3">
+                <div className="flex justify-between gap-2 text-sm font-extrabold"><p>{d.pemasok}</p><p className="num">{rupiahNota(d.total)}</p></div>
+                <p className="my-1 font-mono text-xs">{d.nomor} · {d.isi.invoiceNo || "tanpa no. invoice"} · {d.isi.receivedAt}</p>
+                <p className="text-xs">{labelDraf} stok belum masuk · umur {d.umur} hari</p>
+                {isiDraf(d)}
+                <div className="mt-2">{tombolDraf(d)}</div>
+              </div>
+            ))}
+            {barisSimpan.map((row) => (
               <div
                 key={row.id}
                 {...comments.row(row.id, `Barang masuk ${row.invoiceNo} · ${row.supplierName}`)}
@@ -566,13 +662,27 @@ function PemasokPage() {
               </div>
             ))}
           </div> : null}
-        {rows.length > 0 && wide ? <p className="mb-2 text-xs text-slate-600">Klik baris untuk melihat faktur.</p> : null}
-        {rows.length > 0 && wide ? <div className="table-scroll"><table className="w-full text-left text-sm">
+        {barisSimpan.length > 0 && wide ? <p className="mb-2 text-xs text-slate-600">Klik baris untuk melihat faktur.</p> : null}
+        {barisSimpan.length + barisDraf.length > 0 && wide ? <div className="table-scroll"><table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
             <tr><th className="px-2 py-3">Tanggal</th><th className="px-2 py-3">Pemasok</th><th className="px-2 py-3">No. Invoice</th><th className="px-2 py-3">Barang</th><th className="px-2 py-3 text-center">Item</th><th className="px-2 py-3 text-center">Qty</th><th className="px-2 py-3 text-right">Nilai</th><th className="px-2 py-3">Alokasi</th><th className="px-2 py-3">Dicatat Oleh</th><th className="px-2 py-3">Aksi</th></tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {barisDraf.map((d) => (
+              <tr key={`draf-${d.id}`} className="border-t border-line bg-slate-50 align-top">
+                <td className="px-2 py-3 whitespace-nowrap">{d.isi.receivedAt.split("-").reverse().join("/")}</td>
+                <td className="px-2 py-3 font-semibold">{d.pemasok}</td>
+                <td className="px-2 py-3 font-mono text-xs font-bold">{d.isi.invoiceNo || "-"}<span className="block font-normal text-slate-600">{d.nomor}</span></td>
+                <td className="max-w-[360px] px-2 py-3">{isiDraf(d)}</td>
+                <td className="px-2 py-3 text-center">{d.baris.length}</td>
+                <td className="px-2 py-3 text-center">{d.baris.reduce((n, x) => n + x.qty, 0)}</td>
+                <td className="num px-2 py-3 text-right font-semibold">{rupiahNota(d.total)}</td>
+                <td className="px-2 py-3">{labelDraf}<span className="block text-[11px] text-slate-600">stok belum masuk · {d.umur} hari</span></td>
+                <td className="px-2 py-3 text-xs">{d.oleh || "-"}</td>
+                <td className="px-2 py-3">{tombolDraf(d)}</td>
+              </tr>
+            ))}
+            {barisSimpan.map((row) => (
               <tr
                 key={row.id}
                 {...comments.row(row.id, `Barang masuk ${row.invoiceNo} · ${row.supplierName}`)}
@@ -607,7 +717,7 @@ function PemasokPage() {
             ))}
           </tbody>
         </table></div> : null}
-        <PageBar page={page} total={total} perPage={perPage} unit="penerimaan" onPage={setPage} />
+        {statusDaftar !== "draf" ? <PageBar page={page} total={total} perPage={perPage} unit="penerimaan" onPage={setPage} /> : null}
       </Panel>
 
       {viewing ? (
@@ -878,9 +988,12 @@ function PemasokPage() {
                 ) : null}
               </div>
               <div className="flex justify-end gap-2">
-                {!readOnly && hasDraft ? <button type="button" className="h-12 rounded-lg border border-red-200 px-5 text-red-700" onClick={() => void discardDraft()}>Buang Draf</button> : null}
+                {!readOnly && hasDraft ? <button type="button" className="h-12 rounded-lg border border-red-200 px-5 text-red-700" onClick={() => void discardDraft()}>Kosongkan Isian</button> : null}
                 <button className="h-12 rounded-lg border border-line px-5" onClick={() => { setOpen(false); if (readOnly) setEditingId(null); else if (hasDraft) toast.info("Draf tersimpan. Lanjutkan kapan saja lewat tombol Barang Masuk."); else setEditingId(null); }}>{readOnly ? "Tutup" : "Tutup (draf tersimpan)"}</button>
-                {!readOnly ? <PrimaryButton disabled={!invoiceNo.trim() || !formSupplierId || !items.length} onClick={() => {
+                {!readOnly && !editingId ? <button type="button" disabled={!hasDraft || menyimpanDraf} className="h-12 rounded-lg border border-slate-400 px-5 font-bold disabled:opacity-50" onClick={() => void simpanDraf()}>Simpan sebagai Draf</button> : null}
+                {!readOnly ? <PrimaryButton disabled={menyimpanDraf || !invoiceNo.trim() || !formSupplierId || !items.length} onClick={async () => {
+                  // Cegah stok masuk dua kali: draf mungkin sudah disimpan dari perangkat lain.
+                  if (drafId && !(await listDrafFaktur()).some((d) => d.id === drafId)) { toast.error("Draf ini sudah disimpan atau dihapus di perangkat lain."); loadDraf(); return; }
                   const payload = { invoiceNo, supplierId: Number(formSupplierId), receivedAt, notes, tujuan, ppnMode, ppnPersen, ppnDpp11, diskonNotaPersen: parseDesimal(notaDiskonPersen), diskonNotaRp: notaSumber === "rp" ? parseDesimal(notaDiskonRp) : 0, items: items.map((item) => ({ productId: item.product.id, qty: item.qty, satuan: item.satuan, hargaBeli: item.hargaBeli, hargaJual: item.hargaJual, diskonPersen: parseDesimal(item.diskonPersen ?? ""), diskonRp: item.diskonSumber === "rp" ? parseDesimal(item.diskonRp ?? "") : 0 })) };
                   const run = editingId ? updateSupplierReceipt({ data: { id: editingId, ...payload } }) : createSupplierReceipt({ data: { ...payload, tujuan: tujuan === "tetap" ? "toko" : tujuan } });
                   void run
@@ -892,6 +1005,7 @@ function PemasokPage() {
                       if (warning) toast.warning(`Barang masuk ${invoiceNo} tersimpan`, { description: warning, duration: 9000 });
                       else toast.success(editingId ? `Penerimaan ${invoiceNo} berhasil diubah` : `Barang masuk ${invoiceNo} berhasil disimpan`, { description: deskripsi });
                       const goAlokasi = tujuan === "gudang_sekarang" && res.id > 0;
+                      if (drafId) void deleteDrafFaktur({ data: { id: drafId } }).then(loadDraf).catch(() => toast.warning("Faktur tersimpan, tetapi drafnya belum terhapus. Hapus manual, jangan disimpan lagi."));
                       setOpen(false); resetForm(); setPage(1); load(1);
                       if (goAlokasi) void navigate({ to: "/alokasi", search: { faktur: res.id } });
                     })

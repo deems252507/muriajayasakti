@@ -70,6 +70,8 @@ function esc(value: unknown) {
     .replace(/>/g, "&gt;");
 }
 
+export const CAP_DRAF = `<div style="position:fixed;top:40%;left:0;right:0;text-align:center;transform:rotate(-24deg);font-size:150px;font-weight:900;letter-spacing:12px;color:#000;opacity:.12;pointer-events:none;z-index:99;-webkit-print-color-adjust:exact;print-color-adjust:exact">DRAF</div>`;
+
 export function openPrint(title: string, inner: string, landscape = false) {
   openModernPrint(title, inner, landscape);
 }
@@ -981,6 +983,7 @@ export function printSupplierInvoice(
     returs?: Array<{ returNo: string; returnedAt?: string; total: number }>;
   },
   supplier?: { alamat?: string; telp?: string },
+  draf = false,
 ) {
   const money = (value: unknown) => `Rp ${Number(value || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}`;
   const date = row.receivedAt ? new Date(row.receivedAt).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "long", year: "numeric" }) : "-";
@@ -1005,6 +1008,7 @@ export function printSupplierInvoice(
     : "";
   openModernPrint(
     `Faktur Pembelian ${row.invoiceNo}`,
+    (draf ? CAP_DRAF : "") +
     `<div class="doc-title"><div><h2>Faktur Pembelian</h2><p>No. ${esc(row.invoiceNo)}${hasRetur ? " · ada retur ke pemasok" : ""}</p></div></div>
     <div class="cards">
       <div class="card"><span class="lbl">Dari (Pemasok)</span><b class="big">${esc(row.supplierName)}</b>${supplier?.alamat ? `<p>${esc(supplier.alamat)}</p>` : ""}${supplier?.telp ? `<p>Telp: ${esc(supplier.telp)}</p>` : ""}</div>

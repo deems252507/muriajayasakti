@@ -1,3 +1,4 @@
+import { DrafRiwayat } from "@/components/shop/draf-riwayat";
 import { NumberPager } from "@/components/shop/page-ui";
 import { EmptyState, TableSkeleton } from "@/components/shop/states";
 import { confirmDialog } from "@/lib/confirm";
@@ -280,8 +281,11 @@ function RiwayatPage() {
           <option value="">Semua status</option>
           <option value="Lunas">Lunas</option>
           <option value="Bon">Bon</option>
+          <option value="Draf">Draf</option>
         </select>
       </div>
+      {(status === "" || status === "Draf") && me.role !== "Owner" ? <DrafRiwayat start={start} end={end} q={q} bolehManual={me.role === "Admin"} /> : null}
+      <div className={status === "Draf" ? "hidden" : ""}>
       {view === "barang" ? (
         <div className="mt-3 grid grid-cols-1 gap-2 text-sm">
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Total Baris Barang</p><p className="font-black">{data?.total ?? 0}</p></div>
@@ -603,6 +607,7 @@ function RiwayatPage() {
         </div>
         );
       })() : null}
+    </div>
     </Panel>
   );
 }

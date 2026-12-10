@@ -1,3 +1,4 @@
+import { AksiDraf, FilterStatus, labelDraf, useDraf } from "@/components/shop/draf";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { Printer, Trash2 } from "lucide-react";
@@ -94,6 +95,15 @@ function ReturPage() {
   });
   const paged = usePaged(shown, 10, [from, to]);
 
+  const draf = useDraf({
+    jenis: "retur-jual", isi: { nomor, customer, tanggal, found, lines, exchange, metode, bank }, ada: found && (lines.some((l) => l.qty > 0) || exchange.length > 0),
+    pasang: (d) => { setNomor(d.nomor); setCustomer(d.customer); setTanggal(d.tanggal); setFound(d.found); setLines(d.lines); setExchange(d.exchange); setMetode(d.metode); setBank(d.bank); },
+    kosong: () => { setNomor(""); setLines([]); setExchange([]); setCustomer(""); setFound(false); },
+    judul: (d) => `Nota ${d.nomor} · ${d.customer}`,
+    baris: (d) => [...d.lines.filter((l) => l.qty > 0).map((l) => `Retur ${l.qty} × ${(l as any).nama ?? ""}`), ...d.exchange.map((x) => `Tukar ${x.qty} × ${x.product.nama}`)],
+  });
+  const [status, setStatus] = usePersistedState("retur-jual:status", "semua");
+  const drafRows = draf.list.filter((d) => (!from || d.tgl >= from) && (!to || d.tgl <= to));
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   const comments = useComments("retur", shown.map((r) => String(r.id)));
 
@@ -284,10 +294,12 @@ function ReturPage() {
               </p>
             </div>
           ) : null}
+          {draf.tombol}
           <button
             className="mt-4 w-full rounded-lg bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-sm disabled:opacity-40"
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
+              if (!(await draf.cek())) return;
               setBusy(true);
               void returNota({
                 data: {
@@ -303,6 +315,7 @@ function ReturPage() {
                   const info = result as Record<string, unknown>;
                   toast.success(`Retur ${String(info.id)} berhasil disimpan`, { description: `Dicatat oleh ${me.name || me.role}. Nota retur dicetak.` });
                   try { printReturSlip(info); } catch (error) { toast.error(error instanceof Error ? error.message : "Nota retur gagal dicetak"); }
+                  draf.selesai();
                   setLines([]);
                   setExchange([]);
                   setCustomer("");
@@ -320,6 +333,7 @@ function ReturPage() {
       <div className="mt-8">
         <h3 className="font-extrabold">Histori Retur</h3>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+          <FilterStatus value={status} onChange={setStatus} />
           <PeriodPicker start={from} end={to} onChange={(nextStart, nextEnd) => { setFrom(nextStart); setTo(nextEnd); }} />
           <ExpandGroup align="end"><ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => printReturList(shown, from, to)} /></ExpandGroup>
         </div>
@@ -327,8 +341,18 @@ function ReturPage() {
           <table className="w-full text-left text-sm">
             <thead className="text-[11px] text-muted uppercase"><tr><th className="py-2">No Retur</th><th>Invoice Asal</th><th>Tanggal</th><th>Pelanggan</th><th className="text-right">Selisih</th><th></th></tr></thead>
             <tbody>
-              {shown.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-muted">Tidak ada retur pada periode ini.</td></tr> : null}
-              {paged.slice.map((row) => (
+              {status !== "tersimpan" ? drafRows.map((d) => (
+                <tr key={`draf-${d.id}`} className="border-t border-line bg-slate-50">
+                  <td className="py-2">{labelDraf}</td>
+                  <td>{d.isi.nomor}</td>
+                  <td>{d.tgl.split("-").reverse().join("/")}</td>
+                  <td>{d.isi.customer}</td>
+                  <td className="text-right">-</td>
+                  <td><AksiDraf cetak={() => draf.cetak(d.isi)} buka={() => draf.buka(d)} hapus={() => void draf.hapus(d.id)} /></td>
+                </tr>
+              )) : null}
+              {(status === "draf" ? drafRows.length === 0 : shown.length === 0 && (status === "tersimpan" || drafRows.length === 0)) ? <tr><td colSpan={6} className="p-4 text-center text-muted">Tidak ada retur pada periode ini.</td></tr> : null}
+              {(status === "draf" ? [] : paged.slice).map((row) => (
                 <tr key={String(row.id)} {...comments.row(String(row.id), `Retur ${String(row.id)} · ${String(row.pelanggan || "-")}`)} className="border-t border-line">
                   <td className="py-2">{String(row.id)}</td>
                   <td>{String(row.parent_invoice)}</td>
@@ -356,7 +380,7 @@ function ReturPage() {
             </tbody>
           </table>
         </div>
-        {shown.length > 0 ? <PageBar page={paged.page} total={paged.total} perPage={paged.perPage} unit="retur" onPage={paged.setPage} /> : null}
+        {status !== "draf" && shown.length > 0 ? <PageBar page={paged.page} total={paged.total} perPage={paged.perPage} unit="retur" onPage={paged.setPage} /> : null}
       </div>
     </Panel>
   );
