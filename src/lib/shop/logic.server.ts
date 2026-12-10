@@ -5898,7 +5898,7 @@ export async function gudangList(data: { q?: unknown; kategori?: unknown; merek?
   const rankGudang = relevanceCase(data?.q, rowParams, "p.");
   const rows = await db.query<Record<string, unknown>>(
     `select g.product_id, p.kode, p.part_number, p.part_numbers_alt, p.nama, p.kategori, p.merek, p.kode_pajak,
-            p.satuan, p.satuan_alt, p.isi_satuan_alt, g.stok as stok_gudang, p.stok as stok_toko,
+            p.satuan, p.satuan_alt, p.isi_satuan_alt, p.harga_jual, p.harga_jual_alt, g.stok as stok_gudang, p.stok as stok_toko,
             (select l.tanggal from gudang_log l where l.product_id = g.product_id and l.tipe = 'OPNAME' order by l.tanggal desc, l.id desc limit 1) as opname_pada,
             (select l.jumlah from gudang_log l where l.product_id = g.product_id and l.tipe = 'OPNAME' order by l.tanggal desc, l.id desc limit 1) as opname_selisih
      from gudang_items g join products p on p.id = g.product_id
@@ -5937,6 +5937,8 @@ export async function gudangList(data: { q?: unknown; kategori?: unknown; merek?
     isiSatuanAlt: Number(row.isi_satuan_alt ?? 0),
     stokGudang: Number(row.stok_gudang ?? 0),
     stokToko: Number(row.stok_toko ?? 0),
+    hargaJual: Number(row.harga_jual ?? 0),
+    hargaJualAlt: Number(row.harga_jual_alt ?? 0),
     opnamePada: row.opname_pada ? new Date(String(row.opname_pada)).toISOString() : null,
     opnameSelisih: row.opname_pada ? Number(row.opname_selisih ?? 0) : null,
   }));
@@ -6531,7 +6533,7 @@ export async function gudangOpname(data: { productId: number; qty: number; unit:
 
 const GUDANG_OPNAME_BASE = `
   select g.product_id, p.kode, p.part_number, p.part_numbers_alt, p.nama, p.kategori, p.merek, p.kode_pajak,
-    p.satuan, p.satuan_alt, p.isi_satuan_alt, g.stok as stok_gudang, p.stok as stok_toko,
+    p.satuan, p.satuan_alt, p.isi_satuan_alt, p.harga_jual, p.harga_jual_alt, g.stok as stok_gudang, p.stok as stok_toko,
     o.id as opname_id, o.tanggal as opname_pada, o.jumlah as opname_selisih, o.qty_input as opname_fisik, o.oleh_nama as opname_oleh,
     (select count(*)::int from gudang_opname_draft d where d.product_id = g.product_id) as draft_n,
     (select coalesce(sum(d.jumlah), 0)::int from gudang_opname_draft d where d.product_id = g.product_id) as draft_total,
@@ -6570,6 +6572,8 @@ function mapGudangOpnameItem(row: Record<string, unknown>): GudangOpnameItem {
     isiSatuanAlt: Number(row.isi_satuan_alt ?? 0),
     stokGudang: Number(row.stok_gudang ?? 0),
     stokToko: Number(row.stok_toko ?? 0),
+    hargaJual: Number(row.harga_jual ?? 0),
+    hargaJualAlt: Number(row.harga_jual_alt ?? 0),
     opnamePada: checked ? opIso(row.opname_pada) : null,
     opnameSelisih: checked ? Number(row.opname_selisih ?? 0) : null,
     statusCek: String(row.status_cek ?? "BELUM_DICEK") as GudangOpnameItem["statusCek"],
@@ -7152,7 +7156,7 @@ export async function gudangPerluDiambil(data: { q?: string; page?: number; stat
   const page = Math.max(1, Math.floor(Number(data?.page ?? 1)) || 1);
   const rows = await db.query<Record<string, unknown>>(
     `select count(*) over()::int as total_rows, p.id as product_id, p.kode, p.part_number, p.part_numbers_alt, p.nama, p.kategori, p.merek, p.kode_pajak,
-            p.satuan, p.satuan_alt, p.isi_satuan_alt, p.stok as stok_toko, p.stok_min, g.stok as stok_gudang
+            p.satuan, p.satuan_alt, p.isi_satuan_alt, p.harga_jual, p.harga_jual_alt, p.stok as stok_toko, p.stok_min, g.stok as stok_gudang
      from gudang_items g join products p on p.id = g.product_id
      where g.stok > 0 and p.stok_min > 0 and p.stok <= p.stok_min${extra}
      order by (p.stok <= 0) desc, (p.stok::float / p.stok_min) asc, lower(p.nama) asc
@@ -7194,6 +7198,8 @@ export async function gudangPerluDiambil(data: { q?: string; page?: number; stat
         isiSatuanAlt: Number(row.isi_satuan_alt ?? 0),
         stokGudang,
         stokToko,
+        hargaJual: Number(row.harga_jual ?? 0),
+        hargaJualAlt: Number(row.harga_jual_alt ?? 0),
         opnamePada: null,
         opnameSelisih: null,
         stokMin,

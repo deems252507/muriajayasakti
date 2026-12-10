@@ -10,6 +10,7 @@ import {
   draftEntryText,
   umurHari,
   HasilBadge,
+  HargaJual,
   ItemTitle,
   MetaLine,
   StatusBadge,
@@ -409,6 +410,7 @@ export function OpnameCek({
                 {dusText(item, expected) ? <p className="mt-0.5 text-[11px] font-medium text-blue-700">= {dusText(item, expected)}</p> : null}
               </div>
             </div>
+            <HargaJual item={item} className="mt-3" />
           </section>
 
           <section className={`rounded-xl border p-3 text-sm ${TONE[itemTone(item)].panel}`}>

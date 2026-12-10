@@ -1,5 +1,6 @@
 import { NumberPager } from "@/components/shop/page-ui";
 import { MarkWords } from "@/components/shop/shell";
+import { hasAltUnit, rupiah } from "@/lib/shop/format";
 import type { OpnameDraftEntry, OpnameHasil, OpnameItem, OpnameStatus, Product } from "@/lib/shop/types";
 
 /** Warna sesuai permintaan: abu = belum dicek, hijau = sesuai, oranye = selisih, merah = fisik habis, biru = stok sistem 0, kuning = perlu cek ulang. */
@@ -14,6 +15,27 @@ export const TONE: Record<OpnameTone, { badge: string; edge: string; panel: stri
   yellow: { badge: "bg-yellow-100 text-yellow-800 ring-yellow-300", edge: "border-l-yellow-500", panel: "border-yellow-300 bg-yellow-50 text-yellow-800", dot: "bg-yellow-500" },
   purple: { badge: "bg-violet-100 text-violet-800 ring-violet-200", edge: "border-l-violet-500", panel: "border-violet-200 bg-violet-50 text-violet-800", dot: "bg-violet-500" },
 };
+
+type HargaItem = Pick<Product, "hargaJual" | "hargaJualAlt" | "satuan" | "satuanAlt" | "isiSatuanAlt">;
+
+/** Harga jual untuk membantu pengecekan: per satuan dasar, plus harga satuan besar (mis. Dus) bila diisi. */
+export function HargaJual({ item, variant = "bar", className = "" }: { item: HargaItem; variant?: "bar" | "cell"; className?: string }) {
+  const rows = [{ harga: item.hargaJual, satuan: item.satuan || "Pcs" }];
+  if (hasAltUnit(item.satuanAlt, item.isiSatuanAlt) && item.hargaJualAlt > 0) rows.push({ harga: item.hargaJualAlt, satuan: item.satuanAlt });
+  const list = rows.map((r) => (
+    <span key={r.satuan} className="num block whitespace-nowrap">
+      {r.harga > 0 ? <b className="text-sm font-extrabold text-slate-900">{rupiah(r.harga)}</b> : <b className="text-sm font-extrabold text-slate-500">-</b>}
+      {r.harga > 0 ? <span className="text-[11px] text-slate-500"> / {r.satuan}</span> : null}
+    </span>
+  ));
+  if (variant === "cell") return <>{list}</>;
+  return (
+    <div className={`flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 ${className}`}>
+      <span className="text-[11px] font-bold text-emerald-800">Harga Jual</span>
+      <span className="text-right">{list}</span>
+    </div>
+  );
+}
 
 export const STATUS_LABEL: Record<OpnameStatus, string> = {
   BELUM_DICEK: "Belum Dicek",

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorLine, ItemIdentity, Modal, QtyField, baseOf, defaultUnit, fmt } from "@/components/shop/gudang-dialogs";
 import { DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
-import { waktuText } from "@/components/shop/opname-ui";
+import { HargaJual, waktuText } from "@/components/shop/opname-ui";
 import { Field, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
 import { gudangDraftConfirm, gudangDraftDelete, gudangDraftSave, gudangOpnameItem } from "@/lib/shop/api";
@@ -147,6 +147,7 @@ export function GudangHitungDialog({
     <Modal title="Hitung stok gudang" onClose={onClose}>
       <div className="rounded-xl border border-slate-200 bg-white p-3">
         <ItemIdentity item={item} />
+        {data ? <HargaJual item={data.item} className="mt-2" /> : null}
         <p className="mt-2 text-xs text-slate-600">
           Stok sistem gudang <b className="text-slate-900">{data ? fmt(stok, item) : "..."}</b>
         </p>

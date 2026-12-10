@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
-import { HASIL_LABEL, HasilBadge, ItemTitle, MetaLine, Pager, TONE, hasilTone, hitungHasil, newToken, selisihClass, selisihText, umurHari, waktuText } from "@/components/shop/opname-ui";
+import { HASIL_LABEL, HargaJual, HasilBadge, ItemTitle, MetaLine, Pager, TONE, hasilTone, hitungHasil, newToken, selisihClass, selisihText, umurHari, waktuText } from "@/components/shop/opname-ui";
 import { inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
 import { opnameDraftConfirm, opnameDraftDelete, opnameDraftList } from "@/lib/shop/api";
@@ -194,6 +194,7 @@ export function OpnameDraft({ categories, canSave, onOpen, onChanged }: { catego
                   </div>
                 </div>
               </div>
+              <HargaJual item={item} className="mt-2" />
               <ul className="mt-2 divide-y divide-violet-100 rounded-lg bg-violet-50/60">
                 {item.rincian.map((d) => (
                   <li key={d.id ?? d.lokasi} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs">

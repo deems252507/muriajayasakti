@@ -350,6 +350,8 @@ export type GudangItem = {
   /** Stok gudang dan stok toko dalam satuan dasar. */
   stokGudang: number;
   stokToko: number;
+  hargaJual: number;
+  hargaJualAlt: number;
   /** Stok minimum toko (opsional). Dipakai dialog Pindahkan Stok untuk menandai "hampir habis". */
   stokMin?: number;
   /** Opname gudang terakhir (null = belum pernah) dan selisihnya. */

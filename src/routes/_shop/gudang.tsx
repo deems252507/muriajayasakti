@@ -6,6 +6,7 @@ import { AmbilDialog, EditLogDialog, ItemIdentity, SesuaikanDialog, SetorDialog,
 import { GudangHitungDialog } from "@/components/shop/gudang-hitung";
 import { PersetujuanTab } from "@/components/shop/gudang-persetujuan";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
+import { HargaJual } from "@/components/shop/opname-ui";
 import { PageBar } from "@/components/shop/page-bar";
 import { Panel, inputClass } from "@/components/shop/shell";
 import { confirmDialog } from "@/lib/confirm";
@@ -320,7 +321,8 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
                 {showCat ? <p className="col-span-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-extrabold tracking-wide text-blue-900">{cat.toUpperCase()}</p> : null}
                 <article id={`gudang-item-${item.productId}`} className={`flex flex-col rounded-xl border bg-white p-3 shadow-sm transition ${focusId === item.productId ? "border-amber-400 ring-2 ring-amber-300" : "border-slate-200"}`}>
                   <ItemIdentity item={item} />
-                  <div className="mt-2.5 grid grid-cols-2 gap-2 text-center">
+                  <HargaJual item={item} className="mt-2.5" />
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-center">
                     <div className={`rounded-lg p-2 ${item.stokGudang > 0 ? "bg-emerald-50" : "bg-slate-100"}`}>
                       <p className="text-[11px] font-semibold text-slate-600">Stok gudang</p>
                       <p className="text-base font-extrabold text-slate-900">{fmtItem(item.stokGudang, item)}</p>
@@ -663,6 +665,7 @@ function PerluTab({ onLoaded }: { onLoaded?: () => void }) {
               </div>
               {item.stokToko <= 0 ? <span className="shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-extrabold text-white">Toko habis</span> : <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900">Menipis</span>}
             </div>
+            <HargaJual item={item} className="mt-2" />
             <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-lg bg-slate-100 p-2"><p className="text-slate-600">Stok toko</p><p className="text-sm font-extrabold text-slate-900">{fmtItem(item.stokToko, item)}</p></div>
               <div className="rounded-lg bg-slate-100 p-2"><p className="text-slate-600">Minimum</p><p className="text-sm font-extrabold text-slate-900">{fmtItem(item.stokMin, item)}</p></div>

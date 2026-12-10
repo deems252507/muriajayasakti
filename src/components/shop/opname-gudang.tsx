@@ -2,7 +2,7 @@ import { ChevronRight, History, Info, RotateCcw, Search, X } from "lucide-react"
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { GudangHitungDialog } from "@/components/shop/gudang-hitung";
-import { Pager, QtyDus, StatusBadge, TONE, selisihClass, waktuText, type OpnameTone } from "@/components/shop/opname-ui";
+import { HargaJual, Pager, QtyDus, StatusBadge, TONE, selisihClass, waktuText, type OpnameTone } from "@/components/shop/opname-ui";
 import { MarkWords, Panel, inputClass } from "@/components/shop/shell";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { gudangOpnameList } from "@/lib/shop/api";
@@ -199,7 +199,8 @@ export function OpnameGudang({ canSave, seed, onGoToko }: { canSave: boolean; se
                         <StatusBadge status={item.statusCek} />
                       </div>
                       {item.draftN > 0 ? <p className="mt-1.5 inline-flex w-fit rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-800">Sedang dihitung: {item.draftN} lokasi, total {item.draftTotal.toLocaleString("id-ID")} {item.satuan}</p> : null}
-                      <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                      <HargaJual item={item} className="mt-2.5" />
+                      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                         <Cell label="Stok Gudang"><QtyDus item={item} value={item.stokGudang} className="text-sm font-extrabold" /></Cell>
                         <Cell label="Stok Fisik" dim={stale}>{checked ? <QtyDus item={item} value={item.opnameFisik ?? 0} className="text-sm font-extrabold" /> : <span className="text-sm font-extrabold">-</span>}</Cell>
                         <Cell label="Selisih" dim={stale}>{checked ? <QtyDus item={item} value={item.opnameSelisih ?? 0} signed showUnit={false} valueClass={`text-sm font-extrabold ${selisihClass(item.opnameSelisih)}`} /> : <span className="text-sm font-extrabold">-</span>}</Cell>
@@ -228,8 +229,9 @@ export function OpnameGudang({ canSave, seed, onGoToko }: { canSave: boolean; se
                   <thead className="sticky top-0 z-10 bg-slate-900">
                     <tr>
                       <th className={th}>Nama Barang</th>
-                      <th className={th}>Kategori</th>
+                      <th className={`${th} hidden 2xl:table-cell`}>Kategori</th>
                       <th className={th}>Part Number</th>
+                      <th className={`${th} text-right !bg-emerald-700 !text-white`}>Harga Jual</th>
                       <th className={`${th} text-center !bg-amber-600 !text-white`}>Stok Gudang</th>
                       <th className={`${th} text-center !bg-amber-600 !text-white`}>Stok Fisik</th>
                       <th className={`${th} text-center !bg-amber-600 !text-white`}>Selisih</th>
@@ -247,10 +249,12 @@ export function OpnameGudang({ canSave, seed, onGoToko }: { canSave: boolean; se
                         <tr key={item.productId} className={`cursor-pointer border-b border-slate-100 border-l-4 bg-white transition-colors hover:bg-blue-50/60 ${TONE[tone(item)].edge}`} onClick={() => setOpen(item)} title="Klik baris untuk membuka">
                           <td className={`${td} min-w-[220px] max-w-[320px]`}>
                             <div className="font-semibold leading-snug text-slate-900"><MarkWords text={item.nama} q={dq} /></div>
+                            {item.kategori ? <div className="mt-0.5 text-[11px] text-slate-500 2xl:hidden"><MarkWords text={item.kategori} q={dq} /></div> : null}
                             {item.draftN > 0 ? <span className="mt-1 inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-800">Sedang dihitung: {item.draftN} lokasi</span> : null}
                           </td>
-                          <td className={`${td} text-xs font-semibold text-slate-700`}><MarkWords text={item.kategori || "-"} q={dq} /></td>
+                          <td className={`${td} hidden text-xs font-semibold text-slate-700 2xl:table-cell`}><MarkWords text={item.kategori || "-"} q={dq} /></td>
                           <td className={`${td} font-mono text-xs`}><MarkWords text={item.partNumber || item.kode || "-"} q={dq} /></td>
+                          <td className={`${td} whitespace-nowrap bg-emerald-50/60 text-right`}><HargaJual item={item} variant="cell" /></td>
                           <td className={`${td} whitespace-nowrap bg-amber-50 text-center`}><QtyDus item={item} value={item.stokGudang} /></td>
                           <td className={`${td} whitespace-nowrap bg-amber-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameFisik ?? 0} /> : "-"}</td>
                           <td className={`${td} whitespace-nowrap bg-amber-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <QtyDus item={item} value={item.opnameSelisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.opnameSelisih)} /> : "-"}</td>

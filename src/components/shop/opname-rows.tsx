@@ -3,6 +3,7 @@ import type React from "react";
 import { MarkWords } from "@/components/shop/shell";
 import {
   DraftTag,
+  HargaJual,
   HasilBadge,
   ItemTitle,
   MetaLine,
@@ -93,7 +94,8 @@ export function OpnameRows({
                 <MetaLine label="Part Number Alt" value={item.partNumbersAlt} q={q} mono />
               </div>
               <DraftTag item={item} />
-              <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+              <HargaJual item={item} className="mt-2.5" />
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                 <Cell label="Stok Sistem" node={<QtyDus item={item} value={item.stok} className="!items-center text-sm font-extrabold" />} />
                 <Cell label="Stok Fisik" node={checked ? (samaSistem(item) ? <FisikSama /> : <QtyDus item={item} value={item.stokFisik ?? 0} className="text-sm font-extrabold" />) : <span className="text-sm font-extrabold text-slate-900">-</span>} dim={stale} />
                 <Cell label="Selisih" node={checked ? <><QtyDus item={item} value={item.selisih ?? 0} signed showUnit={false} valueClass={`text-sm font-extrabold ${selisihClass(item.selisih)}`} /><SelisihLama item={item} /></> : <span className="text-sm font-extrabold text-slate-900">-</span>} dim={stale} />
@@ -139,8 +141,9 @@ export function OpnameRows({
           <thead className="sticky top-0 z-10 bg-slate-900">
             <tr>
               <th className={th}>Nama Barang</th>
-              <th className={th}>Kategori</th>
+              <th className={`${th} hidden 2xl:table-cell`}>Kategori</th>
               <th className={th}>Part Number</th>
+              <th className={`${th} text-right !bg-emerald-700 !text-white`}>Harga Jual</th>
               <th className={`${th} text-center !bg-blue-600 !text-white`}>Stok Sistem</th>
               <th className={`${th} text-center !bg-blue-600 !text-white`}>Stok Fisik</th>
               <th className={`${th} text-center !bg-blue-600 !text-white`}>Selisih</th>
@@ -165,13 +168,15 @@ export function OpnameRows({
                 >
                   <td className={`${td} min-w-[190px] max-w-[320px]`}>
                     <ItemTitle item={item} q={q} />
+                    {item.kategori ? <div className="mt-0.5 text-[11px] text-slate-500 2xl:hidden"><MarkWords text={item.kategori} q={q} /></div> : null}
                     <DraftTag item={item} />
                   </td>
-                  <td className={`${td} text-xs font-semibold text-slate-700`}><MarkWords text={item.kategori || "-"} q={q} /></td>
+                  <td className={`${td} hidden text-xs font-semibold text-slate-700 2xl:table-cell`}><MarkWords text={item.kategori || "-"} q={q} /></td>
                   <td className={`${td} min-w-[130px]`}>
                     <div className="whitespace-nowrap font-mono text-xs"><MarkWords text={item.partNumber || item.kode || "-"} q={q} /></div>
                     {item.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-[11px] text-slate-500">Alt: <MarkWords text={item.partNumbersAlt} q={q} /></div> : null}
                   </td>
+                  <td className={`${td} whitespace-nowrap bg-emerald-50/60 text-right`}><HargaJual item={item} variant="cell" /></td>
                   <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center`}><QtyDus item={item} value={item.stok} /></td>
                   <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? (samaSistem(item) ? <FisikSama /> : <QtyDus item={item} value={item.stokFisik ?? 0} />) : "-"}</td>
                   <td className={`${td} whitespace-nowrap bg-blue-50/60 text-center ${stale ? "opacity-50" : ""}`}>{checked ? <><QtyDus item={item} value={item.selisih ?? 0} signed showUnit={false} valueClass={selisihClass(item.selisih)} /><SelisihLama item={item} /></> : "-"}</td>

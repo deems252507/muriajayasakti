@@ -605,7 +605,7 @@ export function AmbilProdukDialog({ product, onClose, onDone }: { product: Produ
       item={{
         productId: product.id, kode: product.kode, partNumber: product.partNumber, partNumbersAlt: product.partNumbersAlt, nama: product.nama,
         kategori: product.kategori, merek: product.merek, kodePajak: product.kodePajak, satuan: product.satuan, satuanAlt: product.satuanAlt,
-        isiSatuanAlt: product.isiSatuanAlt, stokGudang: product.stokGudang ?? 0, stokToko: product.stok, stokMin: product.stokMin, opnamePada: null, opnameSelisih: null,
+        isiSatuanAlt: product.isiSatuanAlt, stokGudang: product.stokGudang ?? 0, stokToko: product.stok, hargaJual: product.hargaJual, hargaJualAlt: product.hargaJualAlt, stokMin: product.stokMin, opnamePada: null, opnameSelisih: null,
       }}
       onClose={onClose}
       onDone={onDone}

@@ -633,7 +633,7 @@ function KasirPage() {
           item={{
             productId: ambil.id, kode: ambil.kode, partNumber: ambil.partNumber, partNumbersAlt: ambil.partNumbersAlt, nama: ambil.nama,
             kategori: ambil.kategori, merek: ambil.merek, kodePajak: ambil.kodePajak, satuan: ambil.satuan, satuanAlt: ambil.satuanAlt,
-            isiSatuanAlt: ambil.isiSatuanAlt, stokGudang: ambil.stokGudang ?? 0, stokToko: ambil.stok, stokMin: ambil.stokMin, opnamePada: null, opnameSelisih: null,
+            isiSatuanAlt: ambil.isiSatuanAlt, stokGudang: ambil.stokGudang ?? 0, stokToko: ambil.stok, hargaJual: ambil.hargaJual, hargaJualAlt: ambil.hargaJualAlt, stokMin: ambil.stokMin, opnamePada: null, opnameSelisih: null,
           }}
           onClose={() => setAmbil(null)}
           onDone={() => {
