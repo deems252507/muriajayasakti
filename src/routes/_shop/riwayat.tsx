@@ -15,7 +15,8 @@ import { EditorTotal, ItemEditor, editorPayload, rowFromLine, type EditorAdd, ty
 import { PartnerPicker } from "@/components/shop/partner-picker";
 import { DraftBar, DraftList, useDraftList, useEditorDraft } from "@/components/shop/draft-ui";
 import { PeriodPicker } from "@/components/shop/period";
-import { digits, fromDateTimeInput, grouped, rupiah, toDateTimeInput, todayInput, when } from "@/lib/shop/format";
+import { digits, fromDateTimeInput, grouped, ketPengguna, rupiah, toDateTimeInput, todayInput, when } from "@/lib/shop/format";
+import { CatatanTeks } from "@/components/shop/line-note";
 import { printHistoryReport, printReturSlip, printStoredManual, printStoredSale } from "@/lib/shop/print";
 import type { Partner } from "@/lib/shop/types";
 
@@ -156,7 +157,7 @@ function RiwayatPage() {
   }
   useEffect(() => { load(page); }, [q, tujuan, source, status, jenis, start, end, page, view]);
   useEffect(() => { void listPartners().then(setPartners).catch(() => setPartners([])); }, []);
-  type BarangRingkas = { nama: string; merek: string; pn: string; alt: string; kp: string; qty: number; satuan: string; jenis: string };
+  type BarangRingkas = { nama: string; merek: string; pn: string; alt: string; kp: string; qty: number; satuan: string; jenis: string; catatan?: string };
   /** Daftar barang ringkas dari server (json; bisa datang sebagai teks tergantung driver database). */
   function daftarBarang(inv: Record<string, unknown>): BarangRingkas[] {
     let raw = inv.daftar_barang;
@@ -254,7 +255,7 @@ function RiwayatPage() {
         </div>
       </div>
       <div className="mt-3 grid gap-2 md:grid-cols-3 xl:grid-cols-4">
-        <input className={inputClass} placeholder="Cari nota, barang, part number, merek, pemasok (boleh beberapa kata)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+        <input className={inputClass} placeholder="Cari nota, barang, part number, merek, pemasok, keterangan, catatan (boleh beberapa kata)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
         <select className={inputClass} value={tujuan} onChange={(e) => { setPage(1); setTujuan(e.target.value); }}>
           <option value="">Semua Pelanggan / Supplier</option>
           {tujuan && !partners.some((row) => row.nama.toLowerCase() === tujuan.toLowerCase()) ? <option value={tujuan}>{tujuan}</option> : null}
@@ -325,12 +326,14 @@ function RiwayatPage() {
                     <span className={`mr-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${String(row.source) === "Manual" ? "bg-amber-100 text-amber-800" : String(row.source) === "Retur" ? "bg-red-100 text-red-700" : String(row.source) === "Pemasok" ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700"}`}>{String(row.source)}</span>
                     <span className="font-semibold"><MarkWords text={String(row.nomor)} q={q} /></span>
                     {canDetail ? <button type="button" className="mt-1 block h-9 rounded-lg border border-blue-600 bg-white px-3 text-xs font-bold text-blue-700" onClick={() => bukaNota(String(row.nomor))}>Lihat Detail Nota</button> : null}
+                    {ketPengguna(row.keterangan) ? <p className="mt-1 max-w-[220px] rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800">Ket: <MarkWords text={ketPengguna(row.keterangan)} q={q} /></p> : null}
                     </> : null}
                   </td>
                   <td className="px-3 py-2">
                     <p className="text-base font-bold leading-snug text-slate-900"><MarkWords text={String(row.nama)} q={q} />{row.kode_pajak ? <span className="ml-1.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 align-middle font-mono text-xs font-bold text-white">[<MarkWords text={String(row.kode_pajak)} q={q} />]</span> : null}</p>
                     {row.merek ? <div className="mt-0.5"><span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"><MarkWords text={String(row.merek)} q={q} /></span></div> : null}
                     <p className="mt-0.5 font-mono text-xs leading-snug text-slate-600">PN: <MarkWords text={String(row.part_number || "-")} q={q} />{row.pn_alt ? <> · Alt: <MarkWords text={String(row.pn_alt)} q={q} /></> : null}</p>
+                    <CatatanTeks text={row.catatan}><MarkWords text={String(row.catatan ?? "")} q={q} /></CatatanTeks>
                   </td>
                   <td className={`px-3 py-2 text-xs font-bold ${String(row.jenis) === "MASUK" ? "text-emerald-700" : "text-red-600"}`}>{String(row.jenis)}</td>
                   <td className="num whitespace-nowrap px-3 py-2 text-right"><span className={`inline-block rounded-md px-2 py-0.5 text-sm font-extrabold ${qtyWarna(row.jenis)}`}>{grouped(Number(row.jumlah))} {String(row.satuan)}</span></td>
@@ -383,7 +386,7 @@ function RiwayatPage() {
                       <span className="font-bold"><MarkWords text={nomor} q={q} /></span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-700">{when(String(inv.tanggal))}</td>
-                    <td className="px-3 py-3 text-xs"><MarkWords text={String(inv.tujuan || "-")} q={q} /><div className="text-muted">{src === "Manual" ? "Admin" : "Kasir"}: <MarkWords text={String(inv.kasir || "-")} q={q} /></div></td>
+                    <td className="px-3 py-3 text-xs"><MarkWords text={String(inv.tujuan || "-")} q={q} /><div className="text-muted">{src === "Manual" ? "Admin" : "Kasir"}: <MarkWords text={String(inv.kasir || "-")} q={q} /></div>{ketPengguna(inv.keterangan) ? <p className="mt-1 max-w-[220px] rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-800">Ket: <MarkWords text={ketPengguna(inv.keterangan)} q={q} /></p> : null}</td>
                     <td className="px-3 py-3">
                       {Number(inv.jumlah_baris) > 0 ? (
                         <>
@@ -397,6 +400,7 @@ function RiwayatPage() {
                                 {b.alt ? <span className="text-slate-500">/ <MarkWords text={b.alt} q={q} /></span> : null}
                                 {b.kp ? <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-xs font-bold text-white">[<MarkWords text={b.kp} q={q} />]</span> : null}
                               </p>
+                              <CatatanTeks text={b.catatan}><MarkWords text={String(b.catatan ?? "")} q={q} /></CatatanTeks>
                             </div>
                           ))}
                           {Number(inv.jumlah_baris) > 8 ? <p className="mt-1 text-xs font-semibold text-blue-700">+ {Number(inv.jumlah_baris) - 8} barang lain (klik untuk melihat semua)</p> : null}
@@ -435,6 +439,7 @@ function RiwayatPage() {
                   </p>
                   <p className="text-xs text-muted">{when(String(inv.tanggal))} · {String(inv.status_bayar)}</p>
                   <p className="text-xs text-muted">{String(inv.source) === "Manual" ? "Admin" : "Kasir"}: {String(inv.kasir || "-")} · Pelanggan/Supplier: {String(inv.tujuan || "-")}</p>
+                  {ketPengguna(inv.keterangan) ? <p className="mt-1 text-xs font-semibold text-slate-800">Keterangan: <MarkWords text={ketPengguna(inv.keterangan)} q={q} /></p> : null}
                 </div>
                 <div className="flex shrink-0 items-start gap-2">
                   <p className="num text-xl font-black">{rupiah(Number(inv.total))}</p>
@@ -448,11 +453,11 @@ function RiwayatPage() {
                 {detail.lines.map((line) => (
                   <div key={String(line.id)} className="row-hover mt-2 flex flex-col gap-3 rounded-xl border border-line bg-slate-50 p-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                      <p className="text-base font-bold leading-snug text-slate-900">{String(line.jenis)} · <MarkWords text={String(line.custom_item || line.product_nama || "Barang")} q={q} />{line.varian ? <span className="ml-1.5 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 align-middle text-xs font-bold text-emerald-800">{String(line.varian)}</span> : null}{line.kode_pajak ? <span className="ml-1.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 align-middle font-mono text-xs font-bold text-white">[<MarkWords text={String(line.kode_pajak)} q={q} />]</span> : null}</p>
+                      <p className="text-base font-bold leading-snug text-slate-900">{String(line.jenis)} · <MarkWords text={String(line.custom_item || line.product_nama || "Barang")} q={q} />{line.kode_pajak ? <span className="ml-1.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 align-middle font-mono text-xs font-bold text-white">[<MarkWords text={String(line.kode_pajak)} q={q} />]</span> : null}</p>
                       {line.merek || line.product_merek ? <div className="mt-0.5"><span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"><MarkWords text={String(line.merek || line.product_merek)} q={q} /></span></div> : null}
                       <p className="font-mono text-xs leading-snug text-slate-600">PN: <MarkWords text={String(line.part_number || line.product_part || "-")} q={q} />{line.part_numbers_alt || line.product_alt ? <> · Alt: <MarkWords text={String(line.part_numbers_alt || line.product_alt)} q={q} /></> : null}</p>
                       <p className="mt-1 text-xs">Qty <span className={`inline-block rounded-md px-2 py-0.5 text-sm font-extrabold ${qtyWarna(line.jenis)}`}>{String(line.jumlah)} {String(line.satuan)}</span> · Harga {rupiah(Number(line.harga_satuan))} · Nilai {rupiah(Number(line.harga_satuan) * Number(line.jumlah))}</p>
-                      {line.catatan ? <p className="mt-1 text-xs font-semibold text-amber-800">Catatan: {String(line.catatan)}</p> : null}
+                      <CatatanTeks text={line.catatan}><MarkWords text={String(line.catatan ?? "")} q={q} /></CatatanTeks>
                     </div>
                     {me.role === "Admin" && (String(inv.source) === "Kasir" || String(inv.source) === "Manual") ? (
                       <ExpandGroup align="end">

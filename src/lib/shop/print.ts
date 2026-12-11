@@ -1,4 +1,4 @@
-import { fakturLineNet } from "./format";
+import { fakturLineNet, ketPengguna } from "./format";
 
 const shop = {
   nama: "MURIA JAYA SAKTI",
@@ -337,6 +337,7 @@ function openSlip(title: string, body: string, plain = false) {
   td:last-child { text-align: right; white-space: nowrap; }
   .item { margin: 0 0 7px; }
   .name { font-weight: 700; }
+  .cat { margin-top: 1px; font-size: 11px; font-style: italic; }
   .line { display: flex; justify-content: space-between; gap: 8px; }
   .strong { font-weight: 800; font-size: 14px; }
   .bon { margin-top: 4px; border: 1.5px solid #8f2d2d; color: #8f2d2d; text-align: center; font-weight: 800; padding: 6px; }
@@ -387,13 +388,13 @@ export function printSaleReceipt(result: {
   manual?: boolean;
   tanggalLunas?: string;
   keterangan?: string;
-  lines: Array<{ nama: string; qty: number; satuan: string; harga: number; kodePajak?: string; merek?: string; partNumber?: string; partNumbersAlt?: string; alt?: string; masuk?: boolean; varian?: string }>;
+  lines: Array<{ nama: string; qty: number; satuan: string; harga: number; kodePajak?: string; merek?: string; partNumber?: string; partNumbersAlt?: string; alt?: string; masuk?: boolean; catatan?: string }>;
 }) {
   const lines = Array.isArray(result.lines) ? result.lines : [];
   const items = lines
     .map((line) => {
-      const title = `${line.nama || "-"}${line.varian ? ` (${line.varian})` : ""}${line.kodePajak ? ` (${line.kodePajak})` : ""}`;
-      return `<div class="item"><div class="name">${esc(title)}</div>${itemIdentity({ merek: line.merek, partNumber: line.partNumber, partNumbersAlt: line.partNumbersAlt || line.alt })}${line.masuk ? `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)}</span><span>Barang masuk</span></div>` : Number(line.harga) > 0 ? `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)} x ${esc(money(line.harga))}</span><span>${esc(money(Number(line.harga) * Number(line.qty)))}</span></div>` : `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)}</span><span>-</span></div>`}</div>`;
+      const title = `${line.nama || "-"}${line.kodePajak ? ` (${line.kodePajak})` : ""}`;
+      return `<div class="item"><div class="name">${esc(title)}</div>${line.catatan && String(line.catatan).trim() ? `<div class="cat">Catatan: ${esc(String(line.catatan).trim())}</div>` : ""}${itemIdentity({ merek: line.merek, partNumber: line.partNumber, partNumbersAlt: line.partNumbersAlt || line.alt })}${line.masuk ? `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)}</span><span>Barang masuk</span></div>` : Number(line.harga) > 0 ? `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)} x ${esc(money(line.harga))}</span><span>${esc(money(Number(line.harga) * Number(line.qty)))}</span></div>` : `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)}</span><span>-</span></div>`}</div>`;
     })
     .join("");
   const lunasBon = result.status !== "Bon" && Boolean(result.tanggalLunas);
@@ -445,7 +446,7 @@ export function printStoredSale(invoice: Record<string, unknown>, lines: Array<R
     transfer: Number(invoice.transfer_amount || 0),
     reprint: true,
     lines: lines.map((line) => ({
-      nama: String(line.custom_item || line.product_nama || line.nama || "Barang") + (line.varian ? ` (${String(line.varian)})` : ""),
+      nama: String(line.custom_item || line.product_nama || line.nama || "Barang"),
       qty: Number(line.jumlah || line.qty || 0),
       satuan: String(line.satuan || ""),
       harga: Number(line.harga_satuan || line.harga || 0),
@@ -453,6 +454,7 @@ export function printStoredSale(invoice: Record<string, unknown>, lines: Array<R
       merek: String(line.merek || line.product_merek || ""),
       partNumber: String(line.part_number || line.product_part || line.partNumber || ""),
       partNumbersAlt: String(line.part_numbers_alt || line.product_alt || line.alt || ""),
+      catatan: String(line.catatan ?? ""),
     })),
   });
 }
@@ -462,7 +464,7 @@ export function printStoredManual(invoice: Record<string, unknown>, lines: Array
   const keluar = lines.filter((line) => line.jenis !== "MASUK");
   const masuk = lines.filter((line) => line.jenis === "MASUK");
   const toLine = (line: Record<string, unknown>) => ({
-    nama: String(line.custom_item || line.product_nama || line.nama || "Barang") + (line.varian ? ` (${String(line.varian)})` : ""),
+    nama: String(line.custom_item || line.product_nama || line.nama || "Barang"),
     qty: Number(line.jumlah || 0),
     satuan: String(line.satuan || ""),
     harga: Number(line.harga_satuan || 0),
@@ -470,6 +472,7 @@ export function printStoredManual(invoice: Record<string, unknown>, lines: Array
     merek: String(line.merek || line.product_merek || ""),
     partNumber: String(line.part_number || line.product_part || ""),
     partNumbersAlt: String(line.part_numbers_alt || line.product_alt || ""),
+    catatan: String(line.catatan ?? ""),
   });
   const hitung = keluar.reduce((sum, line) => sum + Number(line.harga_satuan || 0) * Number(line.jumlah || 0), 0);
   const total = Number(invoice.total || 0) > 0 ? Number(invoice.total) : hitung;
@@ -856,12 +859,12 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
     }
     const status = isBon ? "BON" : "LUNAS";
     const pembuat = source === "Manual" ? "Admin" : source === "Pemasok" ? "" : "Kasir";
-    body += `<tr class="invoice-head"><td colspan="8">NOTA ${esc(nomor)} · ${esc(source || "-")}<span style="margin-left:12px">${esc(whenText(first.tanggal))}</span><span style="margin-left:12px">${esc(first.tujuan || "Umum")}</span>${pembuat && first.kasir ? `<span style="margin-left:12px">${pembuat}: ${esc(first.kasir)}</span>` : ""}<span style="margin-left:12px">${status}${first.metode_bayar && first.metode_bayar !== "-" ? ` · ${esc(first.metode_bayar)}` : ""}</span></td></tr>`;
+    body += `<tr class="invoice-head"><td colspan="8">NOTA ${esc(nomor)} · ${esc(source || "-")}<span style="margin-left:12px">${esc(whenText(first.tanggal))}</span><span style="margin-left:12px">${esc(first.tujuan || "Umum")}</span>${pembuat && first.kasir ? `<span style="margin-left:12px">${pembuat}: ${esc(first.kasir)}</span>` : ""}<span style="margin-left:12px">${status}${first.metode_bayar && first.metode_bayar !== "-" ? ` · ${esc(first.metode_bayar)}` : ""}</span>${ketPengguna(first.keterangan) ? `<span style="margin-left:12px">Ket: ${esc(ketPengguna(first.keterangan))}</span>` : ""}</td></tr>`;
     for (const row of items) {
       const nilai = Number(row.harga_satuan || 0) * Number(row.jumlah || 0);
       const isMasuk = String(row.jenis) === "MASUK";
       const pnAlt = row.pn_alt || row.part_numbers_alt;
-      body += `<tr><td class="center">${no++}</td><td>${esc(row.part_number || "-")}${sub(pnAlt ? `Alt: ${pnAlt}` : "")}</td><td>${esc(row.nama || "Barang")}${sub(row.merek)}</td><td class="center mono">${esc(row.kode_pajak || "-")}</td><td class="center">${isMasuk ? "MASUK" : "KELUAR"}</td><td class="center" style="font-weight:bold">${esc(row.jumlah)} ${esc(row.satuan || "")}</td><td class="right">${Number(row.harga_satuan) ? money(row.harga_satuan) : "-"}</td><td class="right">${isMasuk ? "-" : nilai > 0 ? money(nilai) : "-"}</td></tr>`;
+      body += `<tr><td class="center">${no++}</td><td>${esc(row.part_number || "-")}${sub(pnAlt ? `Alt: ${pnAlt}` : "")}</td><td>${esc(row.nama || "Barang")}${sub(row.merek)}${row.catatan && String(row.catatan).trim() ? `<br><span style="font-size:9px;font-style:italic">Catatan: ${esc(String(row.catatan).trim())}</span>` : ""}</td><td class="center mono">${esc(row.kode_pajak || "-")}</td><td class="center">${isMasuk ? "MASUK" : "KELUAR"}</td><td class="center" style="font-weight:bold">${esc(row.jumlah)} ${esc(row.satuan || "")}</td><td class="right">${Number(row.harga_satuan) ? money(row.harga_satuan) : "-"}</td><td class="right">${isMasuk ? "-" : nilai > 0 ? money(nilai) : "-"}</td></tr>`;
     }
     if (diskon > 0) body += `<tr class="invoice-total"><td colspan="7" class="right">Diskon</td><td class="right">- ${money(diskon)}</td></tr>`;
     body += `<tr class="invoice-total"><td colspan="7" class="right">TOTAL NOTA ${esc(nomor)} (${items.length} barang)${nilaiMasuk > 0 ? ` · nilai barang masuk ${money(nilaiMasuk)} (info, tidak dihitung)` : ""}</td><td class="right">${money(totalNota)}</td></tr>`;

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { cetakDraf, labelDraf } from "@/components/shop/draf";
 import { deleteDraf, listDraf } from "@/lib/shop/draf-api";
 
-type Baris = { jenis: string; id: number; oleh: string; tgl: string; isi: { tanggal?: string; customer?: string; cart?: Array<{ nama: string; qty: number }>; items?: Array<{ jenis: string; qty: number; product: { nama: string } }> } };
+type Baris = { jenis: string; id: number; oleh: string; tgl: string; isi: { tanggal?: string; customer?: string; ket?: string; tujuan?: string; cart?: Array<{ nama: string; qty: number; catatan?: string }>; items?: Array<{ jenis: string; qty: number; catatan?: string; product: { nama: string } }> } };
 
 /** Draf Kasir dan Transaksi Manual di halaman Riwayat. */
 export function DrafRiwayat({ q, start, end, bolehManual }: { q: string; start: string; end: string; bolehManual: boolean }) {
@@ -14,10 +14,11 @@ export function DrafRiwayat({ q, start, end, bolehManual }: { q: string; start: 
     )).then((r) => setList(r.flat())).catch(() => undefined);
   };
   useEffect(muat, [bolehManual]);
-  const barang = (d: Baris) => d.isi.cart?.map((x) => `${x.qty} × ${x.nama}`) ?? d.isi.items?.map((x) => `${x.jenis} ${x.qty} × ${x.product.nama}`) ?? [];
+  const cat = (c?: string) => (c?.trim() ? ` (${c.trim()})` : "");
+  const barang = (d: Baris) => d.isi.cart?.map((x) => `${x.qty} × ${x.nama}${cat(x.catatan)}`) ?? d.isi.items?.map((x) => `${x.jenis} ${x.qty} × ${x.product.nama}${cat(x.catatan)}`) ?? [];
   const cari = q.trim().toLowerCase();
   const tglDraf = (d: Baris) => (d.jenis === "manual" && d.isi.tanggal) || d.tgl;
-  const rows = list.filter((d) => (!start || tglDraf(d) >= start) && (!end || tglDraf(d) <= end)).filter((d) => !cari || [d.isi.customer, d.oleh, ...barang(d)].join(" ").toLowerCase().includes(cari));
+  const rows = list.filter((d) => (!start || tglDraf(d) >= start) && (!end || tglDraf(d) <= end)).filter((d) => !cari || [d.isi.customer, d.isi.tujuan, d.isi.ket, d.oleh, ...barang(d)].join(" ").toLowerCase().includes(cari));
 
   async function hapus(d: Baris) {
     if (!window.confirm("Hapus draf ini?")) return;
@@ -36,7 +37,7 @@ export function DrafRiwayat({ q, start, end, bolehManual }: { q: string; start: 
           {rows.map((d) => (
             <tr key={d.id} className="border-t border-line align-top">
               <td className="px-3 py-2">{labelDraf}</td>
-              <td className="px-3 py-2">{d.jenis === "kasir" ? `Kasir · ${d.isi.customer}`   : "Manual"}<span className="block text-xs text-muted">{tglDraf(d).split("-").reverse().join("/")}</span></td>
+              <td className="px-3 py-2">{d.jenis === "kasir" ? `Kasir · ${d.isi.customer}`   : "Manual"}<span className="block text-xs text-muted">{tglDraf(d).split("-").reverse().join("/")}</span>{d.isi.ket?.trim() ? <span className="block text-xs font-semibold text-slate-800">Ket: {d.isi.ket.trim()}</span> : null}</td>
               <td className="px-3 py-2">{barang(d).map((b, i) => <p key={i}>{b}</p>)}</td>
               <td className="px-3 py-2">{d.oleh || "-"}</td>
               <td className="px-3 py-2">

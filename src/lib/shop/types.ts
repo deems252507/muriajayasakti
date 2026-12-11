@@ -37,8 +37,6 @@ export type Product = {
   pajakStatus: string;
   kodePajak: string;
   keterangan: string;
-  /** Varian harga yang aktif (mis. Kosongan / + Air Zuur). harga null = belum diisi. Stok tetap dari barang yang sama. */
-  varian?: { id: number; nama: string; harga: number | null }[];
 };
 
 export type Partner = {

@@ -170,9 +170,8 @@ function KasPage() {
     if (selected) void shiftLedger({ data: { shiftId: selected } }).then(setLedger);
   }
 
-  // Hook harus dipanggil sebelum return lebih awal. Owner tidak memuat komentar (daftar kosong = tanpa permintaan ke server).
-  const comments = useComments("shift", me.role === "Owner" ? [] : archives.map((s) => s.id));
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
+  const comments = useComments("shift", archives.map((s) => s.id));
 
   return (
     <div className="space-y-4">

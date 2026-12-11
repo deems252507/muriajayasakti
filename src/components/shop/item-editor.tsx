@@ -6,6 +6,7 @@ import { searchProducts } from "@/lib/shop/api";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 import { useCustomPrice } from "@/lib/shop/custom-price";
+import { CatatanBarang } from "@/components/shop/line-note";
 import type { Product } from "@/lib/shop/types";
 
 export type Jenis = "MASUK" | "KELUAR";
@@ -30,6 +31,8 @@ export type EditorRow = {
   info?: ProductInfo | null;
   swapped?: boolean;
   removed?: boolean;
+  /** Catatan per barang (mis. "retak"). */
+  catatan?: string;
 };
 export type EditorAdd = {
   key: string;
@@ -41,6 +44,7 @@ export type EditorAdd = {
   harga: string;
   jenis: Jenis;
   info?: ProductInfo | null;
+  catatan?: string;
 };
 
 const hasDus = (info?: ProductInfo | null) => Boolean(info && info.satuanAlt && info.isiSatuanAlt > 0);
@@ -99,6 +103,7 @@ export function rowFromLine(line: Record<string, unknown>, removed = false): Edi
     origIsAlt: isAlt,
     info,
     removed,
+    catatan: String(line.catatan ?? ""),
   };
 }
 
@@ -150,21 +155,23 @@ export function EditorTotal({ rows, adds, label = "Total nilai barang keluar", d
  * baris lama dihapus (stok dikembalikan) dan diganti baris baru dengan satuan baru (stok dihitung ulang).
  */
 export function editorPayload(rows: EditorRow[], adds: EditorAdd[]) {
-  const lines: Array<{ id: number; qty: number; jenis: Jenis; harga: number; productId: number | null; isAlt: boolean }> = [];
-  const add: Array<{ productId?: number | null; custom?: string; nama?: string; satuan?: string; jenis?: string; qty: number; harga?: number; isAlt?: boolean }> = [];
+  const lines: Array<{ id: number; qty: number; jenis: Jenis; harga: number; productId: number | null; isAlt: boolean; catatan: string }> = [];
+  const add: Array<{ productId?: number | null; custom?: string; nama?: string; satuan?: string; jenis?: string; qty: number; harga?: number; isAlt?: boolean; catatan: string }> = [];
   for (const row of rows) {
     const qty = Math.max(1, row.jumlah || 1);
     const harga = digits(row.harga);
+    const catatan = (row.catatan ?? "").trim();
     const replace = !row.removed && !row.swapped && row.productId != null && row.isAlt !== Boolean(row.origIsAlt);
-    lines.push({ id: row.id, qty: row.removed || replace ? 0 : qty, jenis: row.jenis, harga, productId: row.productId, isAlt: row.isAlt });
-    if (replace) add.push({ productId: row.productId, isAlt: row.isAlt, jenis: row.jenis, qty, harga });
+    lines.push({ id: row.id, qty: row.removed || replace ? 0 : qty, jenis: row.jenis, harga, productId: row.productId, isAlt: row.isAlt, catatan });
+    if (replace) add.push({ productId: row.productId, isAlt: row.isAlt, jenis: row.jenis, qty, harga, catatan });
   }
   for (const row of adds) {
     const qty = Math.max(1, row.jumlah || 1);
     const harga = digits(row.harga);
+    const catatan = (row.catatan ?? "").trim();
     add.push(row.productId
-      ? { productId: row.productId, isAlt: row.isAlt, jenis: row.jenis, qty, harga }
-      : { custom: row.nama, nama: row.nama, satuan: row.satuan, jenis: row.jenis, qty, harga });
+      ? { productId: row.productId, isAlt: row.isAlt, jenis: row.jenis, qty, harga, catatan }
+      : { custom: row.nama, nama: row.nama, satuan: row.satuan, jenis: row.jenis, qty, harga, catatan });
   }
   return { lines, add };
 }
@@ -341,6 +348,7 @@ export function ItemEditor(props: {
               {priceBlock(row.harga, row.jenis, row.jumlah, row.nama, (harga) => patchRow(row.id, { harga }), row.removed, row.info, row.isAlt)}
               <button type="button" className={`h-11 rounded-lg border px-1 text-xs font-bold ${row.removed ? "border-line text-slate-700" : "border-red-200 text-danger"}`} onClick={() => patchRow(row.id, { removed: !row.removed })}>{row.removed ? "Batal" : "Hapus"}</button>
             </div>
+            <CatatanBarang className="mt-2" name={row.nama} disabled={row.removed} value={row.catatan} onChange={(catatan) => patchRow(row.id, { catatan })} />
             {withSwap && !row.removed ? (
               <div className="mt-2">
                 <input className={`${inputClass} h-9 text-xs`} placeholder="Ganti barang ini: ketik nama / part number" value={swap?.id === row.id ? swap.q : ""} onChange={(e) => {
@@ -395,6 +403,7 @@ export function ItemEditor(props: {
               {priceBlock(row.harga, row.jenis, row.jumlah, row.nama, (harga) => patchAdd(row.key, { harga }), false, row.info, row.isAlt)}
               <button type="button" className="h-11 rounded-lg border border-red-200 px-1 text-xs font-bold text-danger" onClick={() => onAdds(adds.filter((r) => r.key !== row.key))}>Hapus</button>
             </div>
+            <CatatanBarang className="mt-2" name={row.nama} value={row.catatan} onChange={(catatan) => patchAdd(row.key, { catatan })} />
           </li>
         ))}
       </ul>

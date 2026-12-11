@@ -22,8 +22,6 @@ type ProductInput = {
   pajakStatus: string;
   kodePajak: string;
   keterangan: string;
-  /** Harga varian per id varian (lihat Pengaturan > Varian Harga). "" = belum diisi. Tidak dikirim = tidak diubah. */
-  varianHarga?: Record<string, string>;
 };
 
 export const getMe = createServerFn({ method: "GET" })
@@ -1661,26 +1659,5 @@ export const saveLoginBg = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     const { saveLoginBg: run } = await import("./logic.server");
-    return run(data);
-  });
-
-
-export const listVarianMaster = createServerFn({ method: "GET" })
-  .handler(async () => {
-    const { listVarianMaster: run } = await import("./logic.server");
-    return run();
-  });
-
-export const saveVarianMaster = createServerFn({ method: "POST" })
-  .validator((input: { id?: number | null; nama: string; urut?: number; kategori: string[] }) => input)
-  .handler(async ({ data }) => {
-    const { saveVarianMaster: run } = await import("./logic.server");
-    return run(data);
-  });
-
-export const deleteVarianMaster = createServerFn({ method: "POST" })
-  .validator((input: { id: number }) => input)
-  .handler(async ({ data }) => {
-    const { deleteVarianMaster: run } = await import("./logic.server");
     return run(data);
   });

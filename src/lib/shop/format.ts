@@ -146,3 +146,15 @@ export function tglPendek(value: string | number | Date | null | undefined) {
   if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }).format(date);
 }
+
+/**
+ * Keterangan nota yang diketik pengguna. Teks bawaan sistem ("Transaksi manual", "Penjualan Kasir",
+ * "Bon (Hutang)", "Bon (Lunas)") tidak dianggap keterangan; untuk Bon manual hanya bagian setelah "Bon (Hutang): " yang dipakai.
+ */
+export function ketPengguna(raw: unknown): string {
+  const text = String(raw ?? "").trim();
+  if (!text) return "";
+  if (["Transaksi manual", "Penjualan Kasir", "Bon (Hutang)", "Bon (Lunas)"].includes(text)) return "";
+  const bon = /^Bon \((?:Hutang|Lunas)\):\s*/.exec(text);
+  return bon ? text.slice(bon[0].length).trim() : text;
+}

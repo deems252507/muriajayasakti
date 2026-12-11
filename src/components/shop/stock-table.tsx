@@ -205,9 +205,6 @@ export function StockTable({
                   <td className={`${td} num whitespace-nowrap font-extrabold text-slate-900`}>
                     {rupiah(item.hargaJual)}
                     {variant === "barang" && item.hargaJualAlt ? <div className="text-[11px] font-medium text-slate-500">{item.satuanAlt} {rupiah(item.hargaJualAlt)}</div> : null}
-                    {variant === "barang" ? item.varian?.map((v) => (
-                      <div key={v.id} className={`text-[11px] font-medium ${v.harga == null ? "text-amber-700" : "text-emerald-700"}`}>{v.nama} {v.harga == null ? "belum diisi" : rupiah(v.harga)}</div>
-                    )) : null}
                   </td>
                   <td className={`${td} text-center`}>
                     <span className={`status-badge ${level === "HABIS" ? "bg-red-100 text-red-600" : level === "MENIPIS" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}>{statusText}</span>
