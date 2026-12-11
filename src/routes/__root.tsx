@@ -73,7 +73,7 @@ export const Route = createRootRoute({
       </head>
       <body>
         {/* Setelah keluar: tirai "Sampai jumpa" dipasang seketika sejak halaman dimuat, sama persis dengan tirai sebelum dimuat ulang. */}
-        <script dangerouslySetInnerHTML={{ __html: 'try{var s=sessionStorage.getItem("mjs-bye");if(s){var d=JSON.parse(s);var e=document.createElement("div");e.className="wc wc-bye";e.setAttribute("role","status");e.setAttribute("data-hold","true");var i=document.createElement("img");i.src=d.logo;i.alt="";var p=document.createElement("p");p.textContent="Sampai jumpa";var n=document.createElement("strong");n.textContent=d.name;e.appendChild(i);e.appendChild(p);e.appendChild(n);e.appendChild(document.createElement("span"));document.body.appendChild(e);setTimeout(function(){if(e.parentNode&&e.getAttribute("data-up")!=="true")e.parentNode.removeChild(e)},6000)}}catch(x){}' }} />
+        <script dangerouslySetInnerHTML={{ __html: 'try{var s=sessionStorage.getItem("mjs-bye");if(s){var d=JSON.parse(s);var e=document.createElement("div");e.className="wc wc-bye";e.setAttribute("role","status");e.setAttribute("data-hold","true");var i=document.createElement("img");i.decoding="sync";i.src=d.logo;i.alt="";var p=document.createElement("p");p.textContent="Sampai jumpa";var n=document.createElement("strong");n.textContent=d.name;e.appendChild(i);e.appendChild(p);e.appendChild(n);e.appendChild(document.createElement("span"));document.body.appendChild(e);setTimeout(function(){if(e.parentNode&&e.getAttribute("data-up")!=="true")e.parentNode.removeChild(e)},6000)}}catch(x){}' }} />
         <Outlet />
         <BrandLinks />
         <Toaster position="top-center" richColors closeButton />

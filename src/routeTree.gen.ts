@@ -34,6 +34,7 @@ import { Route as ShopReturRouteImport } from './routes/_shop/retur'
 import { Route as ShopReturPemasokRouteImport } from './routes/_shop/retur-pemasok'
 import { Route as ShopRiwayatRouteImport } from './routes/_shop/riwayat'
 import { Route as ShopStokRouteImport } from './routes/_shop/stok'
+import { Route as BrandLoginBgRouteImport } from './routes/brand.login-bg'
 import { Route as BrandManifestRouteImport } from './routes/brand.manifest'
 import { Route as BrandShopIconRouteImport } from './routes/brand.shop-icon'
 
@@ -161,6 +162,11 @@ const ShopStokRoute = ShopStokRouteImport.update({
   path: '/stok',
   getParentRoute: () => ShopRoute,
 } as any)
+const BrandLoginBgRoute = BrandLoginBgRouteImport.update({
+  id: '/brand/login-bg',
+  path: '/brand/login-bg',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BrandManifestRoute = BrandManifestRouteImport.update({
   id: '/brand/manifest',
   path: '/brand/manifest',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/retur-pemasok': typeof ShopReturPemasokRoute
   '/riwayat': typeof ShopRiwayatRoute
   '/stok': typeof ShopStokRoute
+  '/brand/login-bg': typeof BrandLoginBgRoute
   '/brand/manifest': typeof BrandManifestRoute
   '/brand/shop-icon': typeof BrandShopIconRoute
 }
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/retur-pemasok': typeof ShopReturPemasokRoute
   '/riwayat': typeof ShopRiwayatRoute
   '/stok': typeof ShopStokRoute
+  '/brand/login-bg': typeof BrandLoginBgRoute
   '/brand/manifest': typeof BrandManifestRoute
   '/brand/shop-icon': typeof BrandShopIconRoute
 }
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/_shop/retur-pemasok': typeof ShopReturPemasokRoute
   '/_shop/riwayat': typeof ShopRiwayatRoute
   '/_shop/stok': typeof ShopStokRoute
+  '/brand/login-bg': typeof BrandLoginBgRoute
   '/brand/manifest': typeof BrandManifestRoute
   '/brand/shop-icon': typeof BrandShopIconRoute
 }
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/retur-pemasok'
     | '/riwayat'
     | '/stok'
+    | '/brand/login-bg'
     | '/brand/manifest'
     | '/brand/shop-icon'
   fileRoutesByTo: FileRoutesByTo
@@ -313,6 +323,7 @@ export interface FileRouteTypes {
     | '/retur-pemasok'
     | '/riwayat'
     | '/stok'
+    | '/brand/login-bg'
     | '/brand/manifest'
     | '/brand/shop-icon'
   id:
@@ -342,6 +353,7 @@ export interface FileRouteTypes {
     | '/_shop/retur-pemasok'
     | '/_shop/riwayat'
     | '/_shop/stok'
+    | '/brand/login-bg'
     | '/brand/manifest'
     | '/brand/shop-icon'
   fileRoutesById: FileRoutesById
@@ -349,6 +361,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ShopRoute: typeof ShopRouteWithChildren
+  BrandLoginBgRoute: typeof BrandLoginBgRoute
   BrandManifestRoute: typeof BrandManifestRoute
   BrandShopIconRoute: typeof BrandShopIconRoute
 }
@@ -530,6 +543,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopStokRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/brand/login-bg': {
+      id: '/brand/login-bg'
+      path: '/brand/login-bg'
+      fullPath: '/brand/login-bg'
+      preLoaderRoute: typeof BrandLoginBgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/brand/manifest': {
       id: '/brand/manifest'
       path: '/brand/manifest'
@@ -604,6 +624,7 @@ const ShopRouteWithChildren = ShopRoute._addFileChildren(ShopRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ShopRoute: ShopRouteWithChildren,
+  BrandLoginBgRoute: BrandLoginBgRoute,
   BrandManifestRoute: BrandManifestRoute,
   BrandShopIconRoute: BrandShopIconRoute,
 }

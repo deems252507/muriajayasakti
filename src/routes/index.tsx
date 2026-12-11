@@ -22,6 +22,13 @@ export const Route = createFileRoute("/")({
 function LoginPage() {
   const navigate = useNavigate();
   const loginBg = Route.useLoaderData();
+  // Foto latar muncul perlahan setelah selesai diunduh (di bawahnya sudah ada latar bawaan), bukan tiba-tiba.
+  const bgRef = useRef<HTMLImageElement>(null);
+  const [bgReady, setBgReady] = useState(false);
+  useEffect(() => {
+    const img = bgRef.current;
+    if (img?.complete && img.naturalWidth > 0) setBgReady(true);
+  }, []);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -125,7 +132,15 @@ function LoginPage() {
       {loginBg.laptop || loginBg.hp ? (
         <picture>
           {loginBg.hp ? <source media="(orientation: portrait)" srcSet={loginBg.hp} /> : null}
-          <img src={loginBg.laptop || TRANSPARENT_PIXEL} alt="" className="lg-bg absolute inset-0 h-full w-full scale-105 object-cover" />
+          <img
+            ref={bgRef}
+            src={loginBg.laptop || TRANSPARENT_PIXEL}
+            alt=""
+            fetchPriority="high"
+            onLoad={() => setBgReady(true)}
+            style={{ opacity: bgReady ? 1 : 0, transition: "opacity 0.6s ease" }}
+            className="lg-bg absolute inset-0 h-full w-full scale-105 object-cover"
+          />
         </picture>
       ) : null}
       <div className="absolute inset-0 bg-slate-950/45" />

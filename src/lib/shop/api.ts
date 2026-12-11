@@ -1653,7 +1653,10 @@ export const getLoginBg = createServerFn({ method: "GET" }).handler(async () => 
 });
 
 export const saveLoginBg = createServerFn({ method: "POST" })
-  .validator((input: { laptop: string; hp: string }) => ({ laptop: String(input?.laptop ?? ""), hp: String(input?.hp ?? "") }))
+  .validator((input: { laptop: string | null; hp: string | null }) => ({
+    laptop: input?.laptop == null ? null : String(input.laptop),
+    hp: input?.hp == null ? null : String(input.hp),
+  }))
   .handler(async ({ data }) => {
     const { saveLoginBg: run } = await import("./logic.server");
     return run(data);

@@ -7535,17 +7535,46 @@ function jpegSize(dataUrl: string): { w: number; h: number } | null {
   return null;
 }
 
-/** Foto latar halaman login. Boleh dibaca tanpa masuk, karena dipakai di halaman login. */
+/**
+ * Alamat foto latar halaman login (bukan isi fotonya), supaya halaman login tetap ringan: foto diambil browser
+ * lewat /brand/login-bg dan disimpan di cache. Boleh dibaca tanpa masuk, karena dipakai di halaman login.
+ * String kosong = tidak ada foto (dipakai latar bawaan).
+ */
 export async function getLoginBg() {
   const db = await sql();
-  const [row] = await db.query<{ login_bg: string; login_bg_hp: string }>(`select login_bg, login_bg_hp from shop_profile where id = 1`);
-  return { laptop: String(row?.login_bg || ""), hp: String(row?.login_bg_hp || "") };
+  const [row] = await db.query<{ lv: string; hv: string }>(
+    `select case when login_bg <> '' then left(md5(login_bg), 10) else '' end as lv,
+            case when login_bg_hp <> '' then left(md5(login_bg_hp), 10) else '' end as hv
+       from shop_profile where id = 1`,
+  );
+  const lv = String(row?.lv || "");
+  const hv = String(row?.hv || "");
+  return {
+    laptop: lv ? `/brand/login-bg?k=laptop&v=${lv}` : "",
+    hp: hv ? `/brand/login-bg?k=hp&v=${hv}` : "",
+  };
+}
+
+/** Isi foto latar login untuk diunduh browser. null = tidak ada foto. */
+export async function loginBgImage(kind: "laptop" | "hp") {
+  const db = await sql();
+  const column = kind === "hp" ? "login_bg_hp" : "login_bg";
+  const [row] = await db.query<{ image: string }>(`select ${column} as image from shop_profile where id = 1`);
+  const source = String(row?.image || "");
+  const match = /^data:(image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(source);
+  if (!match) return null;
+  return { type: match[1], bytes: Buffer.from(match[2], "base64"), version: brandVersion(source) };
 }
 
 /** Hanya Admin 1. String kosong = kembali ke foto bawaan. Foto laptop harus mendatar, foto HP harus tegak. */
-export async function saveLoginBg(data: { laptop: string; hp: string }) {
+export async function saveLoginBg(data: { laptop: string | null; hp: string | null }) {
   const me = await requireStaff();
   assertManageStaff(me);
+  const db = await sql();
+  // null = foto itu tidak diubah; string kosong = hapus; selain itu foto baru.
+  const [cur] = await db.query<{ login_bg: string; login_bg_hp: string }>(`select login_bg, login_bg_hp from shop_profile where id = 1`);
+  const laptop = data.laptop === null ? String(cur?.login_bg || "") : data.laptop;
+  const hp = data.hp === null ? String(cur?.login_bg_hp || "") : data.hp;
   const check = (image: string, tegak: boolean) => {
     if (!image) return;
     if (image.length > 700000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) throw new Error("Foto tidak valid atau terlalu besar.");
@@ -7553,14 +7582,13 @@ export async function saveLoginBg(data: { laptop: string; hp: string }) {
     if (!size) throw new Error("Foto tidak bisa dibaca.");
     if (tegak ? size.h <= size.w : size.w <= size.h) throw new Error(tegak ? "Foto HP harus tegak (portrait)." : "Foto laptop harus mendatar (landscape).");
   };
-  check(data.laptop, false);
-  check(data.hp, true);
-  const db = await sql();
+  if (data.laptop !== null) check(laptop, false);
+  if (data.hp !== null) check(hp, true);
   await db.query(
     `insert into shop_profile (id, nama, alamat, telepon, login_bg, login_bg_hp) values (1, 'MURIA JAYA SAKTI', 'Jl. Raja Alam RT.13 No.22', '0852-4717-7445', $1, $2)
      on conflict (id) do update set login_bg = excluded.login_bg, login_bg_hp = excluded.login_bg_hp`,
-    [data.laptop, data.hp],
+    [laptop, hp],
   );
-  await audit(me, data.laptop || data.hp ? "Ganti foto latar login (laptop/HP)" : "Kembalikan foto latar login bawaan");
+  await audit(me, laptop || hp ? "Ganti foto latar login (laptop/HP)" : "Kembalikan foto latar login bawaan");
   return { ok: true };
 }

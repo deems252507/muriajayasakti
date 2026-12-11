@@ -1070,7 +1070,8 @@ button[class*="shadow"]:active:not(:disabled):not(.xbtn):not([class*="inset-0"])
   position: fixed;
   top: 0;
   left: 0;
-  right: 0;
+  /* Lebar penuh layar termasuk jalur gulir: tulisan tidak bergeser saat halaman di belakang ganti dan jalur gulir muncul/hilang. */
+  width: 100vw;
   height: calc(100dvh + 14vh);
   z-index: 100;
   display: flex;
@@ -1083,21 +1084,21 @@ button[class*="shadow"]:active:not(:disabled):not(.xbtn):not([class*="inset-0"])
   color: #fff;
   background: radial-gradient(ellipse at 50% 42%, #0c1d45 0%, #050b1f 55%, #020617 100%);
   border-radius: 0 0 50% 50% / 0 0 14vh 14vh;
-  animation: wc-down 0.55s cubic-bezier(0.77, 0, 0.18, 1) both;
+  animation: wc-down 0.85s cubic-bezier(0.65, 0, 0.25, 1) both;
 }
-.wc[data-up="true"] { animation: wc-up 0.65s cubic-bezier(0.77, 0, 0.18, 1) forwards; }
-.wc img { width: 4rem; height: 4rem; object-fit: contain; animation: wc-in 0.5s ease-out 0.35s both; }
-.wc p { font-size: 0.75rem; letter-spacing: 0.3em; text-transform: uppercase; color: #94a3b8; animation: wc-in 0.5s ease-out 0.45s both; }
-.wc strong { font-family: ui-serif, Georgia, "Times New Roman", serif; font-size: clamp(1.5rem, 6vw, 2.5rem); font-weight: 500; animation: wc-in 0.5s ease-out 0.55s both; }
-.wc span { width: min(240px, 60vw); height: 1px; background: linear-gradient(90deg, transparent, #60a5fa, transparent); animation: wc-in 0.5s ease-out 0.65s both; }
+.wc[data-up="true"] { animation: wc-up 0.95s cubic-bezier(0.65, 0, 0.25, 1) forwards; }
+.wc img { width: 4rem; height: 4rem; object-fit: contain; animation: wc-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both; }
+.wc p { font-size: 0.75rem; letter-spacing: 0.3em; text-transform: uppercase; color: #94a3b8; animation: wc-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.75s both; }
+.wc strong { font-family: ui-serif, Georgia, "Times New Roman", serif; font-size: clamp(1.5rem, 6vw, 2.5rem); font-weight: 500; animation: wc-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both; }
+.wc span { width: min(240px, 60vw); height: 1px; background: linear-gradient(90deg, transparent, #60a5fa, transparent); animation: wc-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 1.05s both; }
 @keyframes wc-down { from { transform: translateY(-100%); } to { transform: none; } }
 @keyframes wc-up { to { transform: translateY(-100%); } }
-@keyframes wc-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes wc-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* Tirai keluar: naik dari bawah, lalu terus ke atas membuka halaman login. */
 .wc.wc-bye { top: -14vh; height: calc(100dvh + 28vh); padding-top: calc(14vh + 1.5rem); border-radius: 50% / 14vh; animation-name: wc-rise; }
 .wc.wc-bye[data-hold="true"], .wc.wc-bye[data-hold="true"] * { animation: none; }
-.wc.wc-bye[data-up="true"] { animation: wc-up 0.7s cubic-bezier(0.77, 0, 0.18, 1) forwards; }
+.wc.wc-bye[data-up="true"] { animation: wc-up 0.95s cubic-bezier(0.65, 0, 0.25, 1) forwards; }
 @keyframes wc-rise { from { transform: translateY(100%); } to { transform: none; } }
 /* Menutup layar sejak halaman dimuat ulang, sebelum tirai lanjutan siap. Hilang sendiri bila ada gangguan. */
 html[data-bye] { background: #050b1f; }

@@ -22,10 +22,10 @@ export async function welcomeCurtain(logo: string, name: string, openPage: () =>
   el.append(img, hello, who, line);
   document.body.append(el);
   try {
-    await wait(550); // tirai selesai turun
-    await Promise.all([openPage(), wait(650)]);
+    await wait(850); // tirai selesai turun
+    await Promise.all([openPage(), wait(1550)]); // tulisan tampil sampai selesai, lalu jeda sebentar
     el.dataset.up = "true";
-    await wait(650);
+    await wait(1000);
   } finally {
     el.remove();
   }
@@ -40,6 +40,7 @@ function byeElement(logo: string, name: string) {
   const img = document.createElement("img");
   img.src = logo;
   img.alt = "";
+  img.decoding = "sync";
   const hello = document.createElement("p");
   hello.textContent = "Sampai jumpa";
   const who = document.createElement("strong");
@@ -53,7 +54,7 @@ function byeElement(logo: string, name: string) {
 export async function byeCurtain(logo: string, name: string) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   byeElement(logo, name);
-  await new Promise<void>((resolve) => setTimeout(resolve, 1300));
+  await new Promise<void>((resolve) => setTimeout(resolve, 2000));
 }
 
 /** Dipanggil sesaat sebelum halaman dimuat ulang, supaya halaman login melanjutkan tirainya. */
@@ -92,6 +93,6 @@ export function liftByeCurtain() {
   const curtain = el;
   curtain.dataset.hold = "true";
   delete document.documentElement.dataset.bye;
-  setTimeout(() => { curtain.dataset.up = "true"; }, 450);
-  setTimeout(() => curtain.remove(), 1250);
+  setTimeout(() => { curtain.dataset.up = "true"; }, 400);
+  setTimeout(() => curtain.remove(), 1450);
 }

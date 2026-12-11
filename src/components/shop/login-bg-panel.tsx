@@ -60,6 +60,7 @@ function Slot({ title, hint, image, preview, className, onPick, onReset }: {
 }
 
 export function LoginBgPanel() {
+  // Isi tiap kotak: alamat foto yang tersimpan, foto baru yang baru dipilih (data URL), atau kosong.
   const [saved, setSaved] = useState({ laptop: "", hp: "" });
   const [laptop, setLaptop] = useState("");
   const [hp, setHp] = useState("");
@@ -76,8 +77,10 @@ export function LoginBgPanel() {
 
   const save = () => {
     setBusy(true);
-    void saveLoginBg({ data: { laptop, hp } })
-      .then(() => { setSaved({ laptop, hp }); toast.success("Foto latar login disimpan"); })
+    // null = foto itu tidak diubah (tidak perlu dikirim ulang).
+    void saveLoginBg({ data: { laptop: laptop === saved.laptop ? null : laptop, hp: hp === saved.hp ? null : hp } })
+      .then(() => getLoginBg())
+      .then((v) => { setSaved(v); setLaptop(v.laptop); setHp(v.hp); toast.success("Foto latar login disimpan"); })
       .catch((err: Error) => toast.error(err.message))
       .finally(() => setBusy(false));
   };
