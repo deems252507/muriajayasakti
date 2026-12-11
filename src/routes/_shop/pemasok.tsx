@@ -565,7 +565,6 @@ function PemasokPage() {
     setJustAdded({ key, n: Date.now() });
   }
 
-  if (me.role === "Kasir") return <Panel><p>Halaman Barang Masuk Pemasok hanya untuk Admin.</p></Panel>;
 
   const comments = useComments("masuk", rows.map((r) => r.id));
   // Label komentar: "Barang masuk <no. invoice> · <supplier>". Cari lewat no. invoice, filter dikosongkan.
@@ -574,6 +573,7 @@ function PemasokPage() {
     setSupplierIds([]); setStart(""); setEnd(""); setPage(1); setQ(m ? m[1] : "");
   });
 
+  if (me.role === "Kasir") return <Panel><p>Halaman Barang Masuk Pemasok hanya untuk Admin.</p></Panel>;
   return (
     <div className="space-y-4">
       <PembelianTabs active="faktur" />

@@ -904,7 +904,7 @@ export async function listProducts(data: any) {
       pajak: "lower(btrim(kode_pajak)) asc",
     };
     // "Hanya yang kembar": part number sama harus berdekatan, jadi didahulukan.
-    const keys = Boolean(data.dupOnly) ? ["part", ...sorts.filter((k) => k !== "part")] : sorts;
+    const keys = data.dupOnly ? ["part", ...sorts.filter((k) => k !== "part")] : sorts;
     // Kalau hanya "pajak" yang dipilih, tetap dikelompokkan per kategori dulu, baru urut kode pajak di dalam kategori.
     const baseKeys = keys.filter((k) => k !== "pajak");
     const leadKeys = keys.includes("pajak") && baseKeys.length === 0 ? ["kategori"] : baseKeys;
@@ -1147,7 +1147,7 @@ function splitCatalogName(raw: string) {
   // yang mengandung angka ((T2310), (YLCMT-005), (STM-0525-001)) atau satu huruf ((Y), (U)).
   // Kurung berisi kata/kalimat biasa seperti (KIRI) atau (DEPAN KIRI) tetap di nama.
   const alts: string[] = [];
-  nama = nama.replace(/\(\s*([A-Za-z0-9.\-]+)\s*\)/g, (all, code: string) => {
+  nama = nama.replace(/\(\s*([A-Za-z0-9.-]+)\s*\)/g, (all, code: string) => {
     if (!/\d/.test(code) && !/^[A-Za-z]$/.test(code)) return all;
     alts.push(code);
     return " ";
@@ -3782,7 +3782,7 @@ type ChatScope = { kind: ChatKind; other: string; groupId: number };
 
 const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 const CHAT_FILE_MAX_BYTES = 2_500_000;
-const CHAT_ALLOWED_MIME = /^(image\/(jpeg|png|webp|gif)|audio\/(webm|ogg|mp4|mpeg|aac|x-m4a)|application\/pdf|text\/(plain|csv)|application\/(msword|vnd\.ms-excel|vnd\.ms-powerpoint|zip)|application\/vnd\.openxmlformats-officedocument\.[a-z.\-]+)$/;
+const CHAT_ALLOWED_MIME = /^(image\/(jpeg|png|webp|gif)|audio\/(webm|ogg|mp4|mpeg|aac|x-m4a)|application\/pdf|text\/(plain|csv)|application\/(msword|vnd\.ms-excel|vnd\.ms-powerpoint|zip)|application\/vnd\.openxmlformats-officedocument\.[a-z.-]+)$/;
 
 const asChatKind = (value: unknown): ChatKind => (value === "group" ? "group" : "dm");
 const chatTable = (kind: ChatKind) => (kind === "group" ? "chat_group_messages" : "chat_messages");
@@ -4005,6 +4005,7 @@ function parseChatFile(file: unknown) {
   const size = Math.floor((b64.length * 3) / 4) - (b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0);
   if (size <= 0) throw new Error("File kosong.");
   if (size > CHAT_FILE_MAX_BYTES) throw new Error("File terlalu besar (maksimal 2,5 MB).");
+  // eslint-disable-next-line no-control-regex -- karakter kontrol memang dibuang dari nama file
   const name = String(f.name ?? "file").replace(/[\\/\u0000-\u001f]/g, "").trim().slice(0, 120) || "file";
   return { name, mime, size, data };
 }
@@ -4160,6 +4161,7 @@ export async function chatReact(data: { kind: string; id: number; emoji: string 
   const kind = asChatKind(data.kind);
   const id = Number(data.id);
   const emoji = String(data.emoji ?? "");
+  // eslint-disable-next-line no-misleading-character-class -- ZWJ, variation selector, dan modifier kulit memang diizinkan
   if (!emoji || emoji.length > 16 || !/^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u200d\ufe0f\u20e3\u{1f3fb}-\u{1f3ff}#*0-9])+$/u.test(emoji)) throw new Error("Emoji tidak valid.");
   await chatMessageAccess(db, me, kind, id);
   const [existing] = await db.query<{ emoji: string }>(

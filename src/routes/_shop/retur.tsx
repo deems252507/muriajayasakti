@@ -104,9 +104,9 @@ function ReturPage() {
   });
   const [status, setStatus] = usePersistedState("retur-jual:status", "semua");
   const drafRows = draf.list.filter((d) => (!from || d.tgl >= from) && (!to || d.tgl <= to));
-  if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   const comments = useComments("retur", shown.map((r) => String(r.id)));
 
+  if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   return (
     <Panel>
       <h2 className="text-lg font-extrabold">Proses Retur / Tukar Barang</h2>
