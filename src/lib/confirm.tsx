@@ -18,7 +18,7 @@ interface ConfirmRequest extends ConfirmOptions {
 }
 
 let seq = 0;
-let queue: ConfirmRequest[] = [];
+const queue: ConfirmRequest[] = [];
 let current: ConfirmRequest | null = null;
 const listeners = new Set<() => void>();
 

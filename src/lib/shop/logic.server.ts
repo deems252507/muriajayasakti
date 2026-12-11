@@ -170,6 +170,78 @@ function mapProduct(row: Record<string, unknown>): Product {
   };
 }
 
+/**
+ * Varian harga (mis. aki Kosongan / + Air Zuur) menempel ke barang. Varian berlaku untuk barang yang kategorinya
+ * dicentang di Pengaturan. harga null = belum diisi (Kasir memakai harga normal). Satu query untuk semua barang.
+ */
+async function attachVarian<T extends { id: number; varian?: { id: number; nama: string; harga: number | null }[] }>(db: Awaited<ReturnType<typeof sql>>, items: T[]): Promise<T[]> {
+  const ids = items.map((item) => item.id).filter((id) => id > 0);
+  if (!ids.length) return items;
+  const rows = await db.query<{ product_id: number; id: number; nama: string; harga_jual: number | null }>(
+    `select p.id as product_id, m.id, m.nama, v.harga_jual
+       from products p
+       join varian_kategori k on k.kategori = lower(btrim(p.kategori))
+       join varian_master m on m.id = k.varian_id
+       left join product_varian v on v.product_id = p.id and v.varian_id = m.id
+      where p.id = any($1::bigint[])
+      order by m.urut, m.id`,
+    [ids],
+  );
+  const byProduct = new Map<number, { id: number; nama: string; harga: number | null }[]>();
+  for (const row of rows) {
+    const list = byProduct.get(Number(row.product_id)) ?? [];
+    list.push({ id: Number(row.id), nama: String(row.nama), harga: row.harga_jual == null ? null : Number(row.harga_jual) });
+    byProduct.set(Number(row.product_id), list);
+  }
+  for (const item of items) item.varian = byProduct.get(item.id) ?? [];
+  return items;
+}
+
+/**
+ * Simpan harga varian satu barang dari form Ubah/Tambah barang. Hanya varian yang berlaku untuk kategori barang itu.
+ * Kosong = null (belum diisi). Dijalankan SEBELUM update products supaya trigger riwayat harga ikut mencatatnya.
+ * Mengembalikan daftar perubahan untuk catatan aktivitas.
+ */
+async function saveVarianHarga(db: Awaited<ReturnType<typeof sql>>, productId: number, kategori: string, input: unknown): Promise<string[]> {
+  if (!input || typeof input !== "object") return [];
+  const entries = Object.entries(input as Record<string, unknown>)
+    .map(([id, v]) => {
+      const raw = v == null ? "" : String(v).replace(/[^\d]/g, "");
+      return { id: Number(id), harga: raw === "" ? null : Math.max(0, Math.round(Number(raw))) };
+    })
+    .filter((e) => Number.isInteger(e.id) && e.id > 0);
+  if (!entries.length) return [];
+  const before = await db.query<{ id: number; nama: string; harga_jual: number | null }>(
+    `select m.id, m.nama, v.harga_jual
+       from varian_master m
+       join varian_kategori k on k.varian_id = m.id and k.kategori = lower(btrim($2))
+       left join product_varian v on v.varian_id = m.id and v.product_id = $1
+      where m.id = any($3::bigint[])`,
+    [productId, kategori, entries.map((e) => e.id)],
+  );
+  const changes: string[] = [];
+  const rp = (n: number | null) => (n == null ? "(kosong)" : `Rp${n.toLocaleString("id-ID")}`);
+  const payload: { id: number; harga: number | null }[] = [];
+  for (const row of before) {
+    const e = entries.find((x) => x.id === Number(row.id));
+    if (!e) continue;
+    const lama = row.harga_jual == null ? null : Number(row.harga_jual);
+    if (lama === e.harga) continue;
+    payload.push(e);
+    changes.push(`harga ${row.nama} ${rp(lama)} → ${rp(e.harga)}`);
+  }
+  if (!payload.length) return [];
+  await db.query(
+    `insert into product_varian (product_id, varian_id, nama, harga_jual, aktif)
+     select $1, m.id, m.nama, d.harga, true
+       from jsonb_to_recordset($2::jsonb) as d(id bigint, harga bigint)
+       join varian_master m on m.id = d.id
+     on conflict (product_id, varian_id) do update set harga_jual = excluded.harga_jual, nama = excluded.nama, aktif = true`,
+    [productId, JSON.stringify(payload)],
+  );
+  return changes;
+}
+
 function mapShift(row: Record<string, unknown>): Shift {
   return {
     id: String(row.id),
@@ -606,6 +678,15 @@ export async function opnameUbahHarga(data: { productId: number; hargaJual: numb
   }
 }
 
+function hargaVarianOf(v: unknown): Record<string, number> {
+  let obj = v;
+  if (typeof obj === "string") { try { obj = JSON.parse(obj); } catch { obj = null; } }
+  if (!obj || typeof obj !== "object") return {};
+  const out: Record<string, number> = {};
+  for (const [k, n] of Object.entries(obj as Record<string, unknown>)) if (Number.isFinite(Number(n))) out[k] = Number(n);
+  return out;
+}
+
 export async function listPriceHistory(data: any) {
   // Staf juga boleh melihat riwayat harga jual; harga beli tetap disembunyikan untuk Staf dan Kasir.
   const me = await requireStaffAny();
@@ -615,7 +696,7 @@ export async function listPriceHistory(data: any) {
   const rows = await db.query<Record<string, unknown>>(
     // Sumber perubahan dicatat trigger lewat receipt_id (penerimaan pemasok baru maupun hasil "Ubah").
     // Nama pemasok & invoice terkini diambil dari penerimaan; kalau penerimaan sudah dihapus, pakai salinan saat itu.
-    `select h.tanggal, h.harga_beli, h.harga_jual, h.harga_jual_alt, h.awal, h.receipt_edit, h.sumber, h.diubah_oleh,
+    `select h.tanggal, h.harga_beli, h.harga_jual, h.harga_jual_alt, h.harga_varian, h.awal, h.receipt_edit, h.sumber, h.diubah_oleh,
             h.receipt_id, coalesce(r.invoice_no, h.receipt_invoice) as invoice_no,
             coalesce(p.nama, h.receipt_supplier) as supplier_name, r.supplier_id
      from product_price_history h
@@ -644,6 +725,8 @@ export async function listPriceHistory(data: any) {
     hargaBeli: showBeli ? Number(row.harga_beli ?? 0) : 0,
     hargaJual: Number(row.harga_jual ?? 0),
     hargaJualAlt: Number(row.harga_jual_alt ?? 0),
+    // Harga varian saat itu, mis. {"+ Air Zuur": 615000}. Kosong = belum ada harga varian.
+    hargaVarian: hargaVarianOf(row.harga_varian),
     awal: Boolean(row.awal),
   }));
 }
@@ -747,7 +830,7 @@ export async function searchProducts(data: any) {
       return {
         unit: scan[2].toLowerCase() as "pcs" | "dus",
         exact: rows.length > 0,
-        items: rows.map((row) => mapProduct(row as Record<string, unknown>)),
+        items: await attachVarian(db, rows.map((row) => mapProduct(row as Record<string, unknown>))),
         total: rows.length,
       };
     }
@@ -791,7 +874,7 @@ export async function searchProducts(data: any) {
       params,
     );
     const total = rows.length ? Number((rows[0] as Record<string, unknown>).total_count) || rows.length : 0;
-    const items = rows.map((row) => mapProduct(row as Record<string, unknown>));
+    const items = await attachVarian(db, rows.map((row) => mapProduct(row as Record<string, unknown>)));
     const needle = String(data.q).trim().toLowerCase();
     // Hanya kode barang / part number (bukan kode pajak) yang dianggap hasil scan barcode.
     const exact = needle.length >= 5 && items.some((item) => [item.kode, item.partNumber].some((value) => value.toLowerCase() === needle));
@@ -904,7 +987,7 @@ export async function listProducts(data: any) {
       pajak: "lower(btrim(kode_pajak)) asc",
     };
     // "Hanya yang kembar": part number sama harus berdekatan, jadi didahulukan.
-    const keys = Boolean(data.dupOnly) ? ["part", ...sorts.filter((k) => k !== "part")] : sorts;
+    const keys = data.dupOnly ? ["part", ...sorts.filter((k) => k !== "part")] : sorts;
     // Kalau hanya "pajak" yang dipilih, tetap dikelompokkan per kategori dulu, baru urut kode pajak di dalam kategori.
     const baseKeys = keys.filter((k) => k !== "pajak");
     const leadKeys = keys.includes("pajak") && baseKeys.length === 0 ? ["kategori"] : baseKeys;
@@ -952,10 +1035,10 @@ export async function listProducts(data: any) {
       mereks: mereksAll.map((row) => row.merek),
       adaTanpaMerek: Number(tanpa?.n ?? 0) > 0,
       // Staf (pengecek barang) tidak boleh melihat harga beli.
-      items: rows.map((row) => {
+      items: await attachVarian(db, rows.map((row) => {
         const item = mapProduct(row as Record<string, unknown>);
         return me.role === "Staf" ? { ...item, hargaBeli: 0 } : item;
-      }),
+      })),
     };
   }
 
@@ -1010,6 +1093,8 @@ export async function saveProduct(data: any) {
           [data.id],
         )
       )[0];
+      // Harga varian disimpan dulu, baru products di-update: trigger riwayat harga mencatat harga varian di baris yang sama.
+      const varianChanges = await saveVarianHarga(db, Number(data.id), data.kategori || "SPAREPART", data.varianHarga);
       await db.query(
         `update products set
            part_number=$2, part_numbers_alt=$3, nama=$4, kategori=$5, merek=$6, satuan=$7,
@@ -1047,15 +1132,16 @@ export async function saveProduct(data: any) {
         if (stokDiubah && Number(before.stok) !== (Number(data.stok) || 0)) changes.push(`stok toko ${Number(before.stok)} → ${Number(data.stok) || 0}`);
         if (String(before.nama).trim() !== data.nama.trim()) changes.push(`nama "${before.nama}" → "${data.nama.trim()}"`);
       }
+      changes.push(...varianChanges);
       await audit(me, `Ubah barang ${data.nama.trim()}${changes.length ? ` — ${changes.join("; ")}` : ""}`);
       return { ok: true };
     }
     const kode = await nextKode(db);
-    await db.query(
+    const inserted = await db.query<{ id: number }>(
       `insert into products (
          kode, part_number, part_numbers_alt, nama, kategori, merek, satuan, stok_min, stok,
          harga_beli, harga_jual, satuan_alt, isi_satuan_alt, harga_jual_alt, pajak_status, kode_pajak, keterangan
-       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning id`,
       [
         kode,
         data.partNumber ?? "",
@@ -1076,6 +1162,17 @@ export async function saveProduct(data: any) {
         data.keterangan ?? "",
       ],
     );
+    const newId = Number(inserted[0]?.id ?? 0);
+    if (newId) {
+      const varianBaru = await saveVarianHarga(db, newId, data.kategori || "SPAREPART", data.varianHarga);
+      // Barang baru: harga varian masuk ke baris "Harga awal" riwayat harga, bukan baris baru.
+      if (varianBaru.length) {
+        await db.query(
+          `update product_price_history set harga_varian = nullif(varian_snapshot($1), '{}'::jsonb) where product_id = $1 and awal`,
+          [newId],
+        );
+      }
+    }
     await audit(me, `Tambah barang ${kode} ${data.nama.trim()}`);
     return { ok: true, kode };
   }
@@ -1147,7 +1244,7 @@ function splitCatalogName(raw: string) {
   // yang mengandung angka ((T2310), (YLCMT-005), (STM-0525-001)) atau satu huruf ((Y), (U)).
   // Kurung berisi kata/kalimat biasa seperti (KIRI) atau (DEPAN KIRI) tetap di nama.
   const alts: string[] = [];
-  nama = nama.replace(/\(\s*([A-Za-z0-9.\-]+)\s*\)/g, (all, code: string) => {
+  nama = nama.replace(/\(\s*([A-Za-z0-9.-]+)\s*\)/g, (all, code: string) => {
     if (!/\d/.test(code) && !/^[A-Za-z]$/.test(code)) return all;
     alts.push(code);
     return " ";
@@ -1877,6 +1974,23 @@ export async function restoreDeleted(data: any) {
         [Number(data.id), me.username],
       );
       const r = row?.r;
+      if (r?.kind === "barang" && r.ref) {
+        // Harga varian ikut terhapus bersama barang. Ambil kembali dari riwayat harga terakhir yang dipulihkan.
+        await db.query(
+          `insert into product_varian (product_id, varian_id, nama, harga_jual, aktif)
+           select p.id, m.id, m.nama, (e.value)::bigint, true
+             from products p
+             join lateral (
+               select h.harga_varian from product_price_history h where h.product_id = p.id
+                order by h.tanggal desc, h.id desc limit 1
+             ) h on true
+             cross join lateral jsonb_each_text(coalesce(h.harga_varian, '{}'::jsonb)) e
+             join varian_master m on lower(m.nama) = lower(e.key)
+            where p.kode = $1
+           on conflict do nothing`,
+          [r.ref],
+        ).catch(() => undefined);
+      }
       await audit(me, r?.kind === "barang" ? `Pulihkan barang ${r.ref} ${r.label}` : `Pulihkan nota ${r?.ref ?? data.id}`);
       return { ok: true, kind: r?.kind ?? "", ref: r?.ref ?? "", label: r?.label ?? "" };
     } catch (error) {
@@ -3774,7 +3888,7 @@ type ChatScope = { kind: ChatKind; other: string; groupId: number };
 
 const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 const CHAT_FILE_MAX_BYTES = 2_500_000;
-const CHAT_ALLOWED_MIME = /^(image\/(jpeg|png|webp|gif)|audio\/(webm|ogg|mp4|mpeg|aac|x-m4a)|application\/pdf|text\/(plain|csv)|application\/(msword|vnd\.ms-excel|vnd\.ms-powerpoint|zip)|application\/vnd\.openxmlformats-officedocument\.[a-z.\-]+)$/;
+const CHAT_ALLOWED_MIME = /^(image\/(jpeg|png|webp|gif)|audio\/(webm|ogg|mp4|mpeg|aac|x-m4a)|application\/pdf|text\/(plain|csv)|application\/(msword|vnd\.ms-excel|vnd\.ms-powerpoint|zip)|application\/vnd\.openxmlformats-officedocument\.[a-z.-]+)$/;
 
 const asChatKind = (value: unknown): ChatKind => (value === "group" ? "group" : "dm");
 const chatTable = (kind: ChatKind) => (kind === "group" ? "chat_group_messages" : "chat_messages");
@@ -3997,6 +4111,8 @@ function parseChatFile(file: unknown) {
   const size = Math.floor((b64.length * 3) / 4) - (b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0);
   if (size <= 0) throw new Error("File kosong.");
   if (size > CHAT_FILE_MAX_BYTES) throw new Error("File terlalu besar (maksimal 2,5 MB).");
+  // Sengaja membuang karakter kontrol (\u0000-\u001f) dari nama file.
+  // eslint-disable-next-line no-control-regex
   const name = String(f.name ?? "file").replace(/[\\/\u0000-\u001f]/g, "").trim().slice(0, 120) || "file";
   return { name, mime, size, data };
 }
@@ -4152,6 +4268,8 @@ export async function chatReact(data: { kind: string; id: number; emoji: string 
   const kind = asChatKind(data.kind);
   const id = Number(data.id);
   const emoji = String(data.emoji ?? "");
+  // Kelas karakter sengaja memuat penyambung emoji (ZWJ, VS16, keycap, warna kulit) supaya emoji gabungan lolos.
+  // eslint-disable-next-line no-misleading-character-class
   if (!emoji || emoji.length > 16 || !/^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u200d\ufe0f\u20e3\u{1f3fb}-\u{1f3ff}#*0-9])+$/u.test(emoji)) throw new Error("Emoji tidak valid.");
   await chatMessageAccess(db, me, kind, id);
   const [existing] = await db.query<{ emoji: string }>(
@@ -7590,5 +7708,101 @@ export async function saveLoginBg(data: { laptop: string | null; hp: string | nu
     [laptop, hp],
   );
   await audit(me, laptop || hp ? "Ganti foto latar login (laptop/HP)" : "Kembalikan foto latar login bawaan");
+  return { ok: true };
+}
+
+
+/* ---------- Varian harga per kategori ---------- */
+// Admin 1 membuat varian dan mencentang kategorinya di Pengaturan.
+// Harga tiap varian diisi per barang lewat form Ubah barang (Admin 1 dan Admin 2), lihat saveProduct.
+
+function assertAdminSatu(me: { role: string; canManageStaff?: boolean }) {
+  if (me.role !== "Admin" || !me.canManageStaff) throw new Error("Hanya Admin 1 yang dapat mengatur varian harga.");
+}
+
+const katKey = (v: unknown) => String(v ?? "").trim().toLowerCase();
+
+export type VarianMaster = { id: number; nama: string; urut: number; kategori: string[]; jumlahHarga: number };
+
+/** Semua varian beserta kategori yang dicentang. Dipakai Pengaturan dan form barang (untuk tahu kolom harga mana yang muncul). */
+export async function listVarianMaster() {
+  await requireStaffAny();
+  const db = await sql();
+  const rows = await db.query<Record<string, unknown>>(
+    `select m.id, m.nama, m.urut,
+            coalesce((select array_agg(k.kategori order by k.kategori) from varian_kategori k where k.varian_id = m.id), '{}') as kategori,
+            (select count(*)::int from product_varian v where v.varian_id = m.id and v.harga_jual is not null) as jumlah_harga
+       from varian_master m
+      order by m.urut, m.id`,
+  );
+  const cats = await db.query<{ kategori: string }>(
+    `select min(btrim(kategori)) as kategori from products where btrim(coalesce(kategori, '')) <> ''
+      group by lower(btrim(kategori)) order by 1`,
+  );
+  return {
+    items: rows.map((row): VarianMaster => ({
+      id: Number(row.id),
+      nama: String(row.nama ?? ""),
+      urut: Number(row.urut ?? 0),
+      kategori: Array.isArray(row.kategori) ? (row.kategori as unknown[]).map(String) : [],
+      jumlahHarga: Number(row.jumlah_harga ?? 0),
+    })),
+    categories: cats.map((row) => String(row.kategori)),
+  };
+}
+
+/** Tambah / ubah varian (nama, urutan, kategori yang dicentang). Hanya Admin 1. */
+export async function saveVarianMaster(data: { id?: number | null; nama: string; urut?: number; kategori: string[] }) {
+  const me = await requireStaff();
+  assertAdminSatu(me);
+  const db = await sql();
+  const nama = String(data.nama ?? "").trim().replace(/\s+/g, " ");
+  if (!nama) throw new Error("Isi nama varian dulu, misalnya \"+ Air Zuur\".");
+  if (nama.length > 60) throw new Error("Nama varian maksimal 60 huruf.");
+  const kategori = [...new Set((data.kategori ?? []).map(katKey).filter(Boolean))].slice(0, 200);
+  const urut = Math.max(0, Math.min(999, Math.floor(Number(data.urut) || 0)));
+  try {
+    const [dup] = await db.query<{ id: number }>(
+      `select id from varian_master where lower(nama) = lower($1) and id <> coalesce($2::bigint, 0)`,
+      [nama, data.id ?? null],
+    );
+    if (dup) throw new Error(`Varian "${nama}" sudah ada.`);
+    let id = Number(data.id) || 0;
+    if (id) {
+      const [before] = await db.query<{ nama: string }>(`select nama from varian_master where id = $1`, [id]);
+      if (!before) throw new Error("Varian tidak ditemukan. Muat ulang halaman.");
+      // Nama di product_varian ikut diganti supaya Kasir menampilkan nama baru. Nota lama tetap memakai nama lama.
+      await db.query(
+        `with m as (update varian_master set nama = $2, urut = $3 where id = $1 returning id)
+         update product_varian set nama = $2 where varian_id = $1`,
+        [id, nama, urut],
+      );
+    } else {
+      const [row] = await db.query<{ id: number }>(
+        `insert into varian_master (nama, urut) values ($1, coalesce($2, (select coalesce(max(urut), 0) + 1 from varian_master))) returning id`,
+        [nama, data.urut == null ? null : urut],
+      );
+      id = Number(row.id);
+    }
+    await db.query(
+      `with del as (delete from varian_kategori where varian_id = $1 and not (kategori = any($2::text[])))
+       insert into varian_kategori (varian_id, kategori) select $1, k from unnest($2::text[]) as k on conflict do nothing`,
+      [id, kategori],
+    );
+    await audit(me, `${data.id ? "Ubah" : "Tambah"} varian harga "${nama}" — kategori: ${kategori.length ? kategori.join(", ").toUpperCase() : "(tidak ada)"}`);
+    return { ok: true, id };
+  } catch (error) {
+    throw new Error(cleanError(error));
+  }
+}
+
+/** Hapus varian beserta semua harga variannya. Nota lama tetap utuh (nama varian tersimpan sebagai teks di nota). */
+export async function deleteVarianMaster(data: { id: number }) {
+  const me = await requireStaff();
+  assertAdminSatu(me);
+  const db = await sql();
+  const [row] = await db.query<{ nama: string }>(`delete from varian_master where id = $1 returning nama`, [Number(data.id)]);
+  if (!row) throw new Error("Varian tidak ditemukan.");
+  await audit(me, `Hapus varian harga "${row.nama}"`);
   return { ok: true };
 }

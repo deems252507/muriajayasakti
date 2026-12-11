@@ -448,10 +448,11 @@ function RiwayatPage() {
                 {detail.lines.map((line) => (
                   <div key={String(line.id)} className="row-hover mt-2 flex flex-col gap-3 rounded-xl border border-line bg-slate-50 p-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                      <p className="text-base font-bold leading-snug text-slate-900">{String(line.jenis)} · <MarkWords text={String(line.custom_item || line.product_nama || "Barang")} q={q} />{line.kode_pajak ? <span className="ml-1.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 align-middle font-mono text-xs font-bold text-white">[<MarkWords text={String(line.kode_pajak)} q={q} />]</span> : null}</p>
+                      <p className="text-base font-bold leading-snug text-slate-900">{String(line.jenis)} · <MarkWords text={String(line.custom_item || line.product_nama || "Barang")} q={q} />{line.varian ? <span className="ml-1.5 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 align-middle text-xs font-bold text-emerald-800">{String(line.varian)}</span> : null}{line.kode_pajak ? <span className="ml-1.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 align-middle font-mono text-xs font-bold text-white">[<MarkWords text={String(line.kode_pajak)} q={q} />]</span> : null}</p>
                       {line.merek || line.product_merek ? <div className="mt-0.5"><span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"><MarkWords text={String(line.merek || line.product_merek)} q={q} /></span></div> : null}
                       <p className="font-mono text-xs leading-snug text-slate-600">PN: <MarkWords text={String(line.part_number || line.product_part || "-")} q={q} />{line.part_numbers_alt || line.product_alt ? <> · Alt: <MarkWords text={String(line.part_numbers_alt || line.product_alt)} q={q} /></> : null}</p>
                       <p className="mt-1 text-xs">Qty <span className={`inline-block rounded-md px-2 py-0.5 text-sm font-extrabold ${qtyWarna(line.jenis)}`}>{String(line.jumlah)} {String(line.satuan)}</span> · Harga {rupiah(Number(line.harga_satuan))} · Nilai {rupiah(Number(line.harga_satuan) * Number(line.jumlah))}</p>
+                      {line.catatan ? <p className="mt-1 text-xs font-semibold text-amber-800">Catatan: {String(line.catatan)}</p> : null}
                     </div>
                     {me.role === "Admin" && (String(inv.source) === "Kasir" || String(inv.source) === "Manual") ? (
                       <ExpandGroup align="end">

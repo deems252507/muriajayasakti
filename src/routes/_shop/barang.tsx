@@ -12,7 +12,7 @@ import { MultiFilter } from "@/components/shop/multi-filter";
 import { SortPicker, hideCategoryHeaders, groupsByMerek, DEFAULT_SORTS } from "@/components/shop/sort-picker";
 import { Field, inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
 import { InfoBanner, NumberPager, SearchField } from "@/components/shop/page-ui";
-import { deleteProduct, exportProducts, getLabelBarcode, importProducts, listPriceHistory, listProductSuppliers, listProducts, saveProduct } from "@/lib/shop/api";
+import { deleteProduct, exportProducts, getLabelBarcode, importProducts, listPriceHistory, listProductSuppliers, listProducts, listVarianMaster, saveProduct } from "@/lib/shop/api";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { digits, grouped, packFromName, rupiah } from "@/lib/shop/format";
 import { buildSheetChanges, type SheetChanges } from "@/lib/shop/sheet-export";
@@ -42,7 +42,12 @@ const empty = {
   pajakStatus: "Non Pajak",
   kodePajak: "",
   keterangan: "",
+  /** Harga varian per id varian (teks angka, "" = belum diisi). Kolomnya muncul sesuai kategori yang dicentang di Pengaturan. */
+  varianHarga: {} as Record<string, string>,
 };
+
+type VarianMasterRow = Awaited<ReturnType<typeof listVarianMaster>>["items"][number];
+const varianHargaOf = (item: Product) => Object.fromEntries((item.varian ?? []).map((v) => [String(v.id), v.harga == null ? "" : String(v.harga)]));
 
 function BarangPage() {
   const me = Route.useRouteContext().me;
@@ -94,6 +99,13 @@ function BarangPage() {
   const [open, setOpen] = usePersistedState("barang:form:open", false);
   // Isi form saat dibuka (pembanding). Draf baru dianggap ada kalau isi form BERBEDA dari ini.
   const [baseJson, setBaseJson] = usePersistedState("barang:form:base", JSON.stringify(empty));
+  // Varian harga (Pengaturan > Varian Harga). Kolom harga varian di form muncul kalau kategori barang dicentang di sana.
+  const [varianMaster, setVarianMaster] = useState<VarianMasterRow[]>([]);
+  useEffect(() => {
+    if (!canEdit) return;
+    void listVarianMaster().then((res) => setVarianMaster(res.items)).catch(() => undefined);
+  }, [canEdit, open]);
+  const varianForm = varianMaster.filter((m) => m.kategori.includes((form.kategori || "").trim().toLowerCase()));
   const [replaceStock, setReplaceStock] = useState(true);
   const [importing, setImporting] = useState(false);
   const [history, setHistory] = useState<{ item: Product; rows: PriceRow[] | null } | null>(null);
@@ -446,7 +458,7 @@ function BarangPage() {
               <ExpandButton label="Barcode" icon={<Barcode />} onClick={() => void printBarcode(item, labelOpt)} />
               {canEdit ? (
                 <>
-                  <ExpandButton label="Ubah" icon={<Pencil />} onClick={() => void openForm({ ...item, id: item.id, stokAsal: item.stok }, Boolean(item.satuanAlt && item.isiSatuanAlt > 0))} />
+                  <ExpandButton label="Ubah" icon={<Pencil />} onClick={() => void openForm({ ...item, id: item.id, stokAsal: item.stok, varianHarga: varianHargaOf(item) }, Boolean(item.satuanAlt && item.isiSatuanAlt > 0))} />
                   <ExpandButton variant="danger" label="Hapus" icon={<Trash2 />} onClick={async () => { if (await confirmDialog(`Barang "${item.nama}" akan dihapus dari daftar.`, { title: "Hapus barang?", danger: true })) void deleteProduct({ data: { id: item.id } }).then(() => { toast.success("Barang berhasil dihapus", { description: item.nama }); load(); }).catch((e: Error) => toast.error(e.message)); }} />
                 </>
               ) : null}
@@ -465,7 +477,9 @@ function BarangPage() {
                 toast.error(`Isi nama satuan kedua dan jumlah ${form.satuan || "Pcs"} di dalam 1 ${form.satuanAlt.trim() || "satuan kedua"}.`);
                 return;
               }
-              const payload = useDus ? { ...form, satuanAlt: form.satuanAlt.trim() || "Dus" } : { ...form, satuanAlt: "", isiSatuanAlt: 0, hargaJualAlt: 0 };
+              const varianHarga = Object.fromEntries(varianForm.map((m) => [String(m.id), form.varianHarga?.[String(m.id)] ?? ""]));
+              const base = useDus ? { ...form, satuanAlt: form.satuanAlt.trim() || "Dus" } : { ...form, satuanAlt: "", isiSatuanAlt: 0, hargaJualAlt: 0 };
+              const payload = { ...base, varianHarga };
               void saveProduct({ data: payload })
                 .then(() => { setOpen(false); setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false); toast.success(form.id ? "Barang berhasil diubah" : "Barang berhasil ditambahkan", { description: `${form.nama}${form.partNumber ? ` · ${form.partNumber}` : ""}` }); load(); })
                 .catch((error: Error) => toast.error(error.message));
@@ -514,6 +528,23 @@ function BarangPage() {
               <Field label="Harga beli"><input className={`${inputClass} num`} value={grouped(form.hargaBeli)} onChange={(e) => setForm({ ...form, hargaBeli: digits(e.target.value) })} /></Field>
               <Field label={`Harga jual per ${form.satuan || "Pcs"}`}><input className={`${inputClass} num`} value={grouped(form.hargaJual)} onChange={(e) => setForm({ ...form, hargaJual: digits(e.target.value) })} /></Field>
             </div>
+            {varianForm.length ? (
+              <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 sm:p-4">
+                <p className="text-base font-bold">Harga varian</p>
+                <p className="mt-0.5 text-xs text-slate-600">Kategori {form.kategori.trim()} memakai varian ini (diatur di Pengaturan). Stok tetap satu. Boleh dikosongkan dulu: Kasir memakai harga jual biasa dan harganya bisa diubah saat transaksi.</p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  {varianForm.map((m) => {
+                    const v = form.varianHarga?.[String(m.id)] ?? "";
+                    return (
+                      <Field key={m.id} label={`Harga ${m.nama} per ${form.satuan || "Pcs"}`}>
+                        <input className={`${inputClass} num`} placeholder="Belum diisi" value={v === "" ? "" : grouped(Number(v))}
+                          onChange={(e) => { const raw = e.target.value.replace(/\D/g, ""); setForm({ ...form, varianHarga: { ...(form.varianHarga ?? {}), [String(m.id)]: raw === "" ? "" : String(Number(raw)) } }); }} />
+                      </Field>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
             <div className="mt-5 rounded-xl border border-line p-3 sm:p-4">
               <p className="text-base font-bold">Satuan jual</p>
               <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 [&>button]:min-h-12 [&>button]:text-base">
@@ -557,7 +588,7 @@ function BarangPage() {
   );
 }
 
-type PriceRow = { tanggal: string; hargaBeli: number; hargaJual: number; hargaJualAlt: number; awal: boolean; sumber?: { tipe: "pemasok" | "manual" | "opname"; oleh?: string; invoiceNo: string; supplierName: string; supplierId: number | null; diubah: boolean; tersedia: boolean } | null };
+type PriceRow = { tanggal: string; hargaBeli: number; hargaJual: number; hargaJualAlt: number; hargaVarian?: Record<string, number>; awal: boolean; sumber?: { tipe: "pemasok" | "manual" | "opname"; oleh?: string; invoiceNo: string; supplierName: string; supplierId: number | null; diubah: boolean; tersedia: boolean } | null };
 
 function dateOnly(iso: string) {
   const d = new Date(iso);
@@ -589,6 +620,21 @@ function PriceHistoryModal({ item, rows, showBeli, showSumber, onGoInvoice, onCl
     ...(hasDus ? [{ key: "hargaJualAlt" as Key, label: `Harga Jual / ${item.satuanAlt}` }] : []),
     ...(showBeli ? [{ key: "hargaBeli" as Key, label: "Harga Beli" }] : []),
   ];
+  // Kolom harga varian: nama varian yang pernah punya harga di riwayat, ditambah varian yang berlaku sekarang.
+  const varianCols = [...new Set([...(item.varian ?? []).map((v) => v.nama), ...(rows ?? []).flatMap((r) => Object.keys(r.hargaVarian ?? {}))])];
+  function varianCell(row: PriceRow, older: PriceRow | undefined, nama: string) {
+    const value = row.hargaVarian?.[nama];
+    const prev = older?.hargaVarian?.[nama];
+    const diff = older && value != null && prev != null ? value - prev : 0;
+    const baru = older && value != null && prev == null;
+    return (
+      <td key={`v-${nama}`} className="num px-3 py-2 text-right">
+        {value == null ? <span className="text-muted">-</span> : <span className={diff || baru ? "font-bold" : ""}>{rupiah(value)}</span>}
+        {diff ? <span className={`ml-1 block text-[11px] font-semibold ${diff > 0 ? "text-emerald-700" : "text-danger"}`}>{diff > 0 ? "▲ naik " : "▼ turun "}{grouped(Math.abs(diff))}</span> : null}
+        {baru ? <span className="ml-1 block text-[11px] font-semibold text-emerald-700">baru diisi</span> : null}
+      </td>
+    );
+  }
   function cell(row: PriceRow, older: PriceRow | undefined, key: Key) {
     const value = row[key];
     const diff = older ? value - older[key] : 0;
@@ -601,7 +647,7 @@ function PriceHistoryModal({ item, rows, showBeli, showSumber, onGoInvoice, onCl
   }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3" onClick={onClose}>
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className={`flex max-h-[90vh] w-full ${varianCols.length ? "max-w-5xl" : "max-w-3xl"} flex-col rounded-2xl bg-panel shadow-2xl`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h3 className="text-lg font-extrabold">Riwayat Harga</h3>
@@ -615,13 +661,14 @@ function PriceHistoryModal({ item, rows, showBeli, showSumber, onGoInvoice, onCl
           {rows && rows.length ? (
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
-                <tr><th className="px-3 py-2 text-left">Tanggal</th>{cols.map((col) => <th key={col.key} className="px-3 py-2 text-right">{col.label}</th>)}{showSumber ? <th className="px-3 py-2 text-left">Sumber</th> : null}</tr>
+                <tr><th className="px-3 py-2 text-left">Tanggal</th>{cols.map((col) => <th key={col.key} className="px-3 py-2 text-right">{col.label}</th>)}{varianCols.map((nama) => <th key={`v-${nama}`} className="px-3 py-2 text-right">Harga {nama}</th>)}{showSumber ? <th className="px-3 py-2 text-left">Sumber</th> : null}</tr>
               </thead>
               <tbody>
                 {rows.slice(pageStart, pageStart + PRICE_HISTORY_PAGE_SIZE).map((row, i) => { const index = pageStart + i; return (
                   <tr key={`${row.tanggal}-${index}`} className="border-t border-line align-top">
                     <td className="whitespace-nowrap px-3 py-2 font-semibold">{dateOnly(row.tanggal)}{row.awal ? <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">Harga awal</span> : null}</td>
                     {cols.map((col) => cell(row, rows[index + 1], col.key))}
+                    {varianCols.map((nama) => varianCell(row, rows[index + 1], nama))}
                     {showSumber ? (
                       <td className="px-3 py-2 text-xs">
                         {row.sumber?.tipe === "pemasok" ? (

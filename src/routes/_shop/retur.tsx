@@ -104,8 +104,9 @@ function ReturPage() {
   });
   const [status, setStatus] = usePersistedState("retur-jual:status", "semua");
   const drafRows = draf.list.filter((d) => (!from || d.tgl >= from) && (!to || d.tgl <= to));
+  // Hook harus dipanggil sebelum return lebih awal. Owner tidak memuat komentar.
+  const comments = useComments("retur", me.role === "Owner" ? [] : shown.map((r) => String(r.id)));
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
-  const comments = useComments("retur", shown.map((r) => String(r.id)));
 
   return (
     <Panel>

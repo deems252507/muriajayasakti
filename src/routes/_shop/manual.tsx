@@ -18,7 +18,7 @@ import type { Partner, Product } from "@/lib/shop/types";
 export const Route = createFileRoute("/_shop/manual")({ component: ManualPage });
 
 type Jenis = "MASUK" | "KELUAR";
-type Draft = { key: string; product: Product; jenis: Jenis; qty: number; isAlt: boolean; harga: number; own?: boolean; custom?: boolean };
+type Draft = { key: string; product: Product; jenis: Jenis; qty: number; isAlt: boolean; harga: number; own?: boolean; custom?: boolean; varian?: string; catatan?: string };
 
 /** Jam sekarang (WITA) HH:mm:ss, dipakai sebagai jam nota supaya urutan dan jam transaksi sesuai waktu input. */
 function jamSekarang() {
@@ -30,7 +30,12 @@ function jamSekarang() {
 const konvOf = (item: Draft) => (item.isAlt && item.product.isiSatuanAlt > 0 ? item.product.isiSatuanAlt : 1);
 const hargaDefault = (product: Product, isAlt: boolean) => (isAlt && product.isiSatuanAlt > 0 ? product.hargaJualAlt : product.hargaJual) || 0; // sama persis dengan Daftar Sparepart/Kasir; harga dus tidak dihitung otomatis
 /** Harga baris saat jenisnya berganti: Keluar = harga jual katalog, Masuk = kosong (harga beli opsional, diisi sendiri). */
-const hargaUntuk = (row: Draft, next: Jenis) => (row.custom ? row.harga : next === "MASUK" ? 0 : hargaDefault(row.product, row.isAlt));
+/** Harga varian (mis. + Air Zuur). Belum diisi (kosong) = pakai harga normal barang supaya tidak terjual Rp 0 tanpa sengaja. */
+const hargaVarian = (product: Product, nama: string) => {
+  const v = product.varian?.find((x) => x.nama === nama);
+  return v && v.harga != null ? v.harga : hargaDefault(product, false);
+};
+const hargaUntuk = (row: Draft, next: Jenis) => (row.custom ? row.harga : next === "MASUK" ? 0 : row.varian ? hargaVarian(row.product, row.varian) : hargaDefault(row.product, row.isAlt));
 const deltaOf = (item: Draft) => (item.jenis === "MASUK" ? 1 : -1) * item.qty * konvOf(item);
 
 function ManualPage() {
@@ -102,7 +107,7 @@ function ManualPage() {
 
   function addItem(product: Product, isAlt: boolean) {
     if (isAlt && !(product.satuanAlt && product.isiSatuanAlt > 0)) return toast.error("Barang ini tidak punya satuan dus.");
-    const same = items.find((row) => row.product.id === product.id && row.jenis === jenis && row.isAlt === isAlt);
+    const same = items.find((row) => row.product.id === product.id && row.jenis === jenis && row.isAlt === isAlt && !row.varian);
     if (same) {
       setItems((prev) => prev.map((row) => (row.key === same.key ? { ...row, qty: row.qty + 1 } : row)));
       setJustAdded({ key: same.key, n: Date.now() });
@@ -173,6 +178,8 @@ function ManualPage() {
             qty: item.qty,
             isAlt: item.isAlt,
             harga: item.harga,
+            ...(item.varian ? { varian: item.varian } : {}),
+            ...(item.catatan?.trim() ? { catatan: item.catatan.trim() } : {}),
             tujuan,
             keterangan: ket,
           })),
@@ -343,16 +350,40 @@ function ManualPage() {
                           onClick={() => setItems((prev) => prev.map((row) => (row.key === item.key ? { ...row, own: true, jenis: row.jenis === "MASUK" ? "KELUAR" : "MASUK", harga: hargaUntuk(row, row.jenis === "MASUK" ? "KELUAR" : "MASUK") } : row)))}
                         >{item.jenis}</button>
                       </td>
-                      <td data-label="Barang" className="px-2 py-2"><b className="text-slate-900">{item.product.nama}</b>{item.custom ? <span className="ml-2 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">Custom</span> : null}{item.product.merek ? <span className="ml-2 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800">{item.product.merek}</span> : null}<span className="block text-xs text-slate-600">{item.product.partNumber || item.product.kode} · Stok saat ini: {item.product.stok} {item.product.satuan}</span></td>
+                      <td data-label="Barang" className="px-2 py-2"><b className="text-slate-900">{item.product.nama}</b>{item.custom ? <span className="ml-2 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">Custom</span> : null}{item.product.merek ? <span className="ml-2 inline-block rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800">{item.product.merek}</span> : null}<span className="block text-xs text-slate-600">{item.product.partNumber || item.product.kode} · Stok saat ini: {item.product.stok} {item.product.satuan}</span>{item.varian ? <span className="mt-0.5 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800">{item.varian}</span> : null}{item.catatan !== undefined ? (
+                        <input
+                          className="mt-1 h-9 w-full rounded-lg border border-line bg-white px-2 text-xs"
+                          placeholder="Catatan barang ini, misalnya: kaca retak"
+                          aria-label="Catatan barang"
+                          maxLength={200}
+                          value={item.catatan}
+                          onChange={(e) => setItems((prev) => prev.map((row) => (row.key === item.key ? { ...row, catatan: e.target.value } : row)))}
+                        />
+                      ) : (
+                        <button type="button" className="mt-1 block text-xs font-bold text-blue-700 underline" onClick={() => setItems((prev) => prev.map((row) => (row.key === item.key ? { ...row, catatan: "" } : row)))}>+ Catatan</button>
+                      )}</td>
                       <td data-label="Satuan" className="px-2 text-center">
-                        {item.product.satuanAlt && item.product.isiSatuanAlt > 0 ? (
+                        {!item.custom && ((item.product.satuanAlt && item.product.isiSatuanAlt > 0) || (item.product.varian?.length ?? 0) > 0) ? (
                           <select
-                            className="h-11 rounded-lg border border-blue-300 bg-blue-50 px-2 text-sm font-bold text-blue-700"
-                            value={item.isAlt ? "alt" : "base"}
-                            onChange={(e) => setItems((prev) => prev.map((row) => (row.key === item.key ? { ...row, isAlt: e.target.value === "alt", harga: row.jenis === "MASUK" ? row.harga : hargaDefault(item.product, e.target.value === "alt") } : row)))}
+                            className="h-11 max-w-44 rounded-lg border border-blue-300 bg-blue-50 px-2 text-sm font-bold text-blue-700"
+                            aria-label="Satuan atau varian"
+                            value={item.varian ? `v:${item.varian}` : item.isAlt ? "alt" : "base"}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setItems((prev) => prev.map((row) => {
+                                if (row.key !== item.key) return row;
+                                if (v.startsWith("v:")) {
+                                  const nama = v.slice(2);
+                                  return { ...row, isAlt: false, varian: nama, harga: row.jenis === "MASUK" ? row.harga : hargaVarian(item.product, nama) };
+                                }
+                                const alt = v === "alt";
+                                return { ...row, isAlt: alt, varian: undefined, harga: row.jenis === "MASUK" ? row.harga : hargaDefault(item.product, alt) };
+                              }));
+                            }}
                           >
                             <option value="base">{item.product.satuan}</option>
-                            <option value="alt">{item.product.satuanAlt}</option>
+                            {item.product.satuanAlt && item.product.isiSatuanAlt > 0 ? <option value="alt">{item.product.satuanAlt}</option> : null}
+                            {item.product.varian?.map((v) => <option key={v.id} value={`v:${v.nama}`}>{v.nama}{v.harga == null ? " (harga belum diisi)" : ""}</option>)}
                           </select>
                         ) : <span>{item.product.satuan}</span>}
                       </td>
@@ -414,7 +445,7 @@ function ManualPage() {
 }
 
 function printManual(nomor: string, tanggal: string, items: Draft[]) {
-  const rows = items.map((item) => `<tr><td>${item.jenis}</td><td>${item.product.nama}</td><td>${item.qty}</td><td>${item.isAlt ? item.product.satuanAlt : item.product.satuan}</td><td style="text-align:right">${item.harga > 0 ? rupiah(item.harga * item.qty) : "-"}</td></tr>`).join("");
+  const rows = items.map((item) => `<tr><td>${item.jenis}</td><td>${item.product.nama}${item.varian ? ` (${item.varian})` : ""}</td><td>${item.qty}</td><td>${item.isAlt ? item.product.satuanAlt : item.product.satuan}</td><td style="text-align:right">${item.harga > 0 ? rupiah(item.harga * item.qty) : "-"}</td></tr>`).join("");
   const total = items.reduce((sum, item) => sum + (item.harga > 0 ? item.harga * item.qty : 0), 0);
   try {
     openModernPrint(

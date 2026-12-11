@@ -10,6 +10,7 @@ import { LoginBgPanel } from "@/components/shop/login-bg-panel";
 import { LabelBarcodePanel } from "@/components/shop/label-barcode-panel";
 import { PpnPanel } from "@/components/shop/ppn-panel";
 import { BackupPanel } from "@/components/shop/backup-panel";
+import { VarianPanel } from "@/components/shop/varian-pengaturan";
 import { setShopProfile } from "@/lib/shop/print";
 import type { Bank, Staff } from "@/lib/shop/types";
 
@@ -292,6 +293,7 @@ function SettingsPage() {
       </>) : null}
       {!akunSaja ? <LabelBarcodePanel /> : null}
       {!akunSaja && me.role !== "Kasir" ? <PpnPanel canEdit={Boolean(me.canManageStaff)} /> : null}
+      {me.canManageStaff ? <VarianPanel /> : null}
       <Panel>
         <h2 className="font-extrabold">Nama dan Foto Akun</h2>
         <p className="text-xs text-muted">{akunSaja ? "Ubah nama dan foto akun Anda. Password diatur oleh Admin 1." : "Ubah nama Owner, Admin, atau Kasir yang sedang masuk. Password tidak ditampilkan di halaman login."}</p>

@@ -39,6 +39,9 @@ type CartLine = {
   gudang?: number;
   kodePajak: string;
   custom?: string;
+  /** Varian harga barang ini (mis. Kosongan / + Air Zuur) dan varian yang dipilih di baris ini. Stok tetap dari barang yang sama. */
+  varianList?: { id: number; nama: string; harga: number | null }[];
+  varian?: string;
 };
 
 function KasirPage() {
@@ -241,6 +244,7 @@ function KasirPage() {
         stok: product.stok,
         gudang: product.stokGudang ?? 0,
         kodePajak: product.kodePajak,
+        varianList: product.varian ?? [],
       },
     ]);
   }
@@ -271,7 +275,7 @@ function KasirPage() {
           items: cart.map((line) =>
             line.custom
               ? { custom: line.custom, qty: line.qty, harga: line.harga }
-              : { productId: line.productId, qty: line.qty, isAlt: line.isAlt, harga: line.harga },
+              : { productId: line.productId, qty: line.qty, isAlt: line.isAlt, harga: line.harga, ...(line.varian ? { varian: line.varian } : {}) },
           ),
         },
       })) as {
@@ -461,25 +465,36 @@ function KasirPage() {
               <div className="flex items-start justify-between gap-2.5">
                 <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-blue-600 text-sm font-black text-white" aria-label={`Item nomor ${lineNo + 1}`}>{lineNo + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-base leading-snug font-bold text-slate-900">{line.nama}</p>
+                  <p className="text-base leading-snug font-bold text-slate-900">{line.nama}{line.varian ? <span className="ml-2 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 align-middle text-[11px] font-bold text-emerald-800">{line.varian}</span> : null}</p>
                   {line.kodePajak ? <span className="mt-1 inline-block rounded bg-slate-200 px-2 py-0.5 font-mono text-xs font-bold text-slate-800">[{line.kodePajak}]</span> : null}
-                  {!line.custom && line.satuanAlt && !line.locked ? (
+                  {!line.custom && !line.locked && (line.satuanAlt || (line.varianList?.length ?? 0) > 0) ? (
                     <select
-                      className="mt-1.5 block h-9 rounded-lg border border-blue-300 bg-blue-50 px-2 text-sm font-bold text-blue-700"
-                      value={line.isAlt ? "alt" : "base"}
+                      className="mt-1.5 block h-9 max-w-full rounded-lg border border-blue-300 bg-blue-50 px-2 text-sm font-bold text-blue-700"
+                      aria-label="Satuan atau varian"
+                      value={line.varian ? `v:${line.varian}` : line.isAlt ? "alt" : "base"}
                       onChange={(e) => {
-                        const isAlt = e.target.value === "alt";
+                        const pilih = e.target.value;
+                        const varianNama = pilih.startsWith("v:") ? pilih.slice(2) : "";
+                        const isAlt = pilih === "alt";
                         const maxBaru = maxQty(line, isAlt ? line.isi : 1);
                         if (maxBaru < 1) {
                           toast.error(`Stok ${isAlt ? line.satuanAlt : line.satuanBase} tidak cukup.`);
                           return;
                         }
                         if (line.qty > maxBaru) toast.error(`Stok hanya cukup ${maxBaru} ${isAlt ? line.satuanAlt : line.satuanBase}, jumlah disesuaikan.`);
-                        setCart((prev) => prev.map((item) => item.key === line.key ? { ...item, qty: Math.min(item.qty, maxBaru), isAlt, satuan: isAlt ? item.satuanAlt : item.satuanBase, harga: isAlt ? item.hargaAlt : item.hargaBase, konv: isAlt ? item.isi : 1 } : item));
+                        if (varianNama) {
+                          const v = line.varianList?.find((x) => x.nama === varianNama);
+                          // Harga varian belum diisi: pakai harga normal supaya tidak terjual Rp 0 tanpa sengaja.
+                          if (v && v.harga == null) toast.warning(`Harga "${varianNama}" belum diisi, memakai harga normal. Ubah harganya bila perlu.`);
+                          setCart((prev) => prev.map((item) => item.key === line.key ? { ...item, qty: Math.min(item.qty, maxBaru), isAlt: false, varian: varianNama, satuan: item.satuanBase, harga: v && v.harga != null ? v.harga : item.hargaBase, konv: 1 } : item));
+                          return;
+                        }
+                        setCart((prev) => prev.map((item) => item.key === line.key ? { ...item, qty: Math.min(item.qty, maxBaru), isAlt, varian: undefined, satuan: isAlt ? item.satuanAlt : item.satuanBase, harga: isAlt ? item.hargaAlt : item.hargaBase, konv: isAlt ? item.isi : 1 } : item));
                       }}
                     >
                       <option value="base">{line.satuanBase}</option>
-                      <option value="alt">{line.satuanAlt}</option>
+                      {line.satuanAlt ? <option value="alt">{line.satuanAlt}</option> : null}
+                      {line.varianList?.map((v) => <option key={v.id} value={`v:${v.nama}`}>{v.nama}{v.harga == null ? " (harga belum diisi)" : ""}</option>)}
                     </select>
                   ) : <p className="mt-1 text-sm font-bold text-indigo-700">{line.satuan}{line.isAlt ? ` · 1 ${line.satuan} = ${line.isi} ${line.satuanBase}` : ""}</p>}
                   <p className="mt-1 text-[13px] text-slate-600">Stok berkurang {line.qty * line.konv} {line.satuanBase}</p>

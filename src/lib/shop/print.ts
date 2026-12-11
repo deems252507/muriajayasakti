@@ -387,12 +387,12 @@ export function printSaleReceipt(result: {
   manual?: boolean;
   tanggalLunas?: string;
   keterangan?: string;
-  lines: Array<{ nama: string; qty: number; satuan: string; harga: number; kodePajak?: string; merek?: string; partNumber?: string; partNumbersAlt?: string; alt?: string; masuk?: boolean }>;
+  lines: Array<{ nama: string; qty: number; satuan: string; harga: number; kodePajak?: string; merek?: string; partNumber?: string; partNumbersAlt?: string; alt?: string; masuk?: boolean; varian?: string }>;
 }) {
   const lines = Array.isArray(result.lines) ? result.lines : [];
   const items = lines
     .map((line) => {
-      const title = `${line.nama || "-"}${line.kodePajak ? ` (${line.kodePajak})` : ""}`;
+      const title = `${line.nama || "-"}${line.varian ? ` (${line.varian})` : ""}${line.kodePajak ? ` (${line.kodePajak})` : ""}`;
       return `<div class="item"><div class="name">${esc(title)}</div>${itemIdentity({ merek: line.merek, partNumber: line.partNumber, partNumbersAlt: line.partNumbersAlt || line.alt })}${line.masuk ? `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)}</span><span>Barang masuk</span></div>` : Number(line.harga) > 0 ? `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)} x ${esc(money(line.harga))}</span><span>${esc(money(Number(line.harga) * Number(line.qty)))}</span></div>` : `<div class="line"><span>${esc(line.qty)} ${esc(line.satuan)}</span><span>-</span></div>`}</div>`;
     })
     .join("");
@@ -445,7 +445,7 @@ export function printStoredSale(invoice: Record<string, unknown>, lines: Array<R
     transfer: Number(invoice.transfer_amount || 0),
     reprint: true,
     lines: lines.map((line) => ({
-      nama: String(line.custom_item || line.product_nama || line.nama || "Barang"),
+      nama: String(line.custom_item || line.product_nama || line.nama || "Barang") + (line.varian ? ` (${String(line.varian)})` : ""),
       qty: Number(line.jumlah || line.qty || 0),
       satuan: String(line.satuan || ""),
       harga: Number(line.harga_satuan || line.harga || 0),
@@ -462,7 +462,7 @@ export function printStoredManual(invoice: Record<string, unknown>, lines: Array
   const keluar = lines.filter((line) => line.jenis !== "MASUK");
   const masuk = lines.filter((line) => line.jenis === "MASUK");
   const toLine = (line: Record<string, unknown>) => ({
-    nama: String(line.custom_item || line.product_nama || line.nama || "Barang"),
+    nama: String(line.custom_item || line.product_nama || line.nama || "Barang") + (line.varian ? ` (${String(line.varian)})` : ""),
     qty: Number(line.jumlah || 0),
     satuan: String(line.satuan || ""),
     harga: Number(line.harga_satuan || 0),

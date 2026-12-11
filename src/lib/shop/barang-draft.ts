@@ -63,6 +63,13 @@ export function draftChanges(form: Form, useDus: boolean, baseJson: string): Dra
       out.push({ label, from: show(key, from), to: show(key, to) });
     }
   }
+  // Harga varian: dibandingkan per id varian; kosong dan tidak ada dianggap sama.
+  const va = (a.varianHarga ?? {}) as Record<string, string>;
+  const vb = (b.varianHarga ?? {}) as Record<string, string>;
+  const ids = new Set([...Object.keys(va), ...Object.keys(vb)]);
+  let berubah = 0;
+  for (const id of ids) if (String(va[id] ?? "") !== String(vb[id] ?? "")) berubah += 1;
+  if (berubah) out.push({ label: "Harga varian", from: "sebelumnya", to: `${berubah} harga diubah` });
   return out;
 }
 
