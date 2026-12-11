@@ -69,7 +69,11 @@ export function removeByeCurtain() {
   document.querySelector(".wc-bye")?.remove();
 }
 
-/** Di halaman login: tirai yang tadi menutup layar diteruskan ke atas. */
+/**
+ * Di halaman login: tirai yang tadi menutup layar diteruskan ke atas.
+ * Tirai itu sudah dipasang sejak awal halaman dimuat (skrip kecil di __root.tsx), jadi tulisan
+ * "Sampai jumpa" tidak hilang saat halaman dimuat ulang. Di sini tirai hanya diangkat.
+ */
 export function liftByeCurtain() {
   let saved: { logo: string; name: string } | null = null;
   try {
@@ -78,10 +82,16 @@ export function liftByeCurtain() {
   } catch {
     /* abaikan */
   }
-  if (!saved) return;
-  const el = byeElement(saved.logo, saved.name);
-  el.dataset.hold = "true";
+  let el = document.querySelector<HTMLElement>(".wc-bye");
+  if (!el) {
+    delete document.documentElement.dataset.bye;
+    if (!saved) return;
+    el = byeElement(saved.logo, saved.name);
+  }
+  if (el.dataset.up === "true") return;
+  const curtain = el;
+  curtain.dataset.hold = "true";
   delete document.documentElement.dataset.bye;
-  setTimeout(() => { el.dataset.up = "true"; }, 350);
-  setTimeout(() => el.remove(), 1100);
+  setTimeout(() => { curtain.dataset.up = "true"; }, 450);
+  setTimeout(() => curtain.remove(), 1250);
 }
