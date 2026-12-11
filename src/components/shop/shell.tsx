@@ -45,6 +45,7 @@ import { CommentHost, goToComment } from "@/components/shop/comment-ui";
 import { PresenceButton } from "@/components/shop/presence";
 import { ProfileMenu } from "@/components/shop/profile-menu";
 import { LogoutDialog } from "@/components/shop/logout-dialog";
+import { byeCurtain, keepByeCurtain, removeByeCurtain } from "@/lib/welcome-curtain";
 import type { Staff } from "@/lib/shop/types";
 
 const ADMIN = [
@@ -791,15 +792,19 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
             onCancel={() => setAskLogout(false)}
             onConfirm={() => {
               setLoggingOut(true);
+              const curtain = byeCurtain(logo, me.name);
               void disablePush()
                 .catch(() => undefined)
                 .then(() => logout())
-                .then(() => {
+                .then(async () => {
+                  await curtain;
+                  keepByeCurtain(logo, me.name);
                   clearPersistedState();
                   try { sessionStorage.setItem("mjs-logout-notice", "Anda telah keluar"); } catch { /* abaikan */ }
                   window.location.href = "/";
                 })
                 .catch(() => {
+                  removeByeCurtain();
                   setLoggingOut(false);
                   toast.error("Gagal keluar. Coba lagi.");
                 });

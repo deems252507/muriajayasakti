@@ -68,6 +68,8 @@ export const Route = createRootRoute({
     <html lang="id" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Setelah keluar: layar langsung gelap sejak awal, supaya tidak berkedip sebelum tirai dilanjutkan. */}
+        <script dangerouslySetInnerHTML={{ __html: 'try{if(sessionStorage.getItem("mjs-bye"))document.documentElement.dataset.bye="1"}catch(e){}' }} />
       </head>
       <body>
         <Outlet />

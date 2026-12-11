@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { toast } from "sonner";
-import { welcomeCurtain } from "@/lib/welcome-curtain";
+import { liftByeCurtain, welcomeCurtain } from "@/lib/welcome-curtain";
 import { getLoginBg, getMe, login, publicShop } from "@/lib/shop/api";
 
 // Versi tampil di bawah form login. Naikkan angka ini setiap ada pembaruan besar.
@@ -47,6 +47,8 @@ function LoginPage() {
       /* abaikan */
     }
   }, []);
+  // Setelah keluar: tirai diteruskan ke atas.
+  useEffect(() => liftByeCurtain(), []);
   // Pesan kecil setelah pengguna keluar dari aplikasi.
   useEffect(() => {
     try {
