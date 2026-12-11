@@ -7518,25 +7518,49 @@ export async function deleteDraf(data: { jenis: string; id: number }) {
   await db.query(`delete from draf_transaksi where id = $1 and jenis = $2`, [data.id, data.jenis]);
 }
 
+/** Ukuran (lebar, tinggi) foto JPEG dari data URL; null bila tidak terbaca. */
+function jpegSize(dataUrl: string): { w: number; h: number } | null {
+  const buf = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) { i += 1; continue; }
+    const marker = buf[i + 1];
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+    const len = buf.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+
 /** Foto latar halaman login. Boleh dibaca tanpa masuk, karena dipakai di halaman login. */
 export async function getLoginBg() {
   const db = await sql();
-  const [row] = await db.query<{ login_bg: string }>(`select login_bg from shop_profile where id = 1`);
-  return String(row?.login_bg || "");
+  const [row] = await db.query<{ login_bg: string; login_bg_hp: string }>(`select login_bg, login_bg_hp from shop_profile where id = 1`);
+  return { laptop: String(row?.login_bg || ""), hp: String(row?.login_bg_hp || "") };
 }
 
-/** Hanya Admin 1. String kosong = kembali ke foto bawaan. */
-export async function saveLoginBg(data: { image: string }) {
+/** Hanya Admin 1. String kosong = kembali ke foto bawaan. Foto laptop harus mendatar, foto HP harus tegak. */
+export async function saveLoginBg(data: { laptop: string; hp: string }) {
   const me = await requireStaff();
   assertManageStaff(me);
-  const image = data.image;
-  if (image && (image.length > 700000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))) throw new Error("Foto tidak valid atau terlalu besar.");
+  const check = (image: string, tegak: boolean) => {
+    if (!image) return;
+    if (image.length > 700000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) throw new Error("Foto tidak valid atau terlalu besar.");
+    const size = jpegSize(image);
+    if (!size) throw new Error("Foto tidak bisa dibaca.");
+    if (tegak ? size.h <= size.w : size.w <= size.h) throw new Error(tegak ? "Foto HP harus tegak (portrait)." : "Foto laptop harus mendatar (landscape).");
+  };
+  check(data.laptop, false);
+  check(data.hp, true);
   const db = await sql();
   await db.query(
-    `insert into shop_profile (id, nama, alamat, telepon, login_bg) values (1, 'MURIA JAYA SAKTI', 'Jl. Raja Alam RT.13 No.22', '0852-4717-7445', $1)
-     on conflict (id) do update set login_bg = excluded.login_bg`,
-    [image],
+    `insert into shop_profile (id, nama, alamat, telepon, login_bg, login_bg_hp) values (1, 'MURIA JAYA SAKTI', 'Jl. Raja Alam RT.13 No.22', '0852-4717-7445', $1, $2)
+     on conflict (id) do update set login_bg = excluded.login_bg, login_bg_hp = excluded.login_bg_hp`,
+    [data.laptop, data.hp],
   );
-  await audit(me, image ? "Ganti foto latar login" : "Kembalikan foto latar login bawaan");
+  await audit(me, data.laptop || data.hp ? "Ganti foto latar login (laptop/HP)" : "Kembalikan foto latar login bawaan");
   return { ok: true };
 }

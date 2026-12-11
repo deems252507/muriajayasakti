@@ -7,12 +7,15 @@ import { getLoginBg, getMe, login, publicShop } from "@/lib/shop/api";
 // Versi tampil di bawah form login. Naikkan angka ini setiap ada pembaruan besar.
 const APP_VERSION = "1.0";
 
+// Gambar kosong 1x1: dipakai bila hanya foto HP yang diisi, sehingga layar mendatar tetap memakai latar bawaan.
+const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+
 export const Route = createFileRoute("/")({
   beforeLoad: async () => {
     const me = await getMe();
     if (me) throw redirect({ to: me.role === "Staf" ? "/barang" : "/dashboard" });
   },
-  loader: () => getLoginBg().catch(() => ""),
+  loader: () => getLoginBg().catch(() => ({ laptop: "", hp: "" })),
   component: LoginPage,
 });
 
@@ -118,7 +121,13 @@ function LoginPage() {
         <span className="lg-splash-line" />
         <p className="lg-splash-tag">{brand.tagline}</p>
       </div>
-      <img src={loginBg || "/brand/login.jpg"} alt="" className="lg-bg absolute inset-0 h-full w-full scale-105 object-cover" />
+      <div className="lg-bg lg-default-bg absolute inset-0 scale-105" aria-hidden="true" />
+      {loginBg.laptop || loginBg.hp ? (
+        <picture>
+          {loginBg.hp ? <source media="(orientation: portrait)" srcSet={loginBg.hp} /> : null}
+          <img src={loginBg.laptop || TRANSPARENT_PIXEL} alt="" className="lg-bg absolute inset-0 h-full w-full scale-105 object-cover" />
+        </picture>
+      ) : null}
       <div className="absolute inset-0 bg-slate-950/45" />
       <div className="lg-card relative z-10 grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-white/15 shadow-2xl lg:bg-slate-950/65 lg:min-h-[640px] lg:grid-cols-[1.05fr_0.95fr]">
         <section className="hidden flex-col justify-between p-10 text-white lg:flex">

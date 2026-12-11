@@ -413,6 +413,25 @@ th:not([class*="py-"]):not([class*="p-"]) {
 .lg-bg { animation: lg-zoom 16s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes lg-zoom { from { transform: scale(1.18); } to { transform: scale(1.05); } }
 
+/* Latar bawaan login (tanpa foto): gradasi biru malam, cahaya lembut, dan garis kisi tipis. */
+.lg-default-bg {
+  background:
+    radial-gradient(60rem 38rem at 12% 8%, rgba(37, 99, 235, 0.55), transparent 62%),
+    radial-gradient(48rem 34rem at 92% 96%, rgba(14, 165, 233, 0.32), transparent 60%),
+    linear-gradient(135deg, #0b1b3f 0%, #0a1330 48%, #050b1d 100%);
+}
+.lg-default-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
+}
+
 /* Layar pembuka: cincin biru tergambar, huruf muncul satu per satu (blur -> tajam),
    kilau putih kebiruan menyapu huruf, garis tipis memanjang, lalu tersapu ke atas dengan tepi melengkung */
 .lg-splash {
