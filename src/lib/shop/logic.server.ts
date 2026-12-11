@@ -7517,3 +7517,26 @@ export async function deleteDraf(data: { jenis: string; id: number }) {
   const db = await sql();
   await db.query(`delete from draf_transaksi where id = $1 and jenis = $2`, [data.id, data.jenis]);
 }
+
+/** Foto latar halaman login. Boleh dibaca tanpa masuk, karena dipakai di halaman login. */
+export async function getLoginBg() {
+  const db = await sql();
+  const [row] = await db.query<{ login_bg: string }>(`select login_bg from shop_profile where id = 1`);
+  return String(row?.login_bg || "");
+}
+
+/** Hanya Admin 1. String kosong = kembali ke foto bawaan. */
+export async function saveLoginBg(data: { image: string }) {
+  const me = await requireStaff();
+  assertManageStaff(me);
+  const image = data.image;
+  if (image && (image.length > 700000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))) throw new Error("Foto tidak valid atau terlalu besar.");
+  const db = await sql();
+  await db.query(
+    `insert into shop_profile (id, nama, alamat, telepon, login_bg) values (1, 'MURIA JAYA SAKTI', 'Jl. Raja Alam RT.13 No.22', '0852-4717-7445', $1)
+     on conflict (id) do update set login_bg = excluded.login_bg`,
+    [image],
+  );
+  await audit(me, image ? "Ganti foto latar login" : "Kembalikan foto latar login bawaan");
+  return { ok: true };
+}

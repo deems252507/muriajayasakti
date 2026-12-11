@@ -6,6 +6,7 @@ import { confirmDialog } from "@/lib/confirm";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { Field, inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
 import { addPajak, changeOwnPassword, deletePajak, listKategoriBarang, listMasters, listStaff, revealPassword, saveBank, savePajak, saveShopProfile, saveStaff, updateOwnProfile } from "@/lib/shop/api";
+import { LoginBgPanel } from "@/components/shop/login-bg-panel";
 import { LabelBarcodePanel } from "@/components/shop/label-barcode-panel";
 import { PpnPanel } from "@/components/shop/ppn-panel";
 import { BackupPanel } from "@/components/shop/backup-panel";
@@ -154,6 +155,9 @@ function SettingsPage() {
         </Panel>
       ) : null}
       {!akunSaja ? (<>
+      <Panel>
+        <LoginBgPanel />
+      </Panel>
       <Panel>
         <h2 className="font-extrabold">Master Persentase Pajak Internal</h2>
         <p className="mt-1 text-xs text-muted">Nama jenis dicocokkan dengan Kategori barang (jenis "Oli" juga berlaku untuk kategori "Oli Mesin"). Kategori yang tidak punya jenis sendiri memakai "Lainnya". Perubahan berlaku untuk transaksi berikutnya; nota lama tidak berubah.</p>

@@ -1,7 +1,8 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { toast } from "sonner";
-import { getMe, login, publicShop } from "@/lib/shop/api";
+import { welcomeCurtain } from "@/lib/welcome-curtain";
+import { getLoginBg, getMe, login, publicShop } from "@/lib/shop/api";
 
 // Versi tampil di bawah form login. Naikkan angka ini setiap ada pembaruan besar.
 const APP_VERSION = "1.0";
@@ -11,16 +12,17 @@ export const Route = createFileRoute("/")({
     const me = await getMe();
     if (me) throw redirect({ to: me.role === "Staf" ? "/barang" : "/dashboard" });
   },
+  loader: () => getLoginBg().catch(() => ""),
   component: LoginPage,
 });
 
 function LoginPage() {
   const navigate = useNavigate();
+  const loginBg = Route.useLoaderData();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [phase, setPhase] = useState<"idle" | "busy" | "ok">("idle");
-  const [leaving, setLeaving] = useState(false);
   const [seen, setSeen] = useState(false);
   const [shake, setShake] = useState(false);
   const [error, setError] = useState("");
@@ -83,7 +85,7 @@ function LoginPage() {
   }, []);
 
   return (
-    <main className="lg-root relative grid min-h-screen place-items-center overflow-hidden p-3 sm:p-6" data-seen={seen} data-leaving={leaving}>
+    <main className="lg-root relative grid min-h-screen place-items-center overflow-hidden p-3 sm:p-6" data-seen={seen}>
       <div className="lg-splash" aria-hidden="true">
         <div className="lg-splash-glow" />
         <div className="lg-splash-mark">
@@ -114,10 +116,9 @@ function LoginPage() {
         <span className="lg-splash-line" />
         <p className="lg-splash-tag">{brand.tagline}</p>
       </div>
-      <img src="/brand/login.jpg" alt="" className="lg-bg absolute inset-0 h-full w-full scale-105 object-cover" />
-      <div className="absolute inset-0 bg-slate-950/70" />
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-950/80 to-blue-950/70" />
-      <div className="lg-card relative z-10 grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-white/15 bg-white/10 shadow-2xl lg:min-h-[640px] lg:grid-cols-[1.05fr_0.95fr]">
+      <img src={loginBg || "/brand/login.jpg"} alt="" className="lg-bg absolute inset-0 h-full w-full scale-105 object-cover" />
+      <div className="absolute inset-0 bg-slate-950/45" />
+      <div className="lg-card relative z-10 grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-white/15 shadow-2xl lg:bg-slate-950/65 lg:min-h-[640px] lg:grid-cols-[1.05fr_0.95fr]">
         <section className="hidden flex-col justify-between p-10 text-white lg:flex">
           <div>
             <div className="lg-item flex items-center gap-4">
@@ -161,7 +162,7 @@ function LoginPage() {
           </div>
         </section>
         <form
-          className="flex items-center bg-white p-6 sm:p-10"
+          className="flex items-center bg-white/80 p-6 sm:p-10 lg:bg-white"
           onSubmit={(event) => {
             event.preventDefault();
             if (busy) return;
@@ -190,10 +191,8 @@ function LoginPage() {
                   /* abaikan */
                 }
                 setPhase("ok");
-                await sleep(500);
-                setLeaving(true);
-                await sleep(300);
-                await navigate({ to: me?.role === "Staf" ? "/barang" : "/dashboard" });
+                await sleep(350);
+                await welcomeCurtain(brand.logo, me?.name || role, () => navigate({ to: me?.role === "Staf" ? "/barang" : "/dashboard" }));
               })
               .catch((err: Error) => {
                 setPhase("idle");
@@ -207,7 +206,7 @@ function LoginPage() {
             <div className="lg-item mb-6 h-1 w-12 rounded-full bg-accent lg:hidden" />
             <p className="lg-onlight mb-2 flex flex-wrap gap-x-[0.4em] text-lg font-extrabold tracking-wide lg:hidden" aria-label={brand.nama}><BrandName name={brand.nama} /></p>
             <h2 className="lg-item text-3xl font-bold tracking-tight">Masuk ke Sistem</h2>
-            <p style={{ "--d": "0.08s" } as CSSProperties} className="lg-item mt-2 text-sm text-muted">Gunakan akun Anda untuk mengakses sistem manajemen operasional {brand.nama}.</p>
+            <p style={{ "--d": "0.08s" } as CSSProperties} className="lg-item mt-2 text-sm text-slate-700 lg:text-muted">Gunakan akun Anda untuk mengakses sistem manajemen operasional {brand.nama}.</p>
             <p style={{ "--d": "0.16s" } as CSSProperties} className="lg-item mt-4 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-accent">
               <span className="size-1.5 rounded-full bg-accent" />
               Akses terverifikasi · Owner, Admin, Kasir & Staf
@@ -254,9 +253,9 @@ function LoginPage() {
                 </span>
               </button>
             </div>
-            <div style={{ "--d": "0.56s" } as CSSProperties} className="lg-item mt-8 text-center text-[11px] text-slate-400">
+            <div style={{ "--d": "0.56s" } as CSSProperties} className="lg-item mt-8 text-center text-[11px] text-slate-600 lg:text-slate-400">
               <p>Developed & Maintained by Rizky Dwi Maulana</p>
-              <p className="mt-1 text-slate-300">Versi {APP_VERSION} · © 2026</p>
+              <p className="mt-1 text-slate-500 lg:text-slate-300">Versi {APP_VERSION} · © 2026</p>
             </div>
           </div>
         </form>

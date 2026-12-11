@@ -548,14 +548,10 @@ button.btn-tight.lg-btn[data-state="ok"] { background: #16a34a; }
 .lg-shake { animation: lg-shake 0.45s ease-in-out; }
 @keyframes lg-shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 
-/* Pindah halaman setelah login berhasil */
-.lg-root { transition: opacity 0.3s ease; }
-.lg-root[data-leaving="true"] { opacity: 0; }
-
 @media (prefers-reduced-motion: reduce) {
   .lg-splash { display: none; }
   .lg-bg, .lg-card, .lg-item, .lg-shake { animation: none; }
-  button.btn-tight.lg-btn, .lg-root { transition: none; }
+  button.btn-tight.lg-btn { transition: none; }
 }
 
 /* Ikon mata di kolom password: garis coret muncul saat password tersembunyi */
@@ -1049,3 +1045,32 @@ button[class*="shadow"]:active:not(:disabled):not(.xbtn):not([class*="inset-0"])
     0 0 0 3px var(--color-accent, #1d4ed8);
   transform: translateY(1px) scale(0.97);
 }
+
+/* Tirai "Selamat datang" setelah login: turun, tampilkan nama, lalu naik membuka dashboard. */
+.wc {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(100dvh + 14vh);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1.5rem calc(14vh + 1.5rem);
+  text-align: center;
+  color: #fff;
+  background: radial-gradient(ellipse at 50% 42%, #0c1d45 0%, #050b1f 55%, #020617 100%);
+  border-radius: 0 0 50% 50% / 0 0 14vh 14vh;
+  animation: wc-down 0.55s cubic-bezier(0.77, 0, 0.18, 1) both;
+}
+.wc[data-up="true"] { animation: wc-up 0.65s cubic-bezier(0.77, 0, 0.18, 1) forwards; }
+.wc img { width: 4rem; height: 4rem; object-fit: contain; animation: wc-in 0.5s ease-out 0.35s both; }
+.wc p { font-size: 0.75rem; letter-spacing: 0.3em; text-transform: uppercase; color: #94a3b8; animation: wc-in 0.5s ease-out 0.45s both; }
+.wc strong { font-family: ui-serif, Georgia, "Times New Roman", serif; font-size: clamp(1.5rem, 6vw, 2.5rem); font-weight: 500; animation: wc-in 0.5s ease-out 0.55s both; }
+.wc span { width: min(240px, 60vw); height: 1px; background: linear-gradient(90deg, transparent, #60a5fa, transparent); animation: wc-in 0.5s ease-out 0.65s both; }
+@keyframes wc-down { from { transform: translateY(-100%); } to { transform: none; } }
+@keyframes wc-up { to { transform: translateY(-100%); } }
+@keyframes wc-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

@@ -1646,3 +1646,15 @@ export const getBackupStatus = createServerFn({ method: "GET" }).handler(async (
   const { getBackupStatus: run } = await import("./backup.server");
   return run();
 });
+
+export const getLoginBg = createServerFn({ method: "GET" }).handler(async () => {
+  const { getLoginBg: run } = await import("./logic.server");
+  return run();
+});
+
+export const saveLoginBg = createServerFn({ method: "POST" })
+  .validator((input: { image: string }) => ({ image: String(input?.image ?? "") }))
+  .handler(async ({ data }) => {
+    const { saveLoginBg: run } = await import("./logic.server");
+    return run(data);
+  });
