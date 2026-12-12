@@ -520,18 +520,18 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     tickTag();
     tickAlok();
     tickGudang();
-    // 6 detik saat tab terlihat (notifikasi tetap cepat), 30 detik saat tab tersembunyi (hemat; Web Push tetap jalan).
+    // 15 detik saat tab terlihat, 30 detik saat tab tersembunyi (hemat; Web Push tetap jalan untuk notifikasi cepat).
     let skip = 0;
     let gudangTurn = 0;
     const timer = window.setInterval(() => {
-      if (document.hidden) { skip = (skip + 1) % 5; if (skip) return; } else skip = 0;
+      if (document.hidden) { skip = (skip + 1) % 2; if (skip) return; } else skip = 0;
       tick();
       tickTag();
       tickAlok();
-      // Pindah stok dicek tiap 3 putaran (sekitar 18 detik); push tetap langsung sampai.
+      // Pindah stok dicek tiap 3 putaran (sekitar 45 detik); push tetap langsung sampai.
       gudangTurn = (gudangTurn + 1) % 3;
       if (gudangTurn === 0) tickGudang();
-    }, 6000);
+    }, 15000);
     const onChat = () => tick();
     const onTagChange = () => tickTag();
     window.addEventListener("mjs-comment-changed", onTagChange);

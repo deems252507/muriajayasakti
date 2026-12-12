@@ -921,7 +921,7 @@ export function Conversation(props: {
     alive.current = true;
     load(true);
     // Polling hanya jalan kalau tidak ada permintaan yang masih berjalan (jaringan lambat tidak menumpuk/saling membatalkan).
-    const timer = window.setInterval(() => { if (!document.hidden && (inflight.current === 0 || Date.now() - inflightAt.current > 12000)) load(); }, 3000);
+    const timer = window.setInterval(() => { if (!document.hidden && (inflight.current === 0 || Date.now() - inflightAt.current > 12000)) load(); }, 8000);
     return () => { alive.current = false; window.clearInterval(timer); };
   }, [load]);
 

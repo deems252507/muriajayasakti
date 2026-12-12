@@ -76,7 +76,7 @@ export function ItemComments({ kind, refId, label, locate, onClose, onChanged }:
   }
   useEffect(() => {
     load();
-    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 8000);
+    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 20000);
     return () => window.clearInterval(timer);
   }, [kind, refId]);
 

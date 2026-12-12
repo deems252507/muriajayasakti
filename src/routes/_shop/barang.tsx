@@ -156,8 +156,8 @@ function BarangPage() {
   useEffect(() => {
     if (!pageReady) return;
     load(page);
-    // Segarkan otomatis tiap 20 detik, hanya saat tab terlihat. Saat tab kembali dibuka, langsung disegarkan (onFocus).
-    const timer = setInterval(() => { if (!importingRef.current && !document.hidden) load(page); }, 20000);
+    // Segarkan otomatis tiap 60 detik, hanya saat tab terlihat. Saat tab kembali dibuka, langsung disegarkan (onFocus).
+    const timer = setInterval(() => { if (!importingRef.current && !document.hidden) load(page); }, 60000);
     const onFocus = () => { if (!importingRef.current) load(page); };
     window.addEventListener("focus", onFocus);
     return () => {

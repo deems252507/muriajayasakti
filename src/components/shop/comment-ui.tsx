@@ -95,7 +95,7 @@ export function useCommentMarks(kind: string, refs: Array<string | number>) {
         .catch(() => undefined);
     };
     run();
-    const timer = window.setInterval(() => { if (!document.hidden) run(); }, 20000);
+    const timer = window.setInterval(() => { if (!document.hidden) run(); }, 40000);
     window.addEventListener("mjs-comment-changed", run);
     window.addEventListener("focus", run);
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener("mjs-comment-changed", run); window.removeEventListener("focus", run); };

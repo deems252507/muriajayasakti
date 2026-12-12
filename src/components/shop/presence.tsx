@@ -154,7 +154,7 @@ export function PresenceButton({ meUsername, meRole }: { meUsername: string; meR
 
   useEffect(() => {
     beat();
-    const timer = window.setInterval(beat, 20000);
+    const timer = window.setInterval(beat, 30000);
     document.addEventListener("visibilitychange", beat);
     window.addEventListener("focus", beat);
     return () => {

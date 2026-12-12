@@ -185,7 +185,7 @@ function GroupNotes({ groupId }: { groupId: number }) {
     setNotes(null);
     setDraft(null);
     load();
-    const timer = window.setInterval(() => { if (!document.hidden && !draftOpen.current) load(); }, 10000);
+    const timer = window.setInterval(() => { if (!document.hidden && !draftOpen.current) load(); }, 20000);
     return () => window.clearInterval(timer);
   }, [groupId]);
 
@@ -296,7 +296,7 @@ function GroupPhotos({ groupId, moderator = false }: { groupId: number; moderato
     setSelecting(false);
     setPicked([]);
     load();
-    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 10000);
+    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 20000);
     return () => window.clearInterval(timer);
   }, [groupId]);
 

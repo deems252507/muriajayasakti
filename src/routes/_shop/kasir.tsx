@@ -108,7 +108,7 @@ function KasirPage() {
       });
     }
     loadShifts();
-    const timer = setInterval(() => { if (!document.hidden) loadShifts(); }, 20000);
+    const timer = setInterval(() => { if (!document.hidden) loadShifts(); }, 45000);
     const onVisible = () => { if (!document.hidden) loadShifts(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
