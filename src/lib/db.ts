@@ -69,8 +69,35 @@ const identity = (v: string) => v;
 
 type Run = <T>(text: string, params: unknown[]) => Promise<T[]>;
 
+/**
+ * Pengukur ukuran data (opsional, MATI secara bawaan). Isi environment variable MJS_XFER_LOG=1 lalu deploy ulang:
+ * setiap query mencetak satu baris log JSON {xfer:1, b:<perkiraan byte hasil>, n:<jumlah baris>, ms, q:<awal SQL>}.
+ * Ringkas dengan: node scripts/xfer-summary.mjs < log.txt. Byte dihitung dari JSON hasil query (perkiraan, bukan angka
+ * resmi Neon). Tanpa variabel itu tidak ada tambahan kerja sama sekali.
+ */
+const xferLog = typeof process !== "undefined" && process.env.MJS_XFER_LOG === "1";
+
+function measured(run: Run): Run {
+  if (!xferLog) return run;
+  return async <T>(text: string, params: unknown[]) => {
+    const started = Date.now();
+    const rows = await run<T>(text, params);
+    let bytes = 0;
+    try {
+      bytes = Buffer.byteLength(JSON.stringify(rows));
+    } catch {
+      /* abaikan: hanya untuk pengukuran */
+    }
+    console.log(
+      JSON.stringify({ xfer: 1, b: bytes, n: rows.length, ms: Date.now() - started, q: text.replace(/\s+/g, " ").trim().slice(0, 160) }),
+    );
+    return rows;
+  };
+}
+
 /** Wrap a query runner in the tagged-template + `.query()` `Sql` surface. */
-function toSql(run: Run): Sql {
+function toSql(rawRun: Run): Sql {
+  const run = measured(rawRun);
   const sql = (async <T = Record<string, unknown>>(
     strings: TemplateStringsArray,
     ...values: unknown[]

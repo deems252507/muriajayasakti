@@ -145,7 +145,7 @@ function KasirPage() {
   }, [q, searchTick, kategori, merek]);
   // Pilihan merek mengikuti kategori dan kata cari (cari part number -> hanya merek barang itu).
   useEffect(() => {
-    const timer = setTimeout(() => void listFilterBarang({ data: { kategori, q } }).then((res) => { opsiSiap.current = true; setOpsi(res); }).catch(() => undefined), 160);
+    const timer = setTimeout(() => void listFilterBarang({ data: { kategori, q } }).then((res) => { opsiSiap.current = true; setOpsi(res); }).catch(() => undefined), 400);
     return () => clearTimeout(timer);
   }, [kategori, q]);
   // Merek terpilih yang tidak ada lagi di hasil pencarian dibuang dari pilihan.

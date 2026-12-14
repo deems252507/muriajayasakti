@@ -304,7 +304,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
           setMerek((prev) => { const next = prev.filter((m) => ada.has(m.toLowerCase())); return next.length === prev.length ? prev : next; });
         })
         .catch(() => undefined);
-    }, 250);
+    }, 400);
     return () => { alive = false; window.clearTimeout(timer); };
   }, [item, picked, kategori, q]);
 

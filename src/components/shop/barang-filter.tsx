@@ -16,7 +16,7 @@ export function useBarangFilter(q: string, enabled = true) {
 
   useEffect(() => {
     if (!enabled) return;
-    const timer = setTimeout(() => void listFilterBarang({ data: { kategori, q } }).then((res) => { siap.current = true; setOpsi(res); }).catch(() => undefined), 160);
+    const timer = setTimeout(() => void listFilterBarang({ data: { kategori, q } }).then((res) => { siap.current = true; setOpsi(res); }).catch(() => undefined), 400);
     return () => clearTimeout(timer);
   }, [enabled, kategori, q]);
 

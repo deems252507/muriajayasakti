@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, setCookie } from "@tanstack/react-start/server";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { getSql } from "@/lib/db";
+import { kategoriList, merekOptions } from "@/lib/shop/opts-cache.server";
 import { formatQtyPack, hasAltUnit, packFromName, toBaseQty } from "@/lib/shop/format";
 import { cleanLabelOptions } from "@/lib/shop/label-settings";
 import type { Bank, GudangConfirmResult, GudangDraftEntry, GudangItem, GudangLog, GudangOpnameItem, GudangOpnameRecent, GudangOpnameSummary, GudangPickItem, OpnameConfirmResult, OpnameDraftItem, OpnameItem, OpnameLog, OpnameSaveResult, OpnameSummary, Pajak, Partner, Product, Role, Shift, Staff } from "@/lib/shop/types";
@@ -921,36 +922,41 @@ export async function listProducts(data: any) {
        from products ${clause} order by ${order}${rel && !order.includes(rel) ? `, ${rel}` : ""}, lower(part_number) asc limit ${perPage} offset ${offset}`,
       rowParams,
     );
-    const cats = await db.query<{ kategori: string }>(
-      `select kategori from (
-         select distinct btrim(kategori) as kategori
-         from products
-         where btrim(kategori) <> ''
-       ) cats
-       order by lower(kategori)`,
-    );
+    // Daftar kategori/merek tanpa filter lain dipakai berulang (tiap polling, fokus, ganti halaman): diambil dari cache
+    // yang selalu dicek ke sidik jari tabel products, jadi berubah segera setelah barang ditambah/diubah/dihapus.
+    const cats = await kategoriList(db, "lower");
     // Pilihan merek mengikuti hasil pencarian/filter saat ini (mis. cari "90311-T0011" -> hanya merek barang itu).
-    const optClause = optWhere.length ? `and ${optWhere.join(" and ")}` : "";
-    const mereksAll = await db.query<{ merek: string }>(
-      `select merek from (
-         select distinct btrim(merek) as merek
-         from products
-         where btrim(coalesce(merek, '')) <> '' ${optClause}
-       ) m
-       order by lower(merek)`,
-      optParams,
-    );
-    const [tanpa] = await db.query<{ n: number }>(
-      `select count(*)::int as n from products where btrim(coalesce(merek, '')) = '' ${optClause}`,
-      optParams,
-    );
+    let mereksOut: string[];
+    let adaTanpaMerek: boolean;
+    if (optWhere.length === (categories.length ? 1 : 0)) {
+      const opt = await merekOptions(db, categories);
+      mereksOut = opt.mereks.slice();
+      adaTanpaMerek = opt.adaTanpaMerek;
+    } else {
+      const optClause = optWhere.length ? `and ${optWhere.join(" and ")}` : "";
+      const mereksAll = await db.query<{ merek: string }>(
+        `select merek from (
+           select distinct btrim(merek) as merek
+           from products
+           where btrim(coalesce(merek, '')) <> '' ${optClause}
+         ) m
+         order by lower(merek)`,
+        optParams,
+      );
+      const [tanpa] = await db.query<{ n: number }>(
+        `select count(*)::int as n from products where btrim(coalesce(merek, '')) = '' ${optClause}`,
+        optParams,
+      );
+      mereksOut = mereksAll.map((row) => row.merek);
+      adaTanpaMerek = Number(tanpa?.n ?? 0) > 0;
+    }
     return {
       total: Number(countRow?.n ?? 0),
       page: data.page,
       perPage,
-      categories: cats.map((row) => row.kategori),
-      mereks: mereksAll.map((row) => row.merek),
-      adaTanpaMerek: Number(tanpa?.n ?? 0) > 0,
+      categories: cats.slice(),
+      mereks: mereksOut,
+      adaTanpaMerek,
       // Staf (pengecek barang) tidak boleh melihat harga beli.
       items: rows.map((row) => {
         const item = mapProduct(row as Record<string, unknown>);
@@ -1317,9 +1323,7 @@ export async function gudangFilterBarang(data: any) {
 async function barangFilterOptions(data: any) {
   const db = await sql();
   const categories: string[] = Array.isArray(data?.kategori) ? data.kategori.map((v: unknown) => String(v).trim().toLowerCase()).filter(Boolean) : [];
-  const cats = await db.query<{ kategori: string }>(
-    `select distinct btrim(kategori) as kategori from products where btrim(coalesce(kategori, '')) <> '' order by 1`,
-  );
+  const cats = await kategoriList(db, "plain");
   // Pilihan merek mengikuti kategori DAN kata cari (sama seperti pencarian barang), supaya hanya merek yang ada di hasil yang tampil.
   const optParams: unknown[] = [];
   const optWhere: string[] = [];
@@ -1334,6 +1338,11 @@ async function barangFilterOptions(data: any) {
     optWhere.push(`lower(btrim(kategori)) = any($${optParams.length}::text[])`);
   }
   const optClause = optWhere.length ? `and ${optWhere.join(" and ")}` : "";
+  // Tanpa kata cari dan tanpa filter lain (kosong atau hanya kategori): daftar merek dari cache yang dicek ke sidik jari tabel.
+  if (optWhere.length === (categories.length ? 1 : 0)) {
+    const opt = await merekOptions(db, categories);
+    return { categories: cats.slice(), mereks: opt.mereks.slice(), adaTanpaMerek: opt.adaTanpaMerek };
+  }
   const mereksAll = await db.query<{ merek: string }>(
     `select merek from (select distinct btrim(merek) as merek from products where btrim(coalesce(merek, '')) <> '' ${optClause}) m order by lower(merek)`,
     optParams,
@@ -1343,7 +1352,7 @@ async function barangFilterOptions(data: any) {
     optParams,
   );
   return {
-    categories: cats.map((row) => String(row.kategori ?? "")).filter(Boolean),
+    categories: cats.slice(),
     mereks: mereksAll.map((row) => row.merek),
     adaTanpaMerek: Number(tanpa?.n ?? 0) > 0,
   };
@@ -1352,10 +1361,7 @@ async function barangFilterOptions(data: any) {
 export async function listKategoriBarang() {
   await requireStaff();
   const db = await sql();
-  const rows = await db.query<{ kategori: string }>(
-    `select distinct btrim(kategori) as kategori from products where btrim(coalesce(kategori, '')) <> '' order by 1`,
-  );
-  return rows.map((row) => String(row.kategori ?? "")).filter(Boolean);
+  return (await kategoriList(db, "plain")).slice();
 }
 
 export async function saveShopProfile(data: any) {
@@ -5250,9 +5256,7 @@ export async function opnameList(data: {
     `select t.* from (${OPNAME_BASE}) t ${clause} order by ${OPNAME_ORDER} limit ${perPage} offset ${(page - 1) * perPage}`,
     params,
   );
-  const cats = await db.query<{ kategori: string }>(
-    `select distinct btrim(kategori) as kategori from products where btrim(kategori) <> '' order by 1`,
-  );
+  const cats = (await kategoriList(db, "plain")).map((kategori) => ({ kategori }));
   // Pilihan merek = merek yang ada di hasil saat ini (kata cari, kategori, status), tanpa filter merek itu sendiri.
   const optParams: unknown[] = [];
   const optWhere = opnameWhere({ ...data, merek: [] }, optParams);
