@@ -2227,7 +2227,7 @@ export async function listSupplierReceipts(data: any) {
       coalesce((select json_agg(json_build_object(
         'productId', l.product_id, 'nama', pr.nama, 'partNumber', pr.part_number, 'kategori', pr.kategori,
         'merek', pr.merek, 'kodePajak', pr.kode_pajak, 'partNumbersAlt', pr.part_numbers_alt,
-        'qty', l.qty, 'satuan', l.satuan, 'qtyDasar', l.qty_dasar, 'hargaBeli', l.harga_beli, 'diskonPersen', l.diskon_persen, 'diskonRp', l.diskon_rp, 'jumlah', l.jumlah, 'hargaNetto', l.harga_netto, 'satuanDasar', pr.satuan,
+        'qty', l.qty, 'satuan', l.satuan, 'qtyDasar', l.qty_dasar, 'hargaBeli', l.harga_beli, 'diskonPersen', l.diskon_persen, 'diskonRp', l.diskon_rp, 'jumlah', l.jumlah, 'hargaNetto', l.harga_netto, 'satuanDasar', pr.satuan, 'keGudang', l.ke_gudang, 'selisih', l.selisih,
         'returQtyDasar', coalesce((select sum(x.qty_dasar) from supplier_return_lines x where x.receipt_line_id = l.id), 0)::int,
         'returNilai', coalesce((select sum(x.harga_beli * x.qty) from supplier_return_lines x where x.receipt_line_id = l.id), 0)
       ) order by l.id) from supplier_receipt_lines l join products pr on pr.id = l.product_id where l.receipt_id = r.id), '[]'::json) as items

@@ -239,12 +239,13 @@ export function draftRoutes(): string[] {
   };
   const out: string[] = [];
   if (filled("kas:form:kasAwal") || filled("kas:form:counted") || filled("kas:form:jumlah") || filled("kas:form:keluarJumlah") || filled("kas:form:ket") || filled("kas:form:keluarKet")) out.push("/kas");
-  if (filled("retur-jual:form:lines") || filled("retur-jual:form:exchange")) out.push("/retur");
+  // Memuat nota saja (semua jumlah 0) belum dianggap draf.
+  if ((readPersisted<Array<{ qty: number }>>("retur-jual:form:lines") ?? []).some((x) => x.qty > 0) || filled("retur-jual:form:exchange")) out.push("/retur");
   if (has("riwayat:form:manual") || has("riwayat:form:sale") || listDrafts("riwayat:draft:").length > 0) out.push("/riwayat");
   if (has("bon:form:edit") || listDrafts("bon:draft:").length > 0) out.push("/bon");
   if (listDrafts("alokasi:draft:").length > 0) out.push("/alokasi");
   if (listDrafts("gudang:draft:").length > 0) out.push("/gudang");
-  if (filled("pemasok:form:items") || filled("pemasok:form:invoiceNo") || filled("retur:form:items")) out.push("/pemasok");
+  if (filled("pemasok:form:items") || filled("pemasok:form:invoiceNo") || (readPersisted<Array<{ qty: number }>>("retur:form:items") ?? []).some((x) => x.qty > 0)) out.push("/pemasok");
   if (filled("manual:items")) out.push("/manual");
   if (filled("kasir:cart") || listDrafts("kasir:draft:").length > 0) out.push("/kasir");
   if (named("barang:form:data") && readPersisted<boolean>("barang:form:open") !== true && isBarangDraft(readPersisted<Record<string, unknown>>("barang:form:data") ?? {}, readPersisted<boolean>("barang:form:useDus") === true, readPersisted<string>("barang:form:base") ?? "")) out.push("/barang");

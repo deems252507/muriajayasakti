@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowRightLeft, Search, Store, Warehouse, X } from "luci
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
+import { closeWithDraft, DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
 import { KategoriPicker } from "@/components/shop/opname-kategori";
 import { Field, MarkWords, PrimaryButton, inputClass } from "@/components/shop/shell";
 import { gudangEdit, gudangFilterBarang, gudangPindah, gudangSearchMaster, gudangSetor, gudangSesuaikan, gudangTambah, listKategoriBarang } from "@/lib/shop/api";
@@ -358,8 +358,10 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
   }
 
   const title = item ? "Tambah stok gudang" : "Tambah barang ke gudang";
+  const tutup = () => void closeWithDraft([draft], onClose);
+
   return (
-    <Modal title={title} onClose={onClose} sheet xl={!picked}>
+    <Modal title={title} onClose={tutup} sheet xl={!picked}>
       {!picked ? (
         <div>
           <p className="mb-3 text-sm text-slate-600">Pilih barang dari Daftar Sparepart. Barang yang belum ada di sana ditambahkan dulu di Daftar Sparepart.</p>
@@ -430,7 +432,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
             ) : null}
           </div>
           <div className="mt-4 flex justify-end">
-            <button type="button" onClick={onClose} className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 sm:h-11 sm:w-auto">
+            <button type="button" onClick={tutup} className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 sm:h-11 sm:w-auto">
               Batal
             </button>
           </div>
@@ -455,7 +457,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
             </Field>
           </div>
           <ErrorLine text={error} />
-          <Actions onClose={onClose} busy={busy} label="Simpan" />
+          <Actions onClose={tutup} busy={busy} label="Simpan" />
         </form>
       )}
     </Modal>
@@ -511,8 +513,10 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
       ? { judul: "Stok Toko Hampir Habis", box: "border-amber-200 bg-amber-50", teks: "text-amber-900", ikon: "text-amber-600", pesan: `Gudang masih memiliki ${fmt(item.stokGudang, item)}. Segera pindahkan.` }
       : { judul: "Siap Dipindahkan", box: "border-slate-200 bg-slate-50", teks: "text-slate-800", ikon: "text-slate-500", pesan: `Gudang memiliki ${fmt(item.stokGudang, item)}.` };
 
+  const tutup = () => void closeWithDraft([draft], onClose);
+
   return (
-    <Modal title={ajukan ? "Ajukan Pindah Stok ke Toko" : "Pindahkan Stok ke Toko"} wide onClose={onClose} hero={{ icon: <ArrowRightLeft className="size-6" />, subtitle: ajukan ? "Permintaan dikirim ke Admin. Stok berpindah setelah disetujui." : "Atur jumlah barang yang akan dipindahkan dari Gudang ke Toko" }}>
+    <Modal title={ajukan ? "Ajukan Pindah Stok ke Toko" : "Pindahkan Stok ke Toko"} wide onClose={tutup} hero={{ icon: <ArrowRightLeft className="size-6" />, subtitle: ajukan ? "Permintaan dikirim ke Admin. Stok berpindah setelah disetujui." : "Atur jumlah barang yang akan dipindahkan dari Gudang ke Toko" }}>
       <form onSubmit={(event) => void submit(event)}>
         <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="rounded-xl border border-slate-200 bg-white p-3">
@@ -582,11 +586,11 @@ export function AmbilDialog({ item, onClose, onDone, initialQty }: { item: Gudan
 
         {ajukan ? <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Stok belum berubah sampai Admin menyetujui. Admin akan mendapat notifikasi dan Anda diberi tahu hasilnya.</p> : null}
         <ErrorLine text={error} />
-        <button type="button" onClick={() => { onClose(); void navigate({ to: "/gudang", search: { tab: "perlu" } }); }} className="mt-3 text-xs font-bold text-blue-700 underline-offset-2 hover:underline">
+        <button type="button" onClick={() => { void closeWithDraft([draft], () => { onClose(); void navigate({ to: "/gudang", search: { tab: "perlu" } }); }); }} className="mt-3 text-xs font-bold text-blue-700 underline-offset-2 hover:underline">
           Lihat semua yang perlu diambil
         </button>
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50">
+          <button type="button" onClick={tutup} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50">
             <X className="size-4" aria-hidden />Batal
           </button>
           <PrimaryButton type="submit" disabled={busy || melebihi || (qty !== "" && !valid)}>
@@ -642,8 +646,10 @@ export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClo
     }
   }
 
+  const tutup = () => void closeWithDraft([draft], onClose);
+
   return (
-    <Modal title="Simpan ke gudang" onClose={onClose}>
+    <Modal title="Simpan ke gudang" onClose={tutup}>
       <form onSubmit={(event) => void submit(event)}>
         <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="rounded-xl border border-slate-200 bg-white p-3">
@@ -674,7 +680,7 @@ export function SetorDialog({ item, onClose, onDone }: { item: GudangItem; onClo
           </Field>
         </div>
         <ErrorLine text={error} />
-        <Actions onClose={onClose} busy={busy} label="Simpan ke gudang" />
+        <Actions onClose={tutup} busy={busy} label="Simpan ke gudang" />
       </form>
     </Modal>
   );
@@ -709,8 +715,10 @@ export function SesuaikanDialog({ item, onClose, onDone }: { item: GudangItem; o
     }
   }
 
+  const tutup = () => void closeWithDraft([draft], onClose);
+
   return (
-    <Modal title="Sesuaikan stok gudang" onClose={onClose}>
+    <Modal title="Sesuaikan stok gudang" onClose={tutup}>
       <form onSubmit={(event) => void submit(event)}>
         <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="rounded-xl border border-slate-200 bg-white p-3">
@@ -726,7 +734,7 @@ export function SesuaikanDialog({ item, onClose, onDone }: { item: GudangItem; o
           </Field>
         </div>
         <ErrorLine text={error} />
-        <Actions onClose={onClose} busy={busy} label="Sesuaikan" />
+        <Actions onClose={tutup} busy={busy} label="Sesuaikan" />
       </form>
     </Modal>
   );
@@ -761,8 +769,10 @@ export function EditLogDialog({ log, onClose, onDone }: { log: GudangLog; onClos
     }
   }
 
+  const tutup = () => void closeWithDraft([draft], onClose);
+
   return (
-    <Modal title="Edit catatan gudang" onClose={onClose}>
+    <Modal title="Edit catatan gudang" onClose={tutup}>
       <form onSubmit={(event) => void submit(event)}>
         <DraftBar className="mb-3" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
         <div className="rounded-xl border border-slate-200 bg-white p-3">
@@ -785,7 +795,7 @@ export function EditLogDialog({ log, onClose, onDone }: { log: GudangLog; onClos
           </Field>
         </div>
         <ErrorLine text={error} />
-        <Actions onClose={onClose} busy={busy} label="Simpan perubahan" />
+        <Actions onClose={tutup} busy={busy} label="Simpan perubahan" />
       </form>
     </Modal>
   );

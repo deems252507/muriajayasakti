@@ -1,5 +1,5 @@
 import { AksiDraf, FilterStatus, labelDraf, useDraf } from "@/components/shop/draf";
-import { confirmDialog } from "@/lib/confirm";
+import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useClampPage, usePersistedState } from "@/lib/persist";
@@ -81,6 +81,11 @@ function pickSource(line: ReturnableLine, base: number): "toko" | "gudang" {
 function newDraft(line: ReturnableLine, qty: number): Draft {
   const satuan = line.sisa >= line.factor ? line.satuan : line.satuanDasar;
   return { line, qty, satuan, dari: pickSource(line, Math.max(1, qty) * unitFactor(line, satuan)), alasan: "" };
+}
+
+/** Sidik jari isian retur yang benar-benar diketik: keterangan, tanggal, dan barang yang jumlah/alasannya diisi. */
+function sidikRetur(f: { notes: string; returnedAt: string; items: Draft[] }) {
+  return JSON.stringify([f.notes.trim(), f.returnedAt, f.items.filter((x) => x.qty > 0 || x.alasan.trim()).map((x) => [x.line.lineId, x.qty, x.satuan, x.dari, x.alasan])]);
 }
 
 /** Tampilan surat retur (hanya untuk dilihat; Cetak membuat dokumen yang diserahkan ke pemasok). */
@@ -197,6 +202,8 @@ function ReturPemasokPage() {
   const [items, setItems, draftReady] = usePersistedState<Draft[]>("retur:form:items", []);
   const [fullLines, setFullLines] = usePersistedState<ReturnableLine[]>("retur:form:fullLines", []);
   const canEdit = me.role === "Admin";
+  // Sidik jari draf yang sedang dibuka. Kosong = retur baru.
+  const [formBase, setFormBase] = usePersistedState("retur:form:base", "");
 
   function load(nextPage = page) {
     void listSupplierReturns({ data: { q, supplierIds, start, end, page: nextPage } })
@@ -259,11 +266,14 @@ function ReturPemasokPage() {
     if (!hasDraft) { resetForm(); pickFaktur(fakturParam, true); }
     setOpen(true);
     void navigate({ to: "/retur-pemasok", search: {}, replace: true });
-  }, [fakturParam]);
+    // draftReady ikut dipantau: saat halaman baru dibuka, isian tersimpan belum terbaca.
+  }, [fakturParam, draftReady]);
 
-  const hasDraft = !!formSupplierId || !!chosen || items.length > 0 || !!notes.trim();
+  // Memilih pemasok / faktur saja belum dianggap draf; harus ada yang diisi atau diubah.
+  const hasDraft = formBase ? sidikRetur({ notes, returnedAt, items }) !== formBase : !!notes.trim() || items.some((x) => x.qty > 0 || !!x.alasan.trim());
 
   function resetForm() {
+    setFormBase("");
     setFormSupplierId("");
     setReturnedAt(todayInput());
     setNotes("");
@@ -278,11 +288,26 @@ function ReturPemasokPage() {
 
   const draf = useDraf({
     jenis: "retur-pemasok", isi: { formSupplierId, returnedAt, notes, chosen, items, fullLines }, ada: items.some((x) => x.qty > 0),
-    pasang: (d) => { setFormSupplierId(d.formSupplierId); setReturnedAt(d.returnedAt); setNotes(d.notes); setChosen(d.chosen); setItems(d.items); setFullLines(d.fullLines); setOpen(true); },
+    pasang: (d) => { setFormSupplierId(d.formSupplierId); setReturnedAt(d.returnedAt); setNotes(d.notes); setChosen(d.chosen); setItems(d.items); setFullLines(d.fullLines); setFormBase(sidikRetur(d)); setOpen(true); },
     kosong: () => { resetForm(); setOpen(false); },
     judul: (d) => `${d.chosen?.supplierName} · faktur ${d.chosen?.invoiceNo}`,
     baris: (d) => d.items.filter((x) => x.qty > 0).map((x) => `${x.qty} ${x.satuan} × ${(x.line as any).nama ?? ""}`),
   });
+
+  async function tutupForm() {
+    if (hasDraft) {
+      const aksi = await askDraft("Retur ini belum disimpan.");
+      if (!aksi) return;
+      if (aksi === "simpan") {
+        // Sudah ada jumlah: jadi baris Draf di daftar. Belum ada: cukup disimpan di perangkat ini.
+        if (items.some((x) => x.qty > 0)) return void draf.simpan();
+        setOpen(false);
+        return;
+      }
+    }
+    setOpen(false);
+    resetForm();
+  }
 
   const [status, setStatus] = usePersistedState("retur:status", "semua");
   const cari = q.trim().toLowerCase();
@@ -542,7 +567,7 @@ function ReturPemasokPage() {
                 <h3 className="text-lg font-extrabold sm:text-xl">Retur Barang ke Pemasok</h3>
                 <p className="text-xs text-muted sm:text-sm">Pilih pemasok, pilih faktur pembeliannya, lalu isi jumlah barang yang diretur. Satu surat retur untuk satu faktur.</p>
               </div>
-              <button className="h-11 shrink-0 rounded-lg border border-line px-4 text-sm font-medium" onClick={() => setOpen(false)}>Tutup</button>
+              <button className="h-11 shrink-0 rounded-lg border border-line px-4 text-sm font-medium" onClick={() => void tutupForm()}>Tutup</button>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
@@ -727,7 +752,7 @@ function ReturPemasokPage() {
                 {chosen ? <span className="ml-0 block text-xs text-slate-600 sm:ml-3 sm:inline">dari faktur <b className="font-mono">{chosen.invoiceNo}</b></span> : null}
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-                <button className="h-12 rounded-lg border border-line px-5" onClick={() => setOpen(false)}>Batal</button>
+                <button className="h-12 rounded-lg border border-line px-5" onClick={() => void tutupForm()}>Batal</button>
                 {draf.tombol}
                 <PrimaryButton disabled={busy || !chosen || filled.length === 0 || hasProblem} onClick={save}>{busy ? "Menyimpan..." : "Simpan Retur"}</PrimaryButton>
               </div>

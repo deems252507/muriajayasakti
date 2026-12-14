@@ -1,7 +1,7 @@
 import { DrafRiwayat } from "@/components/shop/draf-riwayat";
 import { NumberPager } from "@/components/shop/page-ui";
 import { EmptyState, TableSkeleton } from "@/components/shop/states";
-import { confirmDialog } from "@/lib/confirm";
+import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -134,11 +134,17 @@ function RiwayatPage() {
     if (editing) void openEditor(editing);
   }, [editingReady]);
 
-  /** Tutup editor lewat Batal/Esc: isian tetap tersimpan sebagai draf. */
-  function tutupEditor(kind: "sale" | "manual") {
-    const kept = kind === "sale" ? saleD.close() : manualD.close();
+  /** Tutup editor lewat Batal. Tanya dulu hanya kalau ada yang diubah. */
+  async function tutupEditor(kind: "sale" | "manual") {
+    const editor = kind === "sale" ? saleD : manualD;
+    if (editor.dirty()) {
+      const aksi = await askDraft("Perubahan pada nota ini belum disimpan.");
+      if (!aksi) return;
+      if (aksi === "buang") { editor.done(); setEditing(""); return; }
+      toast.info("Perubahan disimpan sebagai draf", { description: "Buka lagi nota ini (atau klik Lanjutkan di atas daftar) untuk melanjutkan." });
+    }
+    editor.close();
     setEditing("");
-    if (kept) toast.info("Perubahan disimpan sebagai draf", { description: "Buka lagi nota ini (atau klik Lanjutkan di atas daftar) untuk melanjutkan." });
   }
   /** Berhasil disimpan ke server. */
   function selesaiEditor(kind: "sale" | "manual") {

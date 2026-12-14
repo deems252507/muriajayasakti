@@ -2,7 +2,7 @@ import { AlertTriangle, Check, Info, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorLine, ItemIdentity, Modal, QtyField, baseOf, defaultUnit, fmt } from "@/components/shop/gudang-dialogs";
-import { DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
+import { closeWithDraft, DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
 import { HargaJualEditor } from "@/components/shop/opname-harga";
 import { waktuText } from "@/components/shop/opname-ui";
 import { Field, inputClass } from "@/components/shop/shell";
@@ -144,8 +144,10 @@ export function GudangHitungDialog({
     if (retry) await confirmTotal(true);
   }
 
+  const tutup = () => void closeWithDraft([draft], onClose);
+
   return (
-    <Modal title="Hitung stok gudang" onClose={onClose}>
+    <Modal title="Hitung stok gudang" onClose={tutup}>
       <div className="rounded-xl border border-slate-200 bg-white p-3">
         <ItemIdentity item={item} />
         {data ? <HargaJualEditor productId={item.productId} item={data.item} canEdit={admin} className="mt-2" onSaved={() => { void load(); onChanged(); }} /> : null}
@@ -241,7 +243,7 @@ export function GudangHitungDialog({
             <Check className="size-5" /> Konfirmasi Total{drafts.length ? ` (${fmt(total, item)})` : ""}
           </button>
         ) : null}
-        <button type="button" onClick={onClose} className="h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700">
+        <button type="button" onClick={tutup} className="h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700">
           Tutup
         </button>
       </div>

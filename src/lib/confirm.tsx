@@ -9,13 +9,17 @@ export interface ConfirmOptions {
   cancelText?: string;
   /** Tombol merah untuk aksi yang menghapus. Bawaan: otomatis jika pesan diawali "Hapus" / "Kosongkan". */
   danger?: boolean;
+  /** Tombol ketiga (opsional), dipakai dialog "Simpan draf / Buang". */
+  altText?: string;
 }
 
 interface ConfirmRequest extends ConfirmOptions {
   id: number;
   message: string;
-  resolve: (ok: boolean) => void;
+  resolve: (ok: Answer) => void;
 }
+
+type Answer = boolean | "alt";
 
 let seq = 0;
 const queue: ConfirmRequest[] = [];
@@ -31,7 +35,7 @@ function showNext() {
   emit();
 }
 
-function settle(ok: boolean) {
+function settle(ok: Answer) {
   const request = current;
   if (!request) return;
   request.resolve(ok);
@@ -52,7 +56,24 @@ function subscribe(listener: () => void) {
 export function confirmDialog(message: string, options: ConfirmOptions = {}): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
   return new Promise<boolean>((resolve) => {
-    queue.push({ id: ++seq, message, ...options, resolve });
+    queue.push({ id: ++seq, message, ...options, resolve: (ok) => resolve(ok === true) });
+    if (!current) showNext();
+  });
+}
+
+let asking = false;
+/**
+ * Dipakai saat menutup form yang isinya SUDAH diubah. Hasil: "simpan" (jadikan draf), "buang", atau
+ * null (kembali mengisi: tombol Batal, Esc, atau klik di luar kotak).
+ */
+export function askDraft(message: string): Promise<"simpan" | "buang" | null> {
+  if (typeof window === "undefined" || asking) return Promise.resolve(null);
+  asking = true;
+  return new Promise((resolve) => {
+    queue.push({
+      id: ++seq, message, title: "Simpan sebagai draf?", confirmText: "Simpan draf", altText: "Buang", cancelText: "Batal", danger: false,
+      resolve: (ok) => { asking = false; resolve(ok === true ? "simpan" : ok === "alt" ? "buang" : null); },
+    });
     if (!current) showNext();
   });
 }
@@ -71,13 +92,15 @@ function ConfirmView({ request }: { request: ConfirmRequest }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation(); // jangan sampai Esc ikut menutup dialog di belakangnya
         settle(false);
         return;
       }
-      // Tab hanya berputar di antara dua tombol
+      // Tab hanya berputar di antara tombol-tombol dialog
       if (e.key === "Tab") {
-        const first = cancelRef.current;
-        const last = confirmRef.current;
+        const buttons = Array.from(cancelRef.current?.parentElement?.querySelectorAll("button") ?? []);
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
         if (!first || !last) return;
         if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
@@ -119,6 +142,15 @@ function ConfirmView({ request }: { request: ConfirmRequest }) {
           >
             {cancelText}
           </button>
+          {request.altText ? (
+            <button
+              type="button"
+              className="h-10 rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50"
+              onClick={() => settle("alt")}
+            >
+              {request.altText}
+            </button>
+          ) : null}
           <button
             ref={confirmRef}
             type="button"

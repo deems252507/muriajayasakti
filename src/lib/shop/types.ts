@@ -99,6 +99,9 @@ export type SupplierReceiptItem = {
   partNumbersAlt?: string;
   /** Satuan dasar barang (mis. Pcs); dipakai menampilkan jumlah retur bila satuan faktur lebih besar (Dus). */
   satuanDasar?: string;
+  /** Alokasi (satuan dasar): ke gudang dan kurang/rusak; sisanya di toko. */
+  keGudang?: number;
+  selisih?: number;
   /** Jumlah (satuan dasar) baris faktur ini yang sudah diretur ke pemasok. */
   returQtyDasar?: number;
   /** Nilai rupiah retur untuk baris ini. */

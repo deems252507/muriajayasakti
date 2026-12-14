@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { PageBar } from "@/components/shop/page-bar";
 import { StatusBadge } from "@/components/shop/alokasi-badge";
 import { Panel, inputClass } from "@/components/shop/shell";
-import { confirmDialog } from "@/lib/confirm";
+import { askDraft, confirmDialog } from "@/lib/confirm";
 import { alokasiGet, alokasiList, alokasiReview, alokasiSave, deleteSupplierReceipt } from "@/lib/shop/api";
 import { when, tglPendek } from "@/lib/shop/format";
 import { printBeritaAcaraSelisih, printSuratMutasi } from "@/lib/shop/print";
@@ -246,7 +246,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
   const [busy, setBusy] = useState(false);
 
   // Draf isian per faktur disimpan otomatis di perangkat (bertahan walau dialog ditutup, halaman dimuat ulang, atau mati lampu).
-  // Draf dihapus hanya setelah disimpan/disetujui/dihapus, atau lewat tombol "Buang draf". Tombol Tutup TIDAK membuangnya.
+  // Draf dihapus hanya setelah disimpan/disetujui/dihapus, atau lewat tombol "Buang draf". Tombol Tutup bertanya dulu: simpan draf atau buang.
   const [restoredAt, setRestoredAt] = useState<number | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const draftKey = `alokasi:draft:${id}`;
@@ -289,8 +289,13 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
     else { writePersisted(draftKey, now); setSavedAt(Date.now()); }
   }, [d, vals, sel, selNote, catatan, reviewNote]);
 
-  /** Tutup dialog. Isian yang belum disimpan tetap aman sebagai draf. */
-  function closeAndDiscard() {
+  /** Tutup dialog. Tanya "simpan draf / buang" hanya kalau isian berbeda dari data server. */
+  async function tutup() {
+    if (d && JSON.stringify(snap(vals, sel, selNote, catatan, reviewNote)) !== serverSnap.current) {
+      const aksi = await askDraft("Alokasi faktur ini belum disimpan.");
+      if (!aksi) return;
+      if (aksi === "buang") removePersisted(draftKey);
+    }
     onClose();
   }
 
@@ -450,7 +455,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
   const canEdit = Boolean(d?.canEdit);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-3" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-3" onClick={() => void tutup()}>
       <div className="flex max-h-[96vh] w-full max-w-3xl flex-col rounded-t-2xl bg-panel shadow-2xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
@@ -461,7 +466,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
           <div className="flex shrink-0 items-center gap-2">
             {d?.terlambat ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">Terlambat</span> : null}
             {d ? <StatusBadge status={d.status} /> : null}
-            <button type="button" aria-label="Tutup" onClick={closeAndDiscard} className="grid size-10 place-items-center rounded-xl border border-line bg-white"><X className="size-4" /></button>
+            <button type="button" aria-label="Tutup" onClick={() => void tutup()} className="grid size-10 place-items-center rounded-xl border border-line bg-white"><X className="size-4" /></button>
           </div>
         </div>
 
@@ -608,7 +613,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
                 {d.isAdmin ? "Simpan dan selesaikan" : "Simpan dan kirim ke Admin"}
               </button>
             ) : null}
-            {!canEdit && !canReview ? <button type="button" onClick={closeAndDiscard} className="h-12 rounded-xl border border-line bg-white px-5 text-sm font-semibold">Tutup</button> : null}
+            {!canEdit && !canReview ? <button type="button" onClick={() => void tutup()} className="h-12 rounded-xl border border-line bg-white px-5 text-sm font-semibold">Tutup</button> : null}
           </div>
         ) : null}
       </div>

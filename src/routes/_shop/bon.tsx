@@ -1,4 +1,4 @@
-import { confirmDialog } from "@/lib/confirm";
+import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -38,11 +38,16 @@ function BonPage() {
   const [partners, setPartners] = useState<Partner[]>([]);
   useEffect(() => { void listPartners().then(setPartners).catch(() => setPartners([])); }, []);
 
-  /** Tutup lewat Batal: isian tetap tersimpan sebagai draf. */
-  function closeEdit() {
-    const kept = editD.close();
+  /** Tutup lewat Batal. Tanya dulu hanya kalau ada yang diubah. */
+  async function closeEdit() {
+    if (editD.dirty()) {
+      const aksi = await askDraft("Perubahan pada bon ini belum disimpan.");
+      if (!aksi) return;
+      if (aksi === "buang") { editD.done(); setEditing(""); return; }
+      toast.info("Perubahan disimpan sebagai draf", { description: "Klik Edit pada bon ini (atau Lanjutkan di atas daftar) untuk melanjutkan." });
+    }
+    editD.close();
     setEditing("");
-    if (kept) toast.info("Perubahan disimpan sebagai draf", { description: "Klik Edit pada bon ini (atau Lanjutkan di atas daftar) untuk melanjutkan." });
   }
 
   /** fresh = abaikan draf dan mulai dari data server. */
@@ -291,7 +296,7 @@ function BonPage() {
             )}
             <p className="num mt-3 text-right text-sm font-bold">Total: {rupiah(total)}</p>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="h-11 px-3" onClick={closeEdit}>Batal</button>
+              <button type="button" className="h-11 px-3" onClick={() => void closeEdit()}>Batal</button>
               <PrimaryButton type="submit">Simpan</PrimaryButton>
             </div>
           </form>

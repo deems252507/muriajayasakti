@@ -80,7 +80,7 @@ export function useDraf<T extends object>(o: { jenis: string; isi: T; ada: boole
       ))}
     </div>
   );
-  return { tombol, daftar, cek, selesai, list, buka, hapus, cetak: (isi: T) => cetakDraf(o.judul(isi), o.baris(isi)) };
+  return { tombol, daftar, simpan, cek, selesai, list, buka, hapus, cetak: (isi: T) => cetakDraf(o.judul(isi), o.baris(isi)) };
 }
 
 export const labelDraf = <span className="inline-block rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">Draf</span>;

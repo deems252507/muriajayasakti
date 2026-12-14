@@ -1,4 +1,4 @@
-import { confirmDialog } from "@/lib/confirm";
+import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { StockTable } from "@/components/shop/stock-table";
 import { AmbilProdukDialog } from "@/components/shop/gudang-dialogs";
@@ -118,10 +118,16 @@ function BarangPage() {
     }
     setBaseJson(JSON.stringify(next)); setForm(next); setUseDus(dus); setOpen(true);
   }
-  // Batal/tutup: kalau tidak ada yang diubah, form dikosongkan lagi (bukan draf). Kalau ada perubahan, isian disimpan sebagai draf.
-  function closeForm() {
-    setOpen(false);
-    if (!hasDraft) { setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false); }
+  // Batal/tutup: tidak ada yang diubah = langsung bersih. Ada perubahan = tanya simpan draf atau buang.
+  async function closeForm() {
+    if (hasDraft) {
+      const aksi = await askDraft("Data barang ini belum disimpan.");
+      if (!aksi) return;
+      if (aksi === "buang") return discardDraft();
+      setOpen(false);
+      return;
+    }
+    setOpen(false); setForm(empty); setBaseJson(JSON.stringify(empty)); setUseDus(false);
   }
 
   function discardDraft() {
@@ -543,7 +549,7 @@ function BarangPage() {
               <Field label="Kode pajak"><input className={inputClass} disabled={form.pajakStatus !== "Pajak"} value={form.kodePajak} onChange={(e) => setForm({ ...form, kodePajak: e.target.value })} /></Field>
             </div>
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className="h-12 rounded-xl px-5 text-base font-semibold" onClick={closeForm}>Batal</button>
+              <button type="button" className="h-12 rounded-xl px-5 text-base font-semibold" onClick={() => void closeForm()}>Batal</button>
               <PrimaryButton type="submit">Simpan</PrimaryButton>
             </div>
           </form>

@@ -1,5 +1,6 @@
 import { CloudOff, FileClock, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { askDraft } from "@/lib/confirm";
 import { listDrafts, readPersistedAt, removePersisted, useDraftSaveFailed, writePersisted } from "@/lib/persist";
 
 /** Jam:menit(:detik) WITA untuk penanda "tersimpan pukul ...". */
@@ -70,7 +71,22 @@ export function useDialogDraft<T extends Record<string, unknown>>(key: string | 
     setState(initialRef.current);
   }, [key]);
 
-  return { state, setState, field, clear, discard, restoredAt, savedAt };
+  /** True kalau ada isian yang berbeda dari isi awal (tersimpan sebagai cadangan di perangkat). */
+  const dirty = useCallback(() => key != null && readPersistedAt(key) != null, [key]);
+
+  return { state, setState, field, clear, discard, dirty, restoredAt, savedAt };
+}
+
+/**
+ * Tutup dialog kecil. Tidak ada yang diubah: langsung tutup. Ada perubahan: tanya "Simpan draf" atau "Buang".
+ */
+export async function closeWithDraft(drafts: Array<{ dirty: () => boolean; discard: () => void }>, onClose: () => void) {
+  if (drafts.some((d) => d.dirty())) {
+    const aksi = await askDraft("Isian ini belum disimpan.");
+    if (!aksi) return;
+    if (aksi === "buang") drafts.forEach((d) => d.discard());
+  } else drafts.forEach((d) => d.discard());
+  onClose();
 }
 
 /**
@@ -110,7 +126,7 @@ export function DraftBar({ restoredAt, savedAt, onDiscard, warning, className = 
     );
   }
   if (savedAt) {
-    return <p className={`flex items-center gap-1.5 text-xs text-slate-500 ${className}`}><Save className="size-3.5" aria-hidden />Draf tersimpan otomatis · {jamDraf(savedAt)}</p>;
+    return <p className={`flex items-center gap-1.5 text-xs text-slate-500 ${className}`}><Save className="size-3.5" aria-hidden />Isian diamankan otomatis · {jamDraf(savedAt)}</p>;
   }
   return null;
 }
@@ -159,7 +175,7 @@ export function DraftList({ drafts, label, onOpen, onDiscard }: {
 
 /**
  * Draf untuk form edit nota (Riwayat, Bon): satu draf per nomor nota, jadi beberapa nota bisa punya draf sekaligus.
- * Batal / tutup TIDAK membuang draf; draf hilang hanya setelah berhasil disimpan atau lewat "Buang draf".
+ * Saat ditutup dengan perubahan, halaman pemakai bertanya dulu (askDraft): simpan draf atau buang.
  * sig = sidik jari isi nota di server saat draf dibuat; kalau beda saat dibuka lagi, form memberi peringatan "nota sudah berubah".
  */
 export function useEditorDraft<T>(prefix: string) {
@@ -193,14 +209,15 @@ export function useEditorDraft<T>(prefix: string) {
     return !!saved;
   }, [prefix]);
 
-  /** Tutup (Batal/Esc) tanpa membuang draf. Hasil true = ada isian yang diselamatkan sebagai draf. */
+  /** True kalau isi form berbeda dari isi nota di server. */
+  const dirty = useCallback(() => form != null && JSON.stringify(form) !== baseline.current, [form]);
+
+  /** Tutup tanpa membuang draf. */
   const close = useCallback(() => {
-    const kept = form != null && JSON.stringify(form) !== baseline.current;
     setForm(null);
     setMeta(null);
     setSavedAt(null);
-    return kept;
-  }, [form]);
+  }, []);
 
   /** Berhasil disimpan ke server: draf dihapus dan form ditutup. */
   const done = useCallback(() => {
@@ -212,5 +229,5 @@ export function useEditorDraft<T>(prefix: string) {
 
   const discard = useCallback((id: string) => { removePersisted(prefix + id); }, [prefix]);
 
-  return { form, setForm, meta, savedAt, open, close, done, discard };
+  return { form, setForm, meta, savedAt, open, dirty, close, done, discard };
 }

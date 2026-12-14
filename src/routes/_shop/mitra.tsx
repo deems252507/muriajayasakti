@@ -1,4 +1,4 @@
-import { confirmDialog } from "@/lib/confirm";
+import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
@@ -44,6 +44,14 @@ function MitraPage() {
       .map(([k, label]) => ({ label, from: String(b[k] ?? "").trim() || "(kosong)", to: String(form[k] ?? "").trim() || "(kosong)" }));
   })();
   function buangDraf() { setOpen(false); setForm(emptyForm(tab)); setBaseJson(JSON.stringify(emptyForm(tab))); toast.success("Draf dibuang"); }
+  async function closeForm() {
+    if (hasDraft) {
+      const aksi = await askDraft("Data mitra ini belum disimpan.");
+      if (!aksi) return;
+      if (aksi === "buang") return buangDraf();
+    }
+    setOpen(false);
+  }
   async function openForm(next: typeof form) {
     if (hasDraft) {
       if ((form.id ?? null) === (next.id ?? null)) { setOpen(true); toast.info("Melanjutkan draf yang belum disimpan"); return; }
@@ -189,7 +197,7 @@ function MitraPage() {
             <Field label="No. HP"><input className={inputClass} value={form.telp} onChange={(e) => setForm({ ...form, telp: e.target.value })} /></Field>
             <Field label="Alamat"><input className={inputClass} value={form.alamat} onChange={(e) => setForm({ ...form, alamat: e.target.value })} /></Field>
             <div className="flex justify-end gap-2">
-              <button type="button" className="h-11 px-3" onClick={() => setOpen(false)}>Batal</button>
+              <button type="button" className="h-11 px-3" onClick={() => void closeForm()}>Batal</button>
               <PrimaryButton type="submit">Simpan</PrimaryButton>
             </div>
           </form>

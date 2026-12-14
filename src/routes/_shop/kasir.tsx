@@ -4,7 +4,7 @@ import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { BadgePercent, CheckCircle2, Info, Plus, RotateCcw, ScanBarcode, Search, Store, Trash2, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
-import { DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
+import { closeWithDraft, DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
 import { toast } from "sonner";
 import { AmbilDialog } from "@/components/shop/gudang-dialogs";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
@@ -724,7 +724,7 @@ function CustomItem({ onClose, onAdd }: { onClose: () => void; onAdd: (nama: str
           {price.terpecah ? <p className="num text-xs font-semibold text-amber-800">{price.pecahInfo}</p> : null}
         </div>
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="h-11 px-3" onClick={onClose}>Batal</button>
+          <button type="button" className="h-11 px-3" onClick={() => void closeWithDraft([draft, price.draft], onClose)}>Batal</button>
           <PrimaryButton type="submit">Tambah</PrimaryButton>
         </div>
       </form>
@@ -755,7 +755,7 @@ function QuickPartner({ onClose, onSave }: { onClose: () => void; onSave: (nama:
           <input className={inputClass} placeholder="Telepon" value={telp} onChange={(e) => setTelp(e.target.value)} />
         </div>
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="h-11 px-3" onClick={onClose}>Batal</button>
+          <button type="button" className="h-11 px-3" onClick={() => void closeWithDraft([draft], onClose)}>Batal</button>
           <PrimaryButton type="submit" disabled={busyForm}>Simpan</PrimaryButton>
         </div>
       </form>
@@ -795,7 +795,7 @@ function QuickProduct({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           <input className={`${inputClass} num`} placeholder="Stok awal" inputMode="numeric" value={stok} onChange={(e) => setStok(e.target.value.replace(/\D/g, ""))} />
         </div>
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="h-11 px-3" onClick={onClose}>Batal</button>
+          <button type="button" className="h-11 px-3" onClick={() => void closeWithDraft([draft], onClose)}>Batal</button>
           <PrimaryButton type="submit" disabled={busyForm}>Simpan</PrimaryButton>
         </div>
       </form>
