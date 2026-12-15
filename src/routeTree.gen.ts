@@ -37,6 +37,7 @@ import { Route as ShopStokRouteImport } from './routes/_shop/stok'
 import { Route as BrandLoginBgRouteImport } from './routes/brand.login-bg'
 import { Route as BrandManifestRouteImport } from './routes/brand.manifest'
 import { Route as BrandShopIconRouteImport } from './routes/brand.shop-icon'
+import { Route as BrandStaffPhotoRouteImport } from './routes/brand.staff-photo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -177,6 +178,11 @@ const BrandShopIconRoute = BrandShopIconRouteImport.update({
   path: '/brand/shop-icon',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrandStaffPhotoRoute = BrandStaffPhotoRouteImport.update({
+  id: '/brand/staff-photo',
+  path: '/brand/staff-photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/brand/login-bg': typeof BrandLoginBgRoute
   '/brand/manifest': typeof BrandManifestRoute
   '/brand/shop-icon': typeof BrandShopIconRoute
+  '/brand/staff-photo': typeof BrandStaffPhotoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/brand/login-bg': typeof BrandLoginBgRoute
   '/brand/manifest': typeof BrandManifestRoute
   '/brand/shop-icon': typeof BrandShopIconRoute
+  '/brand/staff-photo': typeof BrandStaffPhotoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/brand/login-bg': typeof BrandLoginBgRoute
   '/brand/manifest': typeof BrandManifestRoute
   '/brand/shop-icon': typeof BrandShopIconRoute
+  '/brand/staff-photo': typeof BrandStaffPhotoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -297,6 +306,7 @@ export interface FileRouteTypes {
     | '/brand/login-bg'
     | '/brand/manifest'
     | '/brand/shop-icon'
+    | '/brand/staff-photo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -326,6 +336,7 @@ export interface FileRouteTypes {
     | '/brand/login-bg'
     | '/brand/manifest'
     | '/brand/shop-icon'
+    | '/brand/staff-photo'
   id:
     | '__root__'
     | '/'
@@ -356,6 +367,7 @@ export interface FileRouteTypes {
     | '/brand/login-bg'
     | '/brand/manifest'
     | '/brand/shop-icon'
+    | '/brand/staff-photo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -364,6 +376,7 @@ export interface RootRouteChildren {
   BrandLoginBgRoute: typeof BrandLoginBgRoute
   BrandManifestRoute: typeof BrandManifestRoute
   BrandShopIconRoute: typeof BrandShopIconRoute
+  BrandStaffPhotoRoute: typeof BrandStaffPhotoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -564,6 +577,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrandShopIconRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brand/staff-photo': {
+      id: '/brand/staff-photo'
+      path: '/brand/staff-photo'
+      fullPath: '/brand/staff-photo'
+      preLoaderRoute: typeof BrandStaffPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -627,6 +647,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrandLoginBgRoute: BrandLoginBgRoute,
   BrandManifestRoute: BrandManifestRoute,
   BrandShopIconRoute: BrandShopIconRoute,
+  BrandStaffPhotoRoute: BrandStaffPhotoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

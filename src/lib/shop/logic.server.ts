@@ -80,6 +80,49 @@ function brandVersion(...parts: string[]) {
   return createHash("md5").update(parts.join("|")).digest("hex").slice(0, 10);
 }
 
+/**
+ * Foto profil staf (base64, bisa puluhan KB) TIDAK lagi ikut dikirim di data polling (presence, kontak chat, anggota grup,
+ * komentar barang): itu dulu menghabiskan jatah network transfer Neon karena foto yang sama terkirim ulang tiap beberapa detik.
+ * Yang dikirim hanya URL pendek bersandi versi; foto diunduh browser SEKALI lewat /brand/staff-photo dan di-cache.
+ * Foto diganti -> kode versi berubah -> URL berubah -> browser mengunduh foto baru.
+ */
+function photoVerSql(column: string) {
+  return `(case when coalesce(${column}, '') <> '' then left(md5(${column}), 10) else '' end)`;
+}
+
+/** URL foto untuk tampilan; "" bila staf tidak punya foto (tampilan memakai inisial nama). */
+function photoUrl(username: unknown, version: unknown) {
+  const v = String(version ?? "");
+  return v ? `/brand/staff-photo?u=${encodeURIComponent(String(username ?? ""))}&v=${encodeURIComponent(v)}` : "";
+}
+
+/** Isi foto untuk /brand/staff-photo. Hanya untuk yang sedang login (cookie sesi diperiksa langsung dari header permintaan). */
+export async function staffPhotoImage(cookieHeader: string | null, username: string) {
+  let token = "";
+  for (const part of String(cookieHeader ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === COOKIE) {
+      try { token = decodeURIComponent(part.slice(i + 1).trim()); } catch { token = part.slice(i + 1).trim(); }
+      break;
+    }
+  }
+  const target = String(username ?? "").trim();
+  if (!token) return "unauthorized" as const;
+  const db = await sql();
+  const [row] = await db.query<{ photo: string | null }>(
+    `select t.photo
+     from sessions e
+     join staff s on s.username = e.username and s.status = 'Aktif'
+     left join staff t on t.username = $2
+     where e.token = $1 and e.expires_at > now()`,
+    [token, target],
+  );
+  if (!row) return "unauthorized" as const;
+  const match = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(String(row.photo ?? ""));
+  if (!match) return "missing" as const;
+  return { type: match[1], bytes: Buffer.from(match[2], "base64"), version: brandVersion(match[2]) };
+}
+
 const defaultPasswords: Record<string, string> = {
   owner: "owner123",
   admin: "admin123",
@@ -187,13 +230,20 @@ function mapShift(row: Record<string, unknown>): Shift {
   };
 }
 
-async function readStaff(): Promise<Staff | null> {
+/**
+ * Cek sesi yang dijalankan di HAMPIR SETIAP permintaan server. Foto profil (base64, bisa puluhan KB) sengaja TIDAK
+ * ikut dibaca di sini: tidak ada fungsi server yang memakainya, tapi tiap permintaan polling (notifikasi, chat,
+ * presence) dulu ikut menarik foto itu dari Neon dan menghabiskan jatah network transfer.
+ * Hanya `getMe` (data akun untuk tampilan: menu profil, dialog profil, Pengaturan) yang meminta foto (withPhoto = true).
+ * Untuk pemanggil lain, `photo` bernilai "" supaya bentuk data `Staff` tetap sama.
+ */
+async function readStaff(withPhoto = false): Promise<Staff | null> {
   await ensureStaff();
   const token = getCookie(COOKIE);
   if (!token) return null;
   const db = await sql();
   const rows = await db.query<StaffRow>(
-    `select s.username, s.role, s.name, s.shift, s.status, s.photo, s.password_hash, s.can_manage_staff, s.can_gudang,
+    `select s.username, s.role, s.name, s.shift, s.status, ${withPhoto ? "s.photo" : "''::text as photo"}, s.password_hash, s.can_manage_staff, s.can_gudang,
             e.expires_at < now() + interval '13 hours' as perlu_segar
      from sessions e
      join staff s on s.username = e.username
@@ -293,7 +343,8 @@ async function linkStash(id: number | null, auditId: number | null) {
 }
 
 export async function getMe() {
-  return readStaff();
+  // Satu-satunya pemanggil yang membawa foto: dipakai tampilan (avatar, dialog profil, Pengaturan).
+  return readStaff(true);
 }
 
 
@@ -3218,7 +3269,7 @@ export async function chatContacts() {
   const me = await requireStaffAny();
   const db = await sql();
   const rows = await db.query<Record<string, unknown>>(
-    `select s.username, s.name, s.role, s.photo,
+    `select s.username, s.name, s.role, ${photoVerSql("s.photo")} as photo_v,
             extract(epoch from (now() - s.last_seen_at))::int as seen_ago,
             (select case when m.deleted_at is null then m.body else 'Pesan dihapus' end from chat_messages m
               where ((m.sender = s.username and m.recipient = $1) or (m.sender = $1 and m.recipient = s.username))
@@ -3244,7 +3295,7 @@ export async function chatContacts() {
     username: String(row.username),
     name: String(row.name ?? ""),
     role: String(row.role ?? ""),
-    photo: String(row.photo ?? ""),
+    photo: photoUrl(row.username, row.photo_v),
     lastBody: row.last_body == null ? "" : String(row.last_body),
     lastAt: row.last_at ? new Date(String(row.last_at)).toISOString() : "",
     lastMine: row.last_sender != null && String(row.last_sender) === me.username,
@@ -3266,7 +3317,7 @@ export async function presenceBeat() {
     [me.username],
   );
   const rows = await db.query<Record<string, unknown>>(
-    `select username, name, role, photo, extract(epoch from (now() - last_seen_at))::int as seen_ago,
+    `select username, name, role, ${photoVerSql("photo")} as photo_v, extract(epoch from (now() - last_seen_at))::int as seen_ago,
             exists (select 1 from mjs_push_subscriptions ps where ps.username = staff.username) as has_push
      from staff where status = 'Aktif'`,
   );
@@ -3277,7 +3328,7 @@ export async function presenceBeat() {
       username: String(row.username),
       name: String(row.name ?? ""),
       role: String(row.role ?? ""),
-      photo: String(row.photo ?? ""),
+      photo: photoUrl(row.username, row.photo_v),
       seenAgo: row.seen_ago == null ? null : Math.max(0, Number(row.seen_ago)),
       // Hanya Admin/Owner yang perlu tahu siapa yang bisa dicolek.
       hasPush: canPoke && Boolean(row.has_push),
@@ -3481,7 +3532,7 @@ export async function groupInfo(data: { id: number }) {
   const [group] = await db.query<Record<string, unknown>>(`select id, nama, deskripsi, created_by from chat_groups where id = $1`, [data.id]);
   if (!group) throw new Error("Grup tidak ditemukan.");
   const members = await db.query<Record<string, unknown>>(
-    `select s.username, s.name, s.role, s.photo from chat_group_members gm join staff s on s.username = gm.username
+    `select s.username, s.name, s.role, ${photoVerSql("s.photo")} as photo_v from chat_group_members gm join staff s on s.username = gm.username
      where gm.group_id = $1 order by case s.role when 'Owner' then 0 when 'Admin' then 1 when 'Kasir' then 2 else 3 end, s.name`,
     [data.id],
   );
@@ -3491,7 +3542,7 @@ export async function groupInfo(data: { id: number }) {
     deskripsi: String(group.deskripsi ?? ""),
     createdBy: group.created_by == null ? "" : String(group.created_by),
     canManage: me.role === "Admin" || me.role === "Owner",
-    members: members.map((m) => ({ username: String(m.username), name: String(m.name ?? ""), role: String(m.role ?? ""), photo: String(m.photo ?? "") })),
+    members: members.map((m) => ({ username: String(m.username), name: String(m.name ?? ""), role: String(m.role ?? ""), photo: photoUrl(m.username, m.photo_v) })),
   };
 }
 
@@ -4512,7 +4563,7 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
     label = String(l?.label || data.label || `${COMMENT_KINDS[kind]} ${ref}`).slice(0, 160);
   }
   const rows = await db.query<Record<string, unknown>>(
-    `select c.id, c.parent_id, c.author, s.name as author_name, s.photo as author_photo, c.body, c.created_at, c.resolved_at, c.resolved_name, c.resolved_note, c.remind_at,
+    `select c.id, c.parent_id, c.author, s.name as author_name, ${photoVerSql("s.photo")} as author_photo_v, c.body, c.created_at, c.resolved_at, c.resolved_name, c.resolved_note, c.remind_at,
             coalesce((select array_agg(t.username) from item_comment_tags t where t.comment_id = c.id), '{}') as tagged,
             exists (select 1 from item_comment_tags t where t.comment_id = c.id and t.username = $3 and t.seen_at is null) as tagged_me_new
      from item_comments c join staff s on s.username = c.author
@@ -4520,7 +4571,7 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
     [kind, ref, me.username],
   );
   const members = await db.query<Record<string, unknown>>(
-    `select username, name, photo from staff where status = 'Aktif' and role = 'Admin' order by name`,
+    `select username, name, ${photoVerSql("photo")} as photo_v from staff where status = 'Aktif' and role = 'Admin' order by name`,
   );
   const logs = await db.query<Record<string, unknown>>(
     `select id, root_id, action, by_name, note, created_at from item_comment_log where kind = $1 and ref = $2 order by id asc`,
@@ -4535,13 +4586,13 @@ export async function itemCommentList(data: { kind: string; ref: string; label?:
     target: { kind, ref, kindName: COMMENT_KINDS[kind], label, sub },
     me: me.username,
     canComment: me.role === "Admin",
-    members: members.map((m) => ({ username: String(m.username), name: String(m.name), photo: String(m.photo ?? "") })),
+    members: members.map((m) => ({ username: String(m.username), name: String(m.name), photo: photoUrl(m.username, m.photo_v) })),
     comments: rows.map((r) => ({
       id: Number(r.id),
       parentId: r.parent_id == null ? null : Number(r.parent_id),
       author: String(r.author),
       authorName: String(r.author_name ?? ""),
-      authorPhoto: String(r.author_photo ?? ""),
+      authorPhoto: photoUrl(r.author, r.author_photo_v),
       body: String(r.body),
       createdAt: isoDate(r.created_at),
       mine: String(r.author) === me.username,
