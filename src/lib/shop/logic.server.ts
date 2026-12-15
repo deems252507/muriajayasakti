@@ -7388,7 +7388,10 @@ export async function listBarangTidakLaku(data: any) {
     nama: "lower(nama)",
   };
   const urut = ORDER[String(data?.urut ?? "")] ? String(data.urut) : "lama";
-  const rows = await db.query<Record<string, unknown>>(
+  // Layar hanya butuh satu halaman (25 baris); semua barang (maks. 3.000) hanya dikirim untuk unduh CSV / cetak (semua=true).
+  const semua = data?.semua === true;
+  const perPage = semua ? 3000 : 25;
+  const runRows = (offset: number) => db.query<Record<string, unknown>>(
     `${TIDAK_LAKU_CTE}
      select * from (
        select id, nama, kode, part_number, part_numbers_alt, kode_pajak, merek, kategori, satuan, stok, harga_beli,
@@ -7401,19 +7404,26 @@ export async function listBarangTidakLaku(data: any) {
        where ${where.join(" and ")}
      ) t
      order by ${ORDER[urut]}
-     limit 3000`,
+     limit ${perPage} offset ${offset}`,
     params,
   );
-  const [info] = await db.query<{ sejak: unknown }>(`select least((select min(tanggal) from invoices), (select min(received_at) from supplier_receipts)) as sejak`);
-  const tlCats = await db.query<{ kategori: string }>(
+  let page = semua ? 1 : Math.max(1, Math.floor(Number(data?.page)) || 1);
+  let rows = await runRows((page - 1) * perPage);
+  // Halaman diminta melewati jumlah data (mis. data menyusut): kembali ke halaman 1.
+  if (!rows.length && page > 1) { page = 1; rows = await runRows(0); }
+  // Pilihan Kategori/Merek dan tanggal mulai dipantau tidak berubah saat ganti halaman atau urutan,
+  // jadi hanya dihitung bila browser memintanya (opsi=true) dan tidak untuk unduh/cetak.
+  const opsi = !semua && data?.opsi !== false;
+  const [info] = opsi ? await db.query<{ sejak: unknown }>(`select least((select min(tanggal) from invoices), (select min(received_at) from supplier_receipts)) as sejak`) : [undefined];
+  const tlCats = !opsi ? [] : await db.query<{ kategori: string }>(
     `${TIDAK_LAKU_CTE} select distinct btrim(kategori) as kategori from dasar where ${optWhereKat.join(" and ")} and btrim(coalesce(kategori, '')) <> '' order by 1`,
     optParamsKat,
   );
-  const tlMereks = await db.query<{ merek: string }>(
+  const tlMereks = !opsi ? [] : await db.query<{ merek: string }>(
     `${TIDAK_LAKU_CTE} select merek from (select distinct btrim(merek) as merek from dasar where ${optWhere.join(" and ")} and btrim(coalesce(merek, '')) <> '') m order by lower(merek)`,
     optParams,
   );
-  const [tlTanpa] = await db.query<{ n: number }>(
+  const [tlTanpa] = !opsi ? [undefined] : await db.query<{ n: number }>(
     `${TIDAK_LAKU_CTE} select count(*)::int as n from dasar where ${optWhere.join(" and ")} and btrim(coalesce(merek, '')) = ''`,
     optParams,
   );
@@ -7442,11 +7452,13 @@ export async function listBarangTidakLaku(data: any) {
     jumlah: rows.length ? Number(rows[0].total_semua ?? 0) : 0,
     modal: rows.length ? Number(rows[0].modal_semua ?? 0) : 0,
     // Awal data transaksi yang tercatat: kalau lebih pendek dari periode, hasilnya perlu dibaca hati-hati.
-    dataSejak: iso(info?.sejak),
-    terpotong: rows.length > 0 && Number(rows[0].total_semua ?? 0) > rows.length,
-    categories: tlCats.map((r) => String(r.kategori)),
-    mereks: tlMereks.map((r) => String(r.merek)),
-    adaTanpaMerek: Number(tlTanpa?.n ?? 0) > 0,
+    dataSejak: opsi ? iso(info?.sejak) : undefined,
+    page,
+    perPage,
+    terpotong: semua && rows.length > 0 && Number(rows[0].total_semua ?? 0) > rows.length,
+    categories: opsi ? tlCats.map((r) => String(r.kategori)) : undefined,
+    mereks: opsi ? tlMereks.map((r) => String(r.merek)) : undefined,
+    adaTanpaMerek: opsi ? Number(tlTanpa?.n ?? 0) > 0 : undefined,
   };
 }
 

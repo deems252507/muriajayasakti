@@ -1,12 +1,12 @@
 import { SearchInput } from "@/components/shop/search-input";
 import { EmptyState, SkeletonBlock } from "@/components/shop/states";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { MultiFilter } from "@/components/shop/multi-filter";
-import { PageBar } from "@/components/shop/page-bar";
+import { PageBar, useIsWide } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { listBarangTidakLaku, type BarangTidakLaku } from "@/lib/shop/api";
@@ -35,6 +35,21 @@ function hariClass(hari: number | null, batas: number) {
   return "bg-amber-50 text-amber-700";
 }
 
+function Chips({ r }: { r: BarangTidakLaku }) {
+  if (!r.merek && !r.kodePajak && !r.kategori) return null;
+  return (
+    <div className="mt-0.5 flex flex-wrap items-center gap-1">
+      {r.merek ? <span className="inline-block rounded bg-blue-100 px-1.5 py-px text-[11px] font-bold text-blue-800">{r.merek}</span> : null}
+      {r.kodePajak ? <span className="inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[{r.kodePajak}]</span> : null}
+      {r.kategori ? <span className="inline-block rounded bg-amber-100 px-1.5 py-px text-[11px] font-bold text-amber-800">{r.kategori}</span> : null}
+    </div>
+  );
+}
+
+function HariBadge({ r, batas }: { r: BarangTidakLaku; batas: number }) {
+  return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold ${hariClass(r.hariDiam, batas)}`}>{r.hariDiam == null ? "Tidak diketahui" : `${grouped(r.hariDiam)} hari`}</span>;
+}
+
 function BarangTidakLakuPage() {
   const navigate = useNavigate();
   const [hari, setHari] = usePersistedState("tl:hari", 14);
@@ -43,23 +58,45 @@ function BarangTidakLakuPage() {
   const [kategori, setKategori] = usePersistedState<string[]>("tl:kategori", []);
   const [merek, setMerek] = usePersistedState<string[]>("tl:merek", []);
   const [page, setPage, pageReady] = usePersistedPage("tl:page", [hari, q, urut, kategori, merek]);
-  const [data, setData] = useState<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak: string; terpotong: boolean; categories?: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
+  const [data, setData] = useState<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak: string; page: number; categories?: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const wide = useIsWide();
+  // Pilihan Kategori/Merek hanya diminta ke server saat periode, kata cari, atau kategori berubah (bukan saat ganti halaman/urutan).
+  const optSig = JSON.stringify([hari, q, kategori]);
+  const optSeen = useRef<string | null>(null);
 
-  // Cari diberi jeda singkat supaya tidak memanggil server di tiap ketikan.
+  // Cari diberi jeda singkat supaya tidak memanggil server di tiap ketikan. Server hanya mengirim satu halaman (25 barang).
   useEffect(() => {
     if (!pageReady) return;
     let alive = true;
     setLoading(true);
+    const wantOpsi = optSeen.current !== optSig;
     const timer = setTimeout(() => {
-      void listBarangTidakLaku({ data: { hari, q, urut, kategori, merek } })
-        .then((res) => { if (alive) { setData(res); setError(""); } })
+      void listBarangTidakLaku({ data: { hari, q, urut, kategori, merek, page, opsi: wantOpsi } })
+        .then((res) => {
+          if (!alive) return;
+          if (wantOpsi) optSeen.current = optSig;
+          setData((prev) => ({
+            hari: res.hari,
+            items: res.items,
+            jumlah: res.jumlah,
+            modal: res.modal,
+            page: res.page,
+            dataSejak: res.dataSejak ?? prev?.dataSejak ?? "",
+            categories: res.categories ?? prev?.categories,
+            mereks: res.mereks ?? prev?.mereks,
+            adaTanpaMerek: res.adaTanpaMerek ?? prev?.adaTanpaMerek,
+          }));
+          if (res.page !== page) setPage(res.page);
+          setError("");
+        })
         .catch((err: Error) => { if (alive) setError(err.message || "Gagal memuat laporan."); })
         .finally(() => { if (alive) setLoading(false); });
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
-  }, [pageReady, hari, q, urut, kategori, merek]);
+  }, [pageReady, hari, q, urut, kategori, merek, page, optSig]);
 
   // Merek terpilih yang tidak ada lagi di hasil (mis. kategori atau kata cari berganti) dibuang dari pilihan.
   useEffect(() => {
@@ -70,12 +107,11 @@ function BarangTidakLakuPage() {
     if (next.length !== merek.length) setMerek(next);
   }, [data?.mereks, data?.adaTanpaMerek]);
 
-  // Urutan sudah dikerjakan server (lihat listBarangTidakLaku), jadi di sini tinggal dipakai.
-  const sorted = useMemo(() => data?.items ?? [], [data]);
-
-  useClampPage(page, setPage, data ? sorted.length : undefined, PER_PAGE);
-  const current = Math.min(page, Math.max(1, Math.ceil(sorted.length / PER_PAGE)));
-  const rows = sorted.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+  // Urutan dan pembagian halaman dikerjakan server; di sini tinggal dipakai.
+  const rows = data?.items ?? [];
+  const total = data?.jumlah ?? 0;
+  useClampPage(page, setPage, data ? total : undefined, PER_PAGE);
+  const current = data?.page ?? page;
 
   // Sistem dianggap "memantau" sejak transaksi pertama tercatat. Barang yang belum pernah bertransaksi dihitung diam sejak saat itu,
   // jadi daftar baru terisi setelah masa pantau genap sesuai periode yang dipilih.
@@ -89,36 +125,53 @@ function BarangTidakLakuPage() {
     void navigate({ to: "/barang" });
   }
 
-  function exportCsv() {
-    if (!sorted.length) return;
-    const lines = [
-      ["No", "Nama Barang", "Kode Pajak", "Part Number", "Part Number Alt", "Merek", "Kategori", "Stok", "Satuan", "Harga Beli", "Modal Tertahan", "Terakhir Terjual", "Terakhir Masuk", "Hari Tanpa Transaksi"],
-      ...sorted.map((r, i) => [i + 1, r.nama, r.kodePajak, r.partNumber || r.kode, r.partNumbersAlt, r.merek, r.kategori, r.stok, r.satuan, r.hargaBeli, r.modal, tgl(r.terakhirKeluar), tgl(r.terakhirMasuk), r.hariDiam ?? "belum ada catatan"]),
-    ];
-    const csv = lines.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `barang-tidak-laku-${hari}-hari.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("File Excel (CSV) diunduh.");
+  /** Unduh/cetak butuh semua barang yang cocok (maks. 3.000), jadi diambil sekali saat tombolnya ditekan. */
+  async function ambilSemua() {
+    return listBarangTidakLaku({ data: { hari, q, urut, kategori, merek, page: 1, semua: true, opsi: false } });
   }
 
-  function cetak() {
-    if (!data) return;
+  async function exportCsv() {
+    if (!total || exporting) return;
+    setExporting(true);
     try {
-      printBarangTidakLaku(sorted, {
+      const all = (await ambilSemua()).items;
+      const lines = [
+        ["No", "Nama Barang", "Kode Pajak", "Part Number", "Part Number Alt", "Merek", "Kategori", "Stok", "Satuan", "Harga Beli", "Modal Tertahan", "Terakhir Terjual", "Terakhir Masuk", "Hari Tanpa Transaksi"],
+        ...all.map((r, i) => [i + 1, r.nama, r.kodePajak, r.partNumber || r.kode, r.partNumbersAlt, r.merek, r.kategori, r.stok, r.satuan, r.hargaBeli, r.modal, tgl(r.terakhirKeluar), tgl(r.terakhirMasuk), r.hariDiam ?? "belum ada catatan"]),
+      ];
+      const csv = lines.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `barang-tidak-laku-${hari}-hari.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("File Excel (CSV) diunduh.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal mengunduh");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function cetak() {
+    if (!data || exporting) return;
+    setExporting(true);
+    try {
+      const all = await ambilSemua();
+      printBarangTidakLaku(all.items, {
         periode: PERIODE.find((d) => d.hari === hari)?.label ?? `${hari} hari`,
         urutan: URUTAN_LABEL[urut],
         dataSejak: data.dataSejak,
-        jumlah: data.jumlah,
-        modal: data.modal,
-        terpotong: data.terpotong,
+        jumlah: all.jumlah,
+        modal: all.modal,
+        terpotong: all.terpotong,
         q: q.trim(),
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal mencetak");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -147,82 +200,93 @@ function BarangTidakLakuPage() {
         <ExpandGroup align="start" className="mt-2 self-start">
           <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || hari !== 14 || urut !== "lama" || kategori.length > 0 || merek.length > 0)} onClick={() => { setQ(""); setHari(14); setUrut("lama"); setKategori([]); setMerek([]); setPage(1); }} />
         </ExpandGroup>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
+        <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
           <div className="rounded-2xl border border-slate-200/70 bg-rose-50 p-4"><p className="text-xs font-semibold text-slate-600">Barang Tidak Laku</p><p className="num font-black text-rose-700">{data ? grouped(data.jumlah) : "-"}</p></div>
           <div className="rounded-2xl border border-slate-200/70 bg-amber-50 p-4"><p className="text-xs font-semibold text-slate-600">Modal Tertahan</p><p className="num font-black text-amber-700">{data ? rupiah(data.modal) : "-"}</p></div>
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Mulai dipantau sejak</p><p className="font-black">{data?.dataSejak ? tgl(data.dataSejak) : "-"}{data?.dataSejak ? <span className="ml-1 text-[11px] font-semibold text-muted">({hariPantau} hari)</span> : null}</p></div>
-          <div className="flex items-center">
-            <ExpandGroup align="start" className="self-start">
-              <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={exportCsv} disabled={!sorted.length} />
-              <ExpandButton size="md" label="Cetak / Simpan PDF" icon={<Printer />} onClick={cetak} disabled={!sorted.length} />
-            </ExpandGroup>
-          </div>
         </div>
+        <ExpandGroup align="start" className="mt-3 flex-wrap self-start">
+          <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={() => void exportCsv()} disabled={!total || exporting} />
+          <ExpandButton size="md" label="Cetak / Simpan PDF" icon={<Printer />} onClick={() => void cetak()} disabled={!total || exporting} />
+        </ExpandGroup>
         {data && !data.dataSejak ? (
           <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Belum ada transaksi tercatat di sistem, jadi belum ada yang bisa dinilai.</p>
         ) : null}
         {data && data.dataSejak && sisaHari > 0 ? (
           <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Sistem baru memantau {hariPantau} hari (sejak {tgl(data.dataSejak)}). Barang yang belum pernah bertransaksi baru bisa dinilai tidak laku {hari} hari setelah itu, yaitu mulai {tglSiap} ({sisaHari} hari lagi). Sebelum tanggal itu, daftar hanya berisi barang yang pernah bertransaksi lalu berhenti.</p>
         ) : null}
-        {data?.terpotong ? <p className="mt-2 text-xs font-semibold text-amber-800">Hanya 3.000 barang pertama yang ditampilkan. Persempit dengan pencarian.</p> : null}
+        {total > 3000 ? <p className="mt-2 text-xs font-semibold text-amber-800">Unduh dan cetak hanya memuat 3.000 barang pertama. Persempit dengan pencarian atau filter.</p> : null}
       </Panel>
 
       <Panel>
         {error ? <p className="text-danger">{error}</p> : null}
         {loading && !data ? <SkeletonBlock rows={7} /> : null}
         {data && !error ? (
-          sorted.length === 0 ? (
+          total === 0 ? (
             <EmptyState title={q ? "Tidak ada barang yang cocok dengan pencarian ini." : (sisaHari > 0 ? `Belum ada barang yang bisa dinilai untuk periode ${hari} hari. Cek lagi mulai ${tglSiap}.` : `Tidak ada barang yang tanpa transaksi selama ${hari} hari. Semua barang berstok masih bergerak.`)} hint="Daftar ini terisi otomatis saat ada barang yang lama tidak bergerak." />
           ) : (
             <div className={loading ? "opacity-60 transition-opacity" : ""}>
-              <div className="table-scroll">
-                <table className="w-full min-w-[1000px] text-sm">
-                  <thead className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                    <tr>
-                      <th className="px-2 py-2">Barang</th>
-                      <th className="px-2 py-2">Kategori</th>
-                      <th className="px-2 py-2">Part Number</th>
-                      <th className="px-2 py-2 text-right">Stok</th>
-                      <th className="px-2 py-2 text-right">Modal Tertahan</th>
-                      <th className="px-2 py-2">Terakhir Terjual</th>
-                      <th className="px-2 py-2">Terakhir Masuk</th>
-                      <th className="px-2 py-2 text-center">Tanpa Transaksi</th>
-                      <th className="px-2 py-2"><span className="sr-only">Aksi</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.id} className="border-t border-line align-middle">
-                        <td className="min-w-[220px] max-w-[320px] px-2 py-2.5">
-                          <div className="font-semibold leading-snug text-slate-900">{r.nama}</div>
-                          {r.merek || r.kodePajak ? (
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                              {r.merek ? <span className="inline-block rounded bg-blue-100 px-1.5 py-px text-[11px] font-bold text-blue-800">{r.merek}</span> : null}
-                              {r.kodePajak ? <span className="inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[{r.kodePajak}]</span> : null}
-                            </div>
-                          ) : null}
-                        </td>
-                        <td className="px-2 py-2.5 text-xs font-semibold text-slate-700">{r.kategori || "-"}</td>
-                        <td className="min-w-[150px] px-2 py-2.5">
-                          <div className="whitespace-nowrap font-mono text-xs">{r.partNumber || r.kode || "-"}</div>
-                          {r.partNumbersAlt ? <div className="mt-0.5 break-words font-mono text-[11px] text-slate-500">Alt: {r.partNumbersAlt}</div> : null}
-                        </td>
-                        <td className="num px-2 py-2.5 text-right font-bold">{grouped(r.stok)} <span className="text-[11px] font-normal text-muted">{r.satuan}</span></td>
-                        <td className="num px-2 py-2.5 text-right">{rupiah(r.modal)}</td>
-                        <td className="px-2 py-2.5">{r.terakhirKeluar ? tgl(r.terakhirKeluar) : <span className="text-muted">Belum ada sejak dipantau</span>}</td>
-                        <td className="px-2 py-2.5">{r.terakhirMasuk ? tgl(r.terakhirMasuk) : <span className="text-muted">-</span>}</td>
-                        <td className="px-2 py-2.5 text-center">
-                          <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold ${hariClass(r.hariDiam, hari)}`}>{r.hariDiam == null ? "Tidak diketahui" : `${grouped(r.hariDiam)} hari`}</span>
-                        </td>
-                        <td className="px-2 py-2.5 text-right">
-                          <button type="button" className="h-9 rounded-lg border border-line px-3 text-xs font-bold" onClick={() => lihatBarang(r.nama)}>Lihat barang</button>
-                        </td>
+              {wide ? (
+                <div className="table-scroll">
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                      <tr>
+                        <th className="px-2 py-2">Barang</th>
+                        <th className="px-2 py-2 text-right">Stok / Modal</th>
+                        <th className="px-2 py-2">Terakhir</th>
+                        <th className="px-2 py-2 text-center">Tanpa Transaksi</th>
+                        <th className="px-2 py-2"><span className="sr-only">Aksi</span></th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <PageBar page={current} total={sorted.length} perPage={PER_PAGE} unit="barang" onPage={setPage} />
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.id} className="border-t border-line align-middle">
+                          <td className="px-2 py-2.5">
+                            <div className="font-semibold leading-snug text-slate-900 break-words">{r.nama}</div>
+                            <Chips r={r} />
+                            <div className="mt-1 break-words font-mono text-xs text-slate-700">{r.partNumber || r.kode || "-"}{r.partNumbersAlt ? <span className="ml-1 text-[11px] text-slate-500">Alt: {r.partNumbersAlt}</span> : null}</div>
+                          </td>
+                          <td className="num px-2 py-2.5 text-right">
+                            <div className="font-bold">{grouped(r.stok)} <span className="text-[11px] font-normal text-muted">{r.satuan}</span></div>
+                            <div className="text-xs text-slate-600">{rupiah(r.modal)}</div>
+                          </td>
+                          <td className="px-2 py-2.5 text-xs">
+                            <div><span className="text-muted">Terjual: </span>{r.terakhirKeluar ? tgl(r.terakhirKeluar) : <span className="text-muted">belum ada</span>}</div>
+                            <div className="mt-0.5"><span className="text-muted">Masuk: </span>{r.terakhirMasuk ? tgl(r.terakhirMasuk) : <span className="text-muted">-</span>}</div>
+                          </td>
+                          <td className="px-2 py-2.5 text-center"><HariBadge r={r} batas={hari} /></td>
+                          <td className="px-2 py-2.5 text-right">
+                            <button type="button" className="h-9 whitespace-nowrap rounded-lg border border-line px-3 text-xs font-bold hover:bg-slate-50" onClick={() => lihatBarang(r.nama)}>Lihat barang</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {rows.map((r) => (
+                    <div key={r.id} className="rounded-2xl border border-line p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold leading-snug text-slate-900 break-words">{r.nama}</div>
+                          <Chips r={r} />
+                        </div>
+                        <HariBadge r={r} batas={hari} />
+                      </div>
+                      <div className="mt-1 break-words font-mono text-xs text-slate-700">{r.partNumber || r.kode || "-"}{r.partNumbersAlt ? <span className="ml-1 text-[11px] text-slate-500">Alt: {r.partNumbersAlt}</span> : null}</div>
+                      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                        <div><span className="text-muted">Stok: </span><b className="num">{grouped(r.stok)} {r.satuan}</b></div>
+                        <div><span className="text-muted">Modal: </span><b className="num">{rupiah(r.modal)}</b></div>
+                        <div><span className="text-muted">Terjual: </span>{r.terakhirKeluar ? tgl(r.terakhirKeluar) : "belum ada"}</div>
+                        <div><span className="text-muted">Masuk: </span>{r.terakhirMasuk ? tgl(r.terakhirMasuk) : "-"}</div>
+                      </div>
+                      <button type="button" className="mt-2.5 h-10 w-full rounded-lg border border-line text-xs font-bold hover:bg-slate-50" onClick={() => lihatBarang(r.nama)}>Lihat barang</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <PageBar page={current} total={total} perPage={PER_PAGE} unit="barang" onPage={setPage} />
             </div>
           )
         ) : null}

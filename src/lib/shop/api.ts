@@ -1572,10 +1572,10 @@ export type BarangTidakLaku = {
 };
 
 export const listBarangTidakLaku = createServerFn({ method: "GET" })
-  .validator((input: { hari?: number; q?: string; urut?: string; kategori?: string[]; merek?: string[] }) => ({ hari: Number(input?.hari ?? 90), q: String(input?.q ?? ""), urut: String(input?.urut ?? "lama"), kategori: strList(input?.kategori), merek: strList(input?.merek) }))
+  .validator((input: { hari?: number; q?: string; urut?: string; kategori?: string[]; merek?: string[]; page?: number; semua?: boolean; opsi?: boolean }) => ({ hari: Number(input?.hari ?? 90), q: String(input?.q ?? ""), urut: String(input?.urut ?? "lama"), kategori: strList(input?.kategori), merek: strList(input?.merek), page: Math.max(1, Math.floor(Number(input?.page ?? 1)) || 1), semua: input?.semua === true, opsi: input?.opsi !== false }))
   .handler(async ({ data }) => {
     const { listBarangTidakLaku: run } = await import("./logic.server");
-    return run(data) as Promise<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak: string; terpotong: boolean; categories: string[]; mereks: string[]; adaTanpaMerek: boolean }>;
+    return run(data) as Promise<{ hari: number; items: BarangTidakLaku[]; jumlah: number; modal: number; dataSejak?: string; page: number; perPage: number; terpotong: boolean; categories?: string[]; mereks?: string[]; adaTanpaMerek?: boolean }>;
   });
 
 export const countBarangTidakLaku = createServerFn({ method: "GET" })

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { AmbilDialog } from "@/components/shop/gudang-dialogs";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { GUDANG_HINT_CLASS, PindahMenungguTanda, PindahTombol } from "@/components/shop/stock-table";
-import { checkout, listFilterBarang, listMasters, listPartners, listShifts, savePartner, saveProduct, searchProducts } from "@/lib/shop/api";
+import { checkout, listFilterBarang, listMasters, listPartners, listShifts, savePartner, searchProducts } from "@/lib/shop/api";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 import { useCustomPrice, type CustomLine } from "@/lib/shop/custom-price";
 import { printSaleReceipt } from "@/lib/shop/print";
@@ -70,7 +70,6 @@ function KasirPage() {
   const [camera, setCamera] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [partnerOpen, setPartnerOpen] = useState(false);
-  const [productOpen, setProductOpen] = useState(false);
   const [ambil, setAmbil] = useState<Product | null>(null);
   const [searchTick, setSearchTick] = useState(0);
   // Tampilan HP: keranjang & pembayaran muncul sebagai panel dari bawah (tampilan saja, alur tidak berubah).
@@ -373,9 +372,6 @@ function KasirPage() {
           </div>
         ) : null}
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
-          {me.role !== "Kasir" ? (
-            <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm! font-bold text-blue-800 shadow-sm hover:bg-blue-100" onClick={() => setProductOpen(true)}><Plus className="size-5" aria-hidden />Tambah Baru</button>
-          ) : null}
           <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-4 text-sm! font-bold text-purple-700 shadow-sm hover:bg-purple-100" onClick={() => setCustomOpen(true)}><Wrench className="size-5" aria-hidden />Jasa / Item Custom</button>
           {!camera ? <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 text-sm! font-bold text-green-700 shadow-sm hover:bg-green-100" onClick={() => setCamera(true)}><ScanBarcode className="size-5" aria-hidden />Scan Barcode (Kamera)</button> : null}
           <Link to="/retur" className="ml-auto inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-600 shadow-sm hover:bg-red-100"><RotateCcw className="size-5" aria-hidden />Proses Retur/Tukar</Link>
@@ -680,7 +676,6 @@ function KasirPage() {
           }}
         />
       ) : null}
-      {productOpen ? <QuickProduct onClose={() => setProductOpen(false)} onSaved={() => { setProductOpen(false); toast.success("Barang baru berhasil ditambahkan"); }} /> : null}
       {scanConfirm ? (
         <ScanConfirm
           product={scanConfirm.product}
@@ -767,46 +762,6 @@ function QuickPartner({ onClose, onSave }: { onClose: () => void; onSave: (nama:
         <div className="mt-3 space-y-3">
           <input className={inputClass} placeholder="Nama pelanggan" value={nama} onChange={(e) => setNama(e.target.value)} />
           <input className={inputClass} placeholder="Telepon" value={telp} onChange={(e) => setTelp(e.target.value)} />
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="h-11 px-3" onClick={() => void closeWithDraft([draft], onClose)}>Batal</button>
-          <PrimaryButton type="submit" disabled={busyForm}>Simpan</PrimaryButton>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function QuickProduct({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const draft = useDialogDraft("kasir:draft:barang-baru", { nama: "", part: "", kategori: "SPAREPART", harga: "", stok: "0" });
-  const [nama, setNama] = draft.field("nama");
-  const [part, setPart] = draft.field("part");
-  const [kategori, setKategori] = draft.field("kategori");
-  const [harga, setHarga] = draft.field("harga");
-  const [stok, setStok] = draft.field("stok");
-  const [busyForm, setBusyForm] = useState(false);
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
-      <form className="w-full max-w-sm rounded-2xl bg-panel p-4" onSubmit={(e) => {
-        e.preventDefault();
-        setBusyForm(true);
-        void saveProduct({
-          data: {
-            partNumber: part, partNumbersAlt: "", nama, kategori, merek: "", satuan: "Pcs", stokMin: 0,
-            stok: Number(stok) || 0, hargaBeli: 0, hargaJual: digits(harga), satuanAlt: "", isiSatuanAlt: 0,
-            hargaJualAlt: 0, pajakStatus: "Non Pajak", kodePajak: "", keterangan: "",
-          },
-        }).then(() => { draft.clear(); onSaved(); }).catch((error: Error) => toast.error(error.message)).finally(() => setBusyForm(false));
-      }}>
-        <h3 className="font-semibold">Barang baru</h3>
-        <DraftBar className="mt-2" restoredAt={draft.restoredAt} savedAt={draft.savedAt} onDiscard={draft.discard} />
-        <p className="mt-1 text-xs text-muted">Satuan kedua dan harga beli bisa dilengkapi nanti di Daftar Sparepart.</p>
-        <div className="mt-3 space-y-3">
-          <input className={inputClass} placeholder="Nama barang" value={nama} onChange={(e) => setNama(e.target.value)} />
-          <input className={inputClass} placeholder="Part number" value={part} onChange={(e) => setPart(e.target.value)} />
-          <input className={inputClass} placeholder="Kategori, contoh Oli" value={kategori} onChange={(e) => setKategori(e.target.value)} />
-          <input className={`${inputClass} num`} placeholder="Harga jual" inputMode="numeric" value={harga} onChange={(e) => setHarga(grouped(digits(e.target.value)))} />
-          <input className={`${inputClass} num`} placeholder="Stok awal" inputMode="numeric" value={stok} onChange={(e) => setStok(e.target.value.replace(/\D/g, ""))} />
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className="h-11 px-3" onClick={() => void closeWithDraft([draft], onClose)}>Batal</button>
