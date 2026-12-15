@@ -7,7 +7,7 @@ import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { MultiFilter } from "@/components/shop/multi-filter";
 import { PeriodPicker } from "@/components/shop/period";
-import { PageBar, usePaged } from "@/components/shop/page-bar";
+import { PageBar, useIsWide, usePaged } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { listSalesNotes, listSoldItems, type SalesNote } from "@/lib/shop/api";
 import { grouped, rupiah, todayInput, when } from "@/lib/shop/format";
@@ -35,6 +35,7 @@ function LaporanPenjualanPage() {
   const [summary, setSummary] = useState<Row>({});
   const [notes, setNotes] = useState<SalesNote[]>([]);
   const [loading, setLoading] = useState(false);
+  const wide = useIsWide();
 
   useEffect(() => {
     setLoading(true);
@@ -145,26 +146,48 @@ function LaporanPenjualanPage() {
           {view === "nota" ? (
             <div className="space-y-3 p-3">
               {notes.length === 0 ? <p className="py-10 text-center text-muted">Belum ada transaksi pada periode ini.</p> : notesPaged.slice.map((n) => (
-                <div key={n.nomor} className="rounded-xl border border-line">
-                  <div className="flex flex-wrap items-start justify-between gap-2 bg-slate-50 px-3 py-2">
-                    <div>
-                      <p className="font-bold">{n.nomor} <span className="ml-1 text-xs font-medium text-muted">{n.source}</span></p>
-                      <p className="text-xs text-muted">{when(n.tanggal)} · {n.source === "Manual" ? "Admin" : "Kasir"}: {n.kasir || "-"} · Pelanggan: {n.tujuan || "Umum"} · {n.metode_bayar || "-"}{n.status_bayar === "Bon" ? " · BON" : ""}</p>
+                <div key={n.nomor} className="overflow-hidden rounded-xl border border-slate-300 bg-white">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-300 bg-slate-100 px-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-1.5 font-bold text-slate-900">{n.nomor}
+                        <span className="rounded bg-slate-300 px-1.5 py-px text-[11px] font-bold text-slate-800">{n.source}</span>
+                        {n.status_bayar === "Bon" ? <span className="rounded bg-rose-100 px-1.5 py-px text-[11px] font-bold text-rose-700">BON</span> : null}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-600">{when(n.tanggal)} · {n.source === "Manual" ? "Admin" : "Kasir"}: {n.kasir || "-"} · Pelanggan: {n.tujuan || "Umum"} · {n.metode_bayar || "-"}</p>
                     </div>
-                    <p className="num mt-0.5 text-lg font-extrabold text-slate-900">{rupiah(n.total)}</p>
+                    <p className="num text-lg font-extrabold text-slate-900">{rupiah(n.total)}</p>
                   </div>
-                  <table className="w-full text-sm">
-                    <tbody>
+                  {wide ? (
+                    <table className="w-full table-fixed text-sm">
+                      <colgroup><col /><col className="w-[14%]" /><col className="w-[20%]" /><col className="w-[22%]" /></colgroup>
+                      <thead className="text-[11px] font-bold tracking-wide text-slate-600 uppercase">
+                        <tr><th className="px-3 py-1.5 text-left">Barang</th><th className="px-2 py-1.5 text-right">Qty</th><th className="px-2 py-1.5 text-right">Harga</th><th className="px-3 py-1.5 text-right">Subtotal</th></tr>
+                      </thead>
+                      <tbody>
+                        {n.lines.map((l, i) => (
+                          <tr key={i} className="border-t border-line align-top">
+                            <td className="px-3 py-2 font-medium break-words text-slate-900">{l.nama}{l.part_number ? <span className="block text-xs font-normal text-slate-500">PN: {l.part_number}</span> : null}</td>
+                            <td className="num px-2 py-2 text-right whitespace-nowrap">{grouped(l.jumlah)} {l.satuan}</td>
+                            <td className="num px-2 py-2 text-right whitespace-nowrap">{rupiah(l.harga_satuan)}</td>
+                            <td className="num px-3 py-2 text-right font-semibold whitespace-nowrap">{rupiah(l.harga_satuan * l.jumlah)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div>
                       {n.lines.map((l, i) => (
-                        <tr key={i} className="border-t border-line">
-                          <td className="px-3 py-1.5">{l.nama}{l.part_number ? <span className="block text-[11px] text-muted">PN: {l.part_number}</span> : null}</td>
-                          <td className="num px-2 text-right whitespace-nowrap">{grouped(l.jumlah)} {l.satuan}</td>
-                          <td className="num px-2 text-right whitespace-nowrap">{rupiah(l.harga_satuan)}</td>
-                          <td className="num px-3 text-right whitespace-nowrap font-semibold">{rupiah(l.harga_satuan * l.jumlah)}</td>
-                        </tr>
+                        <div key={i} className="border-t border-line px-3 py-2">
+                          <p className="font-medium break-words text-slate-900">{l.nama}</p>
+                          {l.part_number ? <p className="text-xs text-slate-500">PN: {l.part_number}</p> : null}
+                          <div className="num mt-1 flex items-baseline justify-between gap-2 text-xs text-slate-700">
+                            <span>{grouped(l.jumlah)} {l.satuan} × {rupiah(l.harga_satuan)}</span>
+                            <b className="text-sm text-slate-900">{rupiah(l.harga_satuan * l.jumlah)}</b>
+                          </div>
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
