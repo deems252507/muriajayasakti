@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, MessageSquarePlus, MoreVertical, Plus, Search, Trash2, Users, X } from "lucide-react";
@@ -152,7 +153,7 @@ function ChatPage() {
             </div>
             <p className="text-xs text-muted">Pesan pribadi dan grup khusus (chat + catatan bersama).</p>
             <PushToggle />
-            <input className="mt-2 h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-accent" placeholder="Cari nama staff" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <SearchInput onClear={() => { setFilter(""); }} wrapClassName="mt-2" className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-accent" placeholder="Cari nama staff" value={filter} onChange={(e) => setFilter(e.target.value)} />
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto" style={{ touchAction: "pan-y pinch-zoom", overscrollBehaviorY: "contain" }}>
             <li className="flex items-center justify-between bg-slate-100 px-3 py-1.5">
@@ -276,7 +277,7 @@ function NewChatModal(props: { contacts: Contact[]; canMakeGroup: boolean; onClo
         </div>
         <div className="relative mt-2">
           <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted" />
-          <input autoFocus className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm outline-none focus:border-accent" placeholder="Cari nama staff" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput onClear={() => { setQ(""); }} autoFocus className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm outline-none focus:border-accent" placeholder="Cari nama staff" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <ul className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border border-line bg-white">
           {canMakeGroup && !needle ? (

@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
 import { AlarmClock, ArrowDownUp, Check, MessageSquare, MessageSquareText, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
@@ -550,7 +551,7 @@ function InboxModal({ initial, onClose }: { initial: InboxStart; onClose: () => 
                 })}
               </div>
               <div className="flex gap-2">
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari barang, nota, isi komentar, nama Admin..." className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-blue-100" />
+                <SearchInput onClear={() => { setQ(""); }} wrapClassName="min-w-0 flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari barang, nota, isi komentar, nama Admin..." className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-blue-100" />
                 <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Jenis" className="h-10 w-28 shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-xs">
                   {KIND_FILTERS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
                 </select>

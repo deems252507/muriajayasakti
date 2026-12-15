@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { useId, useState } from "react";
 
 /** Dropdown centang banyak pilihan dengan kotak cari (dipakai untuk filter Merek). */
@@ -34,7 +35,7 @@ export function MultiFilter({
       </summary>
       <div className="absolute left-0 top-14 z-20 w-full min-w-[min(360px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
         <div className="space-y-2 border-b border-line bg-white p-3">
-          <input
+          <SearchInput onClear={() => { setSearch(""); }}
             className="h-12 w-full rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-blue-500"
             placeholder={`Cari nama ${noun}...`}
             value={search}

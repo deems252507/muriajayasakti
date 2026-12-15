@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { createFileRoute } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
@@ -289,7 +290,7 @@ function JejakPage() {
       ) : null}
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <input className={`${inputClass} min-w-0 flex-1 basis-56`} placeholder="Cari aktivitas, pengguna, nomor nota..." value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput onClear={() => { setQ(""); }} wrapClassName="min-w-0 flex-1 basis-56" className={`${inputClass}`} placeholder="Cari aktivitas, pengguna, nomor nota..." value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={`${inputClass} !w-auto`} aria-label="Filter pengguna" value={user} onChange={(e) => setUser(e.target.value)}>
           <option value="">Semua pengguna</option>
           {users.map(([u, n]) => <option key={u} value={u}>{n}</option>)}

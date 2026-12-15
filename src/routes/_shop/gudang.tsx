@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRightLeft, Check, Store, ClipboardCheck, FileText, History, Pencil, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Warehouse, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -266,7 +267,7 @@ function StokTab({ onHistory, canHistory }: { onHistory: (productId: number) => 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input className={`${inputClass} pl-9`} placeholder="Cari nama, part number, kode pajak" aria-label="Cari barang gudang" value={q} onChange={(event) => setQ(event.target.value)} />
+            <SearchInput onClear={() => { setQ(""); }} className={`${inputClass} pl-9`} placeholder="Cari nama, part number, kode pajak" aria-label="Cari barang gudang" value={q} onChange={(event) => setQ(event.target.value)} />
           </div>
           <select className={`${inputClass} sm:!w-48`} aria-label="Kategori" value={kategori} onChange={(event) => setKategori(event.target.value)}>
             <option value="">Semua kategori</option>
@@ -482,7 +483,7 @@ function RiwayatTab({ hid, onClearHid }: { hid?: number; onClearHid: () => void 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input className={`${inputClass} pl-9`} placeholder="Cari barang, petugas, atau catatan" aria-label="Cari riwayat" value={q} onChange={(event) => setQ(event.target.value)} />
+            <SearchInput onClear={() => { setQ(""); }} className={`${inputClass} pl-9`} placeholder="Cari barang, petugas, atau catatan" aria-label="Cari riwayat" value={q} onChange={(event) => setQ(event.target.value)} />
           </div>
           <select className={`${inputClass} sm:!w-44`} aria-label="Jenis catatan" value={tipe} onChange={(event) => setTipe(event.target.value)}>
             <option value="">Semua jenis</option>
@@ -633,7 +634,7 @@ function PerluTab({ onLoaded }: { onLoaded?: () => void }) {
         <p className="mt-0.5 text-xs text-slate-600">Stok toko sudah sama dengan atau di bawah stok minimum, sedangkan gudang masih ada. Jumlah saran mengisi toko sampai 2 kali stok minimum (paling banyak sebesar stok gudang) dan bisa diubah saat mengambil.</p>
         <div className="relative mt-3">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input className={`${inputClass} pl-9`} placeholder="Cari barang" aria-label="Cari barang" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput onClear={() => { setQ(""); }} className={`${inputClass} pl-9`} placeholder="Cari barang" aria-label="Cari barang" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter status stok toko">
           {filters.map(([key, name, n, on]) => (

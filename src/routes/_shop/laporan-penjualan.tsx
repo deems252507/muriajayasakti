@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
@@ -92,7 +93,7 @@ function LaporanPenjualanPage() {
         <div className="mt-3 space-y-2">
           <PeriodPicker start={start} end={end} onChange={(s, e) => { setStart(s); setEnd(e); }} />
           <div className="grid gap-2 md:grid-cols-3">
-            <input className={inputClass} placeholder="Cari nama barang / part number / kode pajak" value={q} onChange={(e) => setQ(e.target.value)} />
+            <SearchInput onClear={() => { setQ(""); }} className={inputClass} placeholder="Cari nama barang / part number / kode pajak" value={q} onChange={(e) => setQ(e.target.value)} />
             <select className={inputClass} value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="Kasir">Penjualan Kasir saja</option>
               <option value="Manual">Keluar dari Transaksi Manual saja</option>

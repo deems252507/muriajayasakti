@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, ClipboardCheck, FileText, Pencil, Search, Store, Trash2, Undo2, Warehouse, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -164,7 +165,7 @@ function AlokasiPage() {
         <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input className={`${inputClass} pl-9`} aria-label="Cari faktur" placeholder="Cari nomor faktur, pemasok, atau barang" value={q} onChange={(e) => setQ(e.target.value)} />
+            <SearchInput onClear={() => { setQ(""); }} className={`${inputClass} pl-9`} aria-label="Cari faktur" placeholder="Cari nomor faktur, pemasok, atau barang" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <select className={inputClass} aria-label="Filter pemasok" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
             <option value="">Semua pemasok</option>

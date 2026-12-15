@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -351,7 +352,7 @@ export function ItemEditor(props: {
             <CatatanBarang className="mt-2" name={row.nama} disabled={row.removed} value={row.catatan} onChange={(catatan) => patchRow(row.id, { catatan })} />
             {withSwap && !row.removed ? (
               <div className="mt-2">
-                <input className={`${inputClass} h-9 text-xs`} placeholder="Ganti barang ini: ketik nama / part number" value={swap?.id === row.id ? swap.q : ""} onChange={(e) => {
+                <SearchInput onClear={() => { setSwap(null); }} className={`${inputClass} h-9 text-xs`} placeholder="Ganti barang ini: ketik nama / part number" value={swap?.id === row.id ? swap.q : ""} onChange={(e) => {
                   const q = e.target.value;
                   setSwap({ id: row.id, q, items: [] });
                   if (q.trim().length < 1) return;
@@ -417,7 +418,7 @@ export function ItemEditor(props: {
             </div>
           ) : null}
         </div>
-        <input className={`${inputClass} mt-2`} placeholder="Cari nama, part number, merek, atau kategori" value={addQ} onChange={(e) => setAddQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (addHits[0]) addProduct(addHits[0], e.shiftKey && hasDus(infoOf(addHits[0]))); } }} />
+        <SearchInput onClear={() => { setAddQ(""); }} wrapClassName="mt-2" className={`${inputClass}`} placeholder="Cari nama, part number, merek, atau kategori" value={addQ} onChange={(e) => setAddQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (addHits[0]) addProduct(addHits[0], e.shiftKey && hasDus(infoOf(addHits[0]))); } }} />
         {addQ.trim() ? (
           <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-line bg-white">
             {addHits.length === 0 ? <p className="px-3 py-3 text-center text-xs text-muted">Barang tidak ditemukan.</p> : null}

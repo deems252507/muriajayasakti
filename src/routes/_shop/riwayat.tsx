@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { DrafRiwayat } from "@/components/shop/draf-riwayat";
 import { NumberPager } from "@/components/shop/page-ui";
 import { EmptyState, TableSkeleton } from "@/components/shop/states";
@@ -261,7 +262,7 @@ function RiwayatPage() {
         </div>
       </div>
       <div className="mt-3 grid gap-2 md:grid-cols-3 xl:grid-cols-4">
-        <input className={inputClass} placeholder="Cari nota, barang, part number, merek, pemasok, keterangan, catatan (boleh beberapa kata)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+        <SearchInput onClear={() => { setPage(1); setQ(""); }} className={inputClass} placeholder="Cari nota, barang, part number, merek, pemasok, keterangan, catatan (boleh beberapa kata)" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
         <select className={inputClass} value={tujuan} onChange={(e) => { setPage(1); setTujuan(e.target.value); }}>
           <option value="">Semua Pelanggan / Supplier</option>
           {tujuan && !partners.some((row) => row.nama.toLowerCase() === tujuan.toLowerCase()) ? <option value={tujuan}>{tujuan}</option> : null}

@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { useDraf } from "@/components/shop/draf";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
@@ -240,9 +241,9 @@ function ManualPage() {
             <button type="button" onClick={() => pilihJenis("KELUAR")} className={`h-14 rounded-xl border-2 text-base font-extrabold ${jenis === "KELUAR" ? "border-red-600 bg-red-600 text-white" : "border-line bg-white text-slate-600"}`}>− KELUAR</button>
           </div>
           <p className="mt-1 text-xs text-slate-600">Semua barang di nota ikut berjenis <b>{jenis === "MASUK" ? "Masuk" : "Keluar"}</b>. Kalau perlu campuran, klik tombol jenis di baris tertentu; baris itu tidak ikut berubah lagi.</p>
-          <input
+          <SearchInput onClear={() => { setQ(""); }} wrapClassName="mt-3"
             ref={searchRef}
-            className="mt-3 h-14 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-lg font-semibold outline-none focus:border-blue-600"
+            className="h-14 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-lg font-semibold outline-none focus:border-blue-600"
             placeholder={adaFilter ? "Persempit dengan nama / part number (boleh kosong)" : "Cari nama / part number, lalu Enter"}
             value={q}
             onChange={(e) => setQ(e.target.value)}

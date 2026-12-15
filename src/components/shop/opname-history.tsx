@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -153,7 +154,7 @@ export function OpnameHistory({
       ) : null}
 
       <div className={`grid gap-2 sm:grid-cols-2 ${productId != null ? "xl:grid-cols-[repeat(2,minmax(0,1fr))_auto_auto_auto]" : "xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_repeat(2,minmax(0,.8fr))_auto_auto_auto]"}`}>
-        {productId != null ? null : <input className={inputClass} placeholder="Cari nama, kode, part number, merek, petugas" aria-label="Cari riwayat" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />}
+        {productId != null ? null : <SearchInput onClear={() => { setPage(1); setQ(""); }} className={inputClass} placeholder="Cari nama, kode, part number, merek, petugas" aria-label="Cari riwayat" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />}
         {productId != null ? null : <KategoriPicker value={kategori} options={categories} onChange={(next) => { setPage(1); setKategori(next); }} />}
         <input type="date" className={inputClass} aria-label="Dari tanggal" value={dateFrom} onChange={(e) => { setPage(1); setDateFrom(e.target.value); }} />
         <input type="date" className={inputClass} aria-label="Sampai tanggal" value={dateTo} onChange={(e) => { setPage(1); setDateTo(e.target.value); }} />

@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { Package, Receipt, Wallet, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -96,7 +97,7 @@ export function ShareToChat({ data, onClose }: { data: ShareRef; onClose: () => 
           <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg border border-line" onClick={onClose} aria-label="Tutup"><X className="size-4" /></button>
         </div>
         <div className="p-3">
-          <input className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-accent" placeholder="Cari staff atau grup" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <SearchInput onClear={() => { setFilter(""); }} className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-accent" placeholder="Cari staff atau grup" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
         <ul className="min-h-0 flex-1 overflow-y-auto border-y border-line">
           {shownGroups.map((g) => row(`g:${g.id}`, g.nama, "Grup", <span className="grid size-8 shrink-0 place-items-center rounded-full bg-amber-100 text-xs font-bold text-amber-800">G</span>))}

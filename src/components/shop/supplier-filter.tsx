@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { inputClass } from "@/components/shop/shell";
@@ -31,7 +32,7 @@ export function SupplierFilter({ suppliers, value, onChange }: { suppliers: Part
         <div className="absolute left-0 top-12 z-30 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
           <div className="border-b border-line p-2">
             <div className="relative">
-              <input autoFocus className="h-10 w-full rounded-lg border border-line px-3 pr-10 text-sm outline-none focus:border-blue-500" placeholder="Cari/Pilih..." value={text} onChange={(e) => { setText(e.target.value); setShowList(true); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setShowList(true); } }} />
+              <SearchInput onClear={() => { setText(""); setShowList(true); }} buttonClassName="mr-10" autoFocus className="h-10 w-full rounded-lg border border-line px-3 pr-10 text-sm outline-none focus:border-blue-500" placeholder="Cari/Pilih..." value={text} onChange={(e) => { setText(e.target.value); setShowList(true); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setShowList(true); } }} />
               <button type="button" aria-label="Tampilkan daftar pemasok" title="Tampilkan daftar pemasok" className="absolute right-1 top-1 grid size-8 place-items-center rounded-md text-slate-700 hover:bg-slate-100" onClick={() => setShowList((v) => !v)}><Search className="size-4" /></button>
             </div>
           </div>

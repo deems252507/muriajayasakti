@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
@@ -167,7 +168,7 @@ function BonPage() {
               <button key={value} type="button" onClick={() => setStatus(value)} className={`h-9 rounded-lg px-3 text-xs font-bold transition ${status === value ? "bg-white text-accent shadow-sm" : "text-slate-600"}`}>{label}</button>
             ))}
           </div>
-          <input className={`${inputClass} max-w-xs`} placeholder="Cari nama pelanggan" value={customer} onChange={(e) => setCustomer(e.target.value)} />
+          <SearchInput onClear={() => { setCustomer(""); }} wrapClassName="max-w-xs" className={`${inputClass}`} placeholder="Cari nama pelanggan" value={customer} onChange={(e) => setCustomer(e.target.value)} />
           <ExpandGroup align="end"><ExpandButton label="Reset" icon={<RotateCcw />} onClick={() => { setStatus("Bon"); setCustomer(""); setStart(""); setEnd(""); }} /></ExpandGroup>
         </div>
         <details className="mt-3 text-sm" open={Boolean(start || end)}>

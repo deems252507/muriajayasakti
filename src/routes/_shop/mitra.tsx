@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -132,8 +133,8 @@ function MitraPage() {
               </button>
             ))}
           </div>
-          <input
-            className={`${inputClass} sm:max-w-xs`}
+          <SearchInput onClear={() => { setQ(""); }} wrapClassName="sm:max-w-xs"
+            className={`${inputClass}`}
             placeholder={`Cari ${tab.toLowerCase()} (nama, HP, alamat)`}
             value={q}
             onChange={(e) => setQ(e.target.value)}

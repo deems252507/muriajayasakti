@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -198,7 +199,7 @@ function SettingsPage() {
                     </summary>
                     <div className="absolute left-0 top-12 z-20 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
                       <div className="space-y-2 border-b border-line bg-white p-3">
-                        <input
+                        <SearchInput onClear={() => { setJenisQ(""); }}
                           className="h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-blue-500"
                           placeholder="Cari nama kategori..."
                           value={jenisQ}

@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { BellRing, MessageCircle, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -210,10 +211,10 @@ export function PresenceButton({ meUsername, meRole }: { meUsername: string; meR
           <div className="px-4 pb-3">
             <label className="flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3">
               <Search className="size-4 shrink-0 text-muted" />
-              <input
+              <SearchInput onClear={() => { setQuery(""); setShowAll(false); }} wrapClassName="min-w-0 flex-1"
                 value={query}
                 placeholder="Cari nama staf"
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                className="bg-transparent text-sm outline-none"
                 onChange={(event) => { setQuery(event.target.value); if (!event.target.value) setShowAll(false); }}
               />
             </label>

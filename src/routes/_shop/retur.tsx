@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { AksiDraf, FilterStatus, labelDraf, useDraf } from "@/components/shop/draf";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
@@ -167,7 +168,7 @@ function ReturPage() {
                   .catch((error: Error) => toast.error(error.message))
                   .finally(() => setSearchingTransactions(false));
               }}>
-                <input className={inputClass} placeholder="Cari barang / pelanggan / kasir / nomor invoice" value={transactionQuery} onChange={(e) => setTransactionQuery(e.target.value)} />
+                <SearchInput onClear={() => { setTransactionQuery(""); }} className={inputClass} placeholder="Cari barang / pelanggan / kasir / nomor invoice" value={transactionQuery} onChange={(e) => setTransactionQuery(e.target.value)} />
                 <button className="h-11 shrink-0 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">{searchingTransactions ? "..." : "Cari"}</button>
               </form>
               {transactionHits.length > 0 ? (
@@ -240,7 +241,7 @@ function ReturPage() {
         </div>
         <div>
           <h3 className="font-semibold">Tukar Dengan Barang (Opsional)</h3>
-          <input className={`${inputClass} mt-3`} placeholder="Cari barang pengganti" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput onClear={() => { setQ(""); }} wrapClassName="mt-3" className={`${inputClass}`} placeholder="Cari barang pengganti" value={q} onChange={(e) => setQ(e.target.value)} />
           <BarangFilterBar filter={barangFilter} />
           {hits.length > 0 ? (
             <ul className="mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl">

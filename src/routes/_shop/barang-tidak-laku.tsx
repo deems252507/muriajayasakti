@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { EmptyState, SkeletonBlock } from "@/components/shop/states";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -130,7 +131,7 @@ function BarangTidakLakuPage() {
           <select className={inputClass} aria-label="Tidak ada transaksi selama" value={hari} onChange={(e) => setHari(Number(e.target.value))}>
             {PERIODE.map((d) => <option key={d.hari} value={d.hari}>Tanpa transaksi {d.label}</option>)}
           </select>
-          <input className={`${inputClass} md:col-span-2`} placeholder="Cari nama, part number, alt, kode pajak, merek, atau kategori" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput onClear={() => { setQ(""); }} wrapClassName="md:col-span-2" className={`${inputClass}`} placeholder="Cari nama, part number, alt, kode pajak, merek, atau kategori" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className={inputClass} aria-label="Urutan" value={urut} onChange={(e) => setUrut(e.target.value as Urut)}>
             <option value="lama">Paling lama tidak laku</option>
             <option value="stok_tinggi">Stok terbanyak</option>

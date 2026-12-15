@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { confirmDialog } from "@/lib/confirm";
 import {
   Camera, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Copy, CornerUpLeft, Download, FileText, Image as ImageIcon, Info, Mic, MoreVertical, Pause, Play, Package, Paperclip, Pencil, Pin, PinOff, Plus, Palette, Receipt, Search, Send, Smile, Trash2, X,
@@ -1647,7 +1648,7 @@ function ShareModal({ type, onClose, onPick }: { type: "barang" | "transaksi"; o
           <h3 className="font-bold">{type === "barang" ? "Bagikan barang" : "Bagikan transaksi"}</h3>
           <button type="button" className="grid size-9 place-items-center rounded-lg hover:bg-slate-100" aria-label="Tutup" onClick={onClose}><X className="size-4" /></button>
         </div>
-        <input autoFocus className="mt-2 h-11 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-accent" placeholder={type === "barang" ? "Cari nama, part number, atau merek" : "Cari nomor atau nama pelanggan"} value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput onClear={() => { setQ(""); }} wrapClassName="mt-2" autoFocus className="h-11 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-accent" placeholder={type === "barang" ? "Cari nama, part number, atau merek" : "Cari nomor atau nama pelanggan"} value={q} onChange={(e) => setQ(e.target.value)} />
         <ul className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border border-line bg-white">
           {rows === null ? <li className="p-4 text-center text-sm text-muted">Memuat...</li> : null}
           {rows && rows.length === 0 ? <li className="p-4 text-center text-sm text-muted">Tidak ditemukan.</li> : null}

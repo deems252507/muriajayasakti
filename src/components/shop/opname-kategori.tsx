@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { useRef, useState } from "react";
 
 /** Pilih kategori seperti di Daftar Sparepart: bisa diketik untuk mencari, boleh pilih lebih dari satu. */
@@ -22,7 +23,7 @@ export function KategoriPicker({ value, onChange, options, alignRight = false, n
       </summary>
       <div className={`absolute left-0 right-0 top-14 z-30 overflow-hidden rounded-xl border border-line bg-white shadow-xl ${alignRight ? "sm:left-auto sm:right-0" : "sm:right-auto"} sm:w-[400px]`}>
         <div className="space-y-2 border-b border-line p-3">
-          <input
+          <SearchInput onClear={() => { setSearch(""); }}
             className="h-12 w-full rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-blue-500"
             placeholder={`Ketik untuk mencari ${noun}...`}
             aria-label={`Cari ${noun}`}

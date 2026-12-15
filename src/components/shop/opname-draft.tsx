@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -150,7 +151,7 @@ export function OpnameDraft({ categories, canSave, onOpen, onChanged }: { catego
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
-        <input className={inputClass} placeholder="Cari nama, part number, alt, merek" aria-label="Cari barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+        <SearchInput onClear={() => { setPage(1); setQ(""); }} className={inputClass} placeholder="Cari nama, part number, alt, merek" aria-label="Cari barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
         <KategoriPicker value={kategori} options={categories} onChange={(next) => { setPage(1); setKategori(next); }} />
         {canSave && lokasi ? (
           <button type="button" aria-label={`Hapus semua hitungan lokasi ${lokasi}`} disabled={busy} onClick={() => void removeLokasi()} className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-danger sm:col-span-2 xl:col-span-1">

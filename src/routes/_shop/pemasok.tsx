@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { EmptyState, SkeletonBlock } from "@/components/shop/states";
 import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -670,7 +671,7 @@ function PemasokPage() {
             <option value="draf">Status: Draf ({drafList.length})</option>
             <option value="tersimpan">Status: Tersimpan</option>
           </select>
-          <input className={`${inputClass} sm:col-span-2 lg:col-span-1`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="sm:col-span-2 lg:col-span-1" className={`${inputClass}`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
           <input className={inputClass} type="date" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
           <input className={inputClass} type="date" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
@@ -823,9 +824,9 @@ function PemasokPage() {
               <div className="mt-5 grid gap-5">
                 <section className="rounded-xl border border-line bg-slate-50 p-4">
                   <h4 className="text-base font-extrabold">1. Cari & Tambah Barang</h4>
-                  <input
+                  <SearchInput onClear={() => { setProductQ(""); }} wrapClassName="mt-3"
                     ref={searchRef}
-                    className="mt-3 h-12 w-full rounded-lg border border-line bg-white px-3 text-base outline-none focus:border-blue-500"
+                    className="h-12 w-full rounded-lg border border-line bg-white px-3 text-base outline-none focus:border-blue-500"
                     placeholder="Ketik nama / part number, lalu Enter"
                     value={productQ}
                     onChange={(e) => setProductQ(e.target.value)}

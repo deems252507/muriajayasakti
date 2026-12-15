@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { AksiDraf, FilterStatus, labelDraf, useDraf } from "@/components/shop/draf";
 import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -453,7 +454,7 @@ function ReturPemasokPage() {
           </div>
         ) : null}
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-          <input className={`${inputClass} sm:col-span-2 lg:col-span-1`} placeholder="Cari no. retur, faktur, pemasok, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="sm:col-span-2 lg:col-span-1" className={`${inputClass}`} placeholder="Cari no. retur, faktur, pemasok, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <FilterStatus value={status} onChange={(v) => { setPage(1); setStatus(v); }} />
           <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
           <input className={inputClass} type="date" aria-label="Dari tanggal" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
@@ -588,8 +589,8 @@ function ReturPemasokPage() {
                   <h4 className="text-base font-extrabold">2. Pilih Faktur Pembelian</h4>
                   {!formSupplierId ? <p className="mt-3 rounded-lg border border-dashed border-line bg-white px-3 py-6 text-center text-sm text-muted">Pilih pemasok dulu. Semua faktur pembelian pemasok itu akan muncul di sini.</p> : (
                     <>
-                      <input
-                        className="mt-3 h-12 w-full rounded-lg border border-line bg-white px-3 text-base outline-none focus:border-blue-500"
+                      <SearchInput onClear={() => { setFakturPage(1); setFakturQ(""); }} wrapClassName="mt-3"
+                        className="h-12 w-full rounded-lg border border-line bg-white px-3 text-base outline-none focus:border-blue-500"
                         placeholder="Cari no. faktur atau nama barang (di pemasok ini)"
                         value={fakturQ}
                         onChange={(e) => { setFakturPage(1); setFakturQ(e.target.value); }}

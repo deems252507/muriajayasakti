@@ -1,3 +1,4 @@
+import { SearchInput } from "@/components/shop/search-input";
 import { confirmDialog } from "@/lib/confirm";
 import { ArrowLeft, Copy, ImagePlus, Pencil, Pin, PinOff, Plus, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -208,7 +209,7 @@ function GroupNotes({ groupId }: { groupId: number }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-3">
       <div className="flex gap-2">
-        <input className={`${fieldCls} h-11`} placeholder="Cari catatan" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput onClear={() => { setQ(""); }} className={`${fieldCls} h-11`} placeholder="Cari catatan" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-accent px-4 text-sm font-bold text-white" onClick={() => setDraft({ id: null, judul: "", isi: "", pinned: false })}><Plus className="size-4" />Catatan</button>
       </div>
 
