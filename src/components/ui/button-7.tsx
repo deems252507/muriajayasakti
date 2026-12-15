@@ -215,5 +215,5 @@ export function ExpandGroup({
   align?: "start" | "end";
   className?: string;
 }) {
-  return <div className={`inline-flex max-w-full flex-wrap items-center gap-1 align-middle ${className}`}>{children}</div>;
+  return <div className={`xgroup inline-flex max-w-full flex-wrap items-center gap-1 align-middle ${className}`}>{children}</div>;
 }

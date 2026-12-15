@@ -1104,3 +1104,7 @@ button[class*="shadow"]:active:not(:disabled):not(.xbtn):not([class*="inset-0"])
 html[data-bye] { background: #050b1f; }
 html[data-bye] body::after { content: ""; position: fixed; inset: 0; z-index: 99; background: #050b1f; animation: wc-fail 0.3s ease 5s forwards; }
 @keyframes wc-fail { to { opacity: 0; visibility: hidden; } }
+
+/* Kelompok tombol (ExpandGroup): di toolbar boleh turun baris bila sempit (flex-wrap), tetapi di dalam sel tabel tombol aksi
+   harus tetap satu baris. Kalau ikut turun baris, tombol menumpuk dan baris tabel jadi sangat tinggi saat layar di-zoom. */
+td .xgroup, th .xgroup { flex-wrap: nowrap; max-width: none; flex-shrink: 0; }
