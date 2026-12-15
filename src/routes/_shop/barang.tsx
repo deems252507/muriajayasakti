@@ -460,7 +460,7 @@ function BarangPage() {
             </ExpandGroup>
           )}
         />
-        <div className="mt-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} /></div>
+        <div className="mt-3"><NumberPager page={page} total={data?.total ?? 0} perPage={data?.perPage ?? 15} unit="Data" onPage={goPage} footer /></div>
       </Panel>
       {open ? (
         <div className="fixed inset-0 z-50 grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-4">

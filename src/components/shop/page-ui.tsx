@@ -80,7 +80,7 @@ function windowPages(page: number, pages: number): (number | "…")[] {
 }
 
 /** Baris "Total Data : 45" di kiri dan pager angka « ‹ 1 2 3 › » di kanan. */
-export function NumberPager({ page, total, perPage, onPage, unit = "Data", scroll = true }: { page: number; total: number; perPage: number; onPage: (page: number) => void; unit?: string; scroll?: boolean }) {
+export function NumberPager({ page, total, perPage, onPage, unit = "Data", scroll = true, footer = false }: { page: number; total: number; perPage: number; onPage: (page: number) => void; unit?: string; scroll?: boolean; /** Mode bawah tabel: kiri tampil "Menampilkan 1 – 15 dari 45 data", pager tetap di kanan. */ footer?: boolean }) {
   const pages = Math.max(1, Math.ceil(total / Math.max(1, perPage)));
   const go = (next: number) => {
     const n = Math.min(pages, Math.max(1, next));
@@ -92,10 +92,16 @@ export function NumberPager({ page, total, perPage, onPage, unit = "Data", scrol
   const idle = "border-slate-200 bg-white text-slate-700 hover:bg-slate-50";
   return (
     <div className="no-print flex flex-wrap items-center justify-between gap-2">
-      <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-extrabold text-blue-900 ring-1 ring-blue-100">
-        <Database className="size-4 text-blue-700" aria-hidden />
-        Total {unit} : {total.toLocaleString("id-ID")}
-      </span>
+      {footer ? (
+        <span className="text-sm font-medium text-slate-600">
+          {total === 0 ? "Tidak ada data" : `Menampilkan ${((Math.min(page, pages) - 1) * perPage + 1).toLocaleString("id-ID")} – ${Math.min(Math.min(page, pages) * perPage, total).toLocaleString("id-ID")} dari ${total.toLocaleString("id-ID")} ${unit.toLowerCase()}`}
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-extrabold text-blue-900 ring-1 ring-blue-100">
+          <Database className="size-4 text-blue-700" aria-hidden />
+          Total {unit} : {total.toLocaleString("id-ID")}
+        </span>
+      )}
       <div className="flex items-center gap-1.5">
         <button type="button" aria-label="Halaman pertama" className={`${base} ${idle}`} disabled={page <= 1} onClick={() => go(1)}><ChevronsLeft className="size-4" /></button>
         <button type="button" aria-label="Halaman sebelumnya" className={`${base} ${idle}`} disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft className="size-4" /></button>
