@@ -17,11 +17,12 @@ export const Route = createFileRoute("/_shop/barang-tidak-laku")({ component: Ba
 
 const PER_PAGE = 25;
 const PERIODE: { hari: number; label: string }[] = [
-  { hari: 14, label: "2 minggu (14 hari)" },
   { hari: 30, label: "1 bulan (30 hari)" },
   { hari: 60, label: "2 bulan (60 hari)" },
   { hari: 90, label: "3 bulan (90 hari)" },
+  { hari: 180, label: "6 bulan (180 hari)" },
 ];
+const HARI_AWAL = 30;
 type Urut = "lama" | "stok_tinggi" | "stok_rendah" | "modal" | "nama";
 const DAY = 86400000;
 const URUTAN_LABEL: Record<Urut, string> = { lama: "Paling lama tidak laku", stok_tinggi: "Stok terbanyak", stok_rendah: "Stok tersedikit", modal: "Modal tertahan terbesar", nama: "Nama A-Z" };
@@ -52,7 +53,7 @@ function HariBadge({ r, batas }: { r: BarangTidakLaku; batas: number }) {
 
 function BarangTidakLakuPage() {
   const navigate = useNavigate();
-  const [hari, setHari] = usePersistedState("tl:hari", 14);
+  const [hari, setHari] = usePersistedState("tl:hari", HARI_AWAL);
   const [q, setQ] = usePersistedState("tl:q", "");
   const [urut, setUrut] = usePersistedState<Urut>("tl:urut", "lama");
   const [kategori, setKategori] = usePersistedState<string[]>("tl:kategori", []);
@@ -63,6 +64,8 @@ function BarangTidakLakuPage() {
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const wide = useIsWide();
+  // Pilihan periode lama yang masih tersimpan di tab (mis. 14 hari) dikembalikan ke pilihan awal.
+  useEffect(() => { if (!PERIODE.some((d) => d.hari === hari)) setHari(HARI_AWAL); }, [hari, setHari]);
   // Pilihan Kategori/Merek hanya diminta ke server saat periode, kata cari, atau kategori berubah (bukan saat ganti halaman/urutan).
   const optSig = JSON.stringify([hari, q, kategori]);
   const optSeen = useRef<string | null>(null);
@@ -198,7 +201,7 @@ function BarangTidakLakuPage() {
           <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
         </div>
         <ExpandGroup align="start" className="mt-2 self-start">
-          <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || hari !== 14 || urut !== "lama" || kategori.length > 0 || merek.length > 0)} onClick={() => { setQ(""); setHari(14); setUrut("lama"); setKategori([]); setMerek([]); setPage(1); }} />
+          <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || hari !== HARI_AWAL || urut !== "lama" || kategori.length > 0 || merek.length > 0)} onClick={() => { setQ(""); setHari(HARI_AWAL); setUrut("lama"); setKategori([]); setMerek([]); setPage(1); }} />
         </ExpandGroup>
         <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
           <div className="rounded-2xl border border-slate-200/70 bg-rose-50 p-4"><p className="text-xs font-semibold text-slate-600">Barang Tidak Laku</p><p className="num font-black text-rose-700">{data ? grouped(data.jumlah) : "-"}</p></div>
