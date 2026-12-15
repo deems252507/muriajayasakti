@@ -93,25 +93,21 @@ function LaporanPenjualanPage() {
         <p className="text-xs text-muted">Semua barang yang keluar (terjual) pada periode yang dipilih, dijumlahkan per barang atau per hari. Retur belum dikurangkan.</p>
         <div className="mt-3 space-y-2">
           <PeriodPicker start={start} end={end} onChange={(s, e) => { setStart(s); setEnd(e); }} />
-          <div className="grid gap-2 md:grid-cols-3">
+          <div className="grid gap-2 md:grid-cols-2">
             <SearchInput onClear={() => { setQ(""); }} className={inputClass} placeholder="Cari nama barang / part number / kode pajak" value={q} onChange={(e) => setQ(e.target.value)} />
             <select className={inputClass} value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="Kasir">Penjualan Kasir saja</option>
               <option value="Manual">Keluar dari Transaksi Manual saja</option>
               <option value="Semua">Kasir + Manual</option>
             </select>
-            <div className="flex gap-2">
-              <ExpandGroup align="start" className="self-start">
-                <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || adaFilter || source !== "Kasir" || start !== todayInput() || end !== todayInput())} onClick={() => { setQ(""); setKategori([]); setMerek([]); setSource("Kasir"); setStart(todayInput()); setEnd(todayInput()); }} />
-              <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={exportCsv} disabled={!items.length} />
-                <ExpandButton size="md" label="Cetak / Simpan PDF" icon={<Printer />} onClick={cetak} disabled={!notes.length} />
-              </ExpandGroup>
-            </div>
-          </div>
-          <div className="grid gap-2 md:grid-cols-3">
             <MultiFilter allLabel="Semua Kategori" noun="kategori" options={opsi?.categories ?? []} value={kategori} onChange={setKategori} />
             <MultiFilter allLabel="Semua Merek" noun="merek" options={opsi?.mereks ?? []} extraOption={opsi?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={setMerek} />
           </div>
+          <ExpandGroup align="start" className="self-start">
+            <ExpandButton size="md" label="Reset" icon={<RotateCcw />} disabled={!(q.trim() || adaFilter || source !== "Kasir" || start !== todayInput() || end !== todayInput())} onClick={() => { setQ(""); setKategori([]); setMerek([]); setSource("Kasir"); setStart(todayInput()); setEnd(todayInput()); }} />
+            <ExpandButton size="md" label="Unduh Excel (CSV)" icon={<Download />} onClick={exportCsv} disabled={!items.length} />
+            <ExpandButton size="md" label="Cetak / Simpan PDF" icon={<Printer />} onClick={cetak} disabled={!notes.length} />
+          </ExpandGroup>
           {adaFilter ? <p className="text-xs font-semibold text-amber-700">Filter kategori/merek aktif: daftar Per Nota hanya memuat nota yang berisi barang tersebut. Per Barang, Per Hari, Jumlah Nota, dan Nilai Penjualan hanya menghitung barang itu. Kartu Total Penjualan, Tunai, Transfer, dan Bon tetap menghitung semua nota pada periode.</p> : null}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
@@ -192,7 +188,7 @@ function LaporanPenjualanPage() {
               ))}
             </div>
           ) : view === "barang" ? (
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-[480px] text-sm">
               <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
                 <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2 text-right">Terjual</th><th className="px-2 py-2 text-right">Nota</th><th className="px-2 py-2 text-right">Nilai</th></tr>
               </thead>
@@ -209,7 +205,7 @@ function LaporanPenjualanPage() {
               </tbody>
             </table>
           ) : (
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full min-w-[420px] text-sm">
               <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
                 <tr><th className="px-2 py-2 text-left">Tanggal</th><th className="px-2 py-2 text-right">Nota</th><th className="px-2 py-2 text-right">Qty Terjual</th><th className="px-2 py-2 text-right">Nilai</th></tr>
               </thead>
