@@ -1,7 +1,7 @@
 import { useDraf } from "@/components/shop/draf";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { BadgePercent, CheckCircle2, Info, Plus, RotateCcw, ScanBarcode, Search, Store, Trash2, Wrench } from "lucide-react";
+import { BadgePercent, CheckCircle2, Info, Plus, RotateCcw, ScanBarcode, Search, Store, Trash2, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { closeWithDraft, DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
@@ -52,6 +52,7 @@ function KasirPage() {
   const [partners, setPartners] = useState<Partner[]>([]);
   const [banks, setBanks] = useState<Bank[]>([]);
   const [q, setQ] = usePersistedState("kasir:q", "");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [hits, setHits] = useState<Product[]>([]);
   const [kategori, setKategori] = usePersistedState<string[]>("kasir:kategori", []);
   const [merek, setMerek] = usePersistedState<string[]>("kasir:merek", []);
@@ -322,11 +323,13 @@ function KasirPage() {
         <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-700" aria-hidden />
         <input
-          className={`${inputClass} h-14! rounded-2xl! border! border-slate-200! pl-12! text-base! shadow-sm`}
+          ref={searchRef}
+          className={`${inputClass} h-14! rounded-2xl! border! border-slate-200! pr-14! pl-12! text-base! shadow-sm`}
           placeholder="Ketik nama, part, kategori (oli), atau scan barcode..."
           value={q}
           onChange={(e) => onSearchChange(e.target.value)}
           onKeyDown={(e) => {
+            if (e.key === "Escape" && q) { e.preventDefault(); onSearchChange(""); return; }
             if (e.key !== "Enter") return;
             e.preventDefault();
             const code = q.trim();
@@ -346,6 +349,17 @@ function KasirPage() {
             }).catch((err: Error) => toast.error(err.message));
           }}
         />
+        {q ? (
+          <button
+            type="button"
+            title="Hapus teks pencarian (Esc)"
+            aria-label="Hapus teks pencarian"
+            className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            onClick={() => { onSearchChange(""); searchRef.current?.focus(); }}
+          >
+            <X className="size-5" aria-hidden />
+          </button>
+        ) : null}
         </div>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1"><MultiFilter allLabel="Semua Kategori" noun="kategori" options={opsi.categories} value={kategori} onChange={setKategori} /></div>
