@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Database, Home, Info, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Database, Home, Info, Search, X } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 
 /**
@@ -49,10 +49,35 @@ export function PageHeader({
 
 /** Kolom cari lebar dengan ikon kaca pembesar di kiri. */
 export function SearchField({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  const filled = value !== "";
   return (
     <label className="flex h-12 w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] focus-within:border-accent focus-within:ring-2 focus-within:ring-blue-100">
       <Search className="size-5 shrink-0 text-slate-500" aria-hidden />
-      <input className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+      <input
+        className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500 [&::-webkit-search-cancel-button]:hidden"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          // Esc pertama menghapus teks saja; dialog di belakangnya baru tertutup pada Esc berikutnya.
+          if (e.key === "Escape" && filled) { e.preventDefault(); e.stopPropagation(); onChange(""); }
+        }}
+      />
+      {filled ? (
+        <button
+          type="button"
+          title="Hapus teks pencarian (Esc)"
+          aria-label="Hapus teks pencarian"
+          className="-mr-2 grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          onClick={(e) => {
+            e.preventDefault();
+            onChange("");
+            e.currentTarget.parentElement?.querySelector("input")?.focus();
+          }}
+        >
+          <X className="mjs-ico size-4" aria-hidden />
+        </button>
+      ) : null}
     </label>
   );
 }

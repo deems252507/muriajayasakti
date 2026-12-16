@@ -31,7 +31,7 @@ export function SearchInput({ onClear, wrapClassName = "", buttonClassName = "",
             input?.focus();
           }}
         >
-          <X className="size-4" aria-hidden />
+          <X className="mjs-ico size-4" aria-hidden />
         </button>
       ) : null}
     </span>
