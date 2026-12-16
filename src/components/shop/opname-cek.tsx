@@ -226,10 +226,6 @@ export function OpnameCek({
 
   async function saveDraft() {
     if (!data || !item || !canSave || draftBusy || savingRef.current) return;
-    if (!lokasi.trim()) {
-      toast.error("Isi lokasi hitungan di toko, misalnya Etalase atau Rak 1.");
-      return;
-    }
     if (fisik == null) {
       toast.error("Isi jumlah fisik terlebih dahulu.");
       inputRef.current?.focus();
@@ -237,8 +233,9 @@ export function OpnameCek({
     }
     setDraftBusy(true);
     try {
-      await opnameDraftSave({ data: { productId: item.id, lokasi: lokasi.trim(), qty: fisik, unit: "base", catatan: catatan.trim() } });
-      toast.success(`Hitungan ${lokasi.trim()} disimpan sementara`, { description: "Stok sistem belum berubah." });
+      const lokasiSimpan = lokasi.trim() || "Tanpa lokasi";
+      await opnameDraftSave({ data: { productId: item.id, lokasi: lokasiSimpan, qty: fisik, unit: "base", catatan: catatan.trim() } });
+      toast.success(`Hitungan ${lokasiSimpan} disimpan sementara`, { description: "Stok sistem belum berubah." });
       setFisikText("");
       setAltText("");
       setCatatan("");
@@ -640,7 +637,7 @@ export function OpnameCek({
                       <Check className="size-5" /> {saving ? "Menyimpan..." : "Simpan Pemeriksaan"}
                     </button>
                   )}
-                  <button type="button" aria-label="Simpan hitungan sementara" disabled={saving || draftBusy || fisik == null || !lokasi.trim()} onClick={() => void saveDraft()} className="mt-2 inline-flex h-12 w-full items-center justify-center rounded-xl border border-violet-300 bg-violet-50 text-sm font-extrabold text-violet-900 disabled:opacity-50">
+                  <button type="button" aria-label="Simpan hitungan sementara" disabled={saving || draftBusy || fisik == null} onClick={() => void saveDraft()} className="mt-2 inline-flex h-12 w-full items-center justify-center rounded-xl border border-violet-300 bg-violet-50 text-sm font-extrabold text-violet-900 disabled:opacity-50">
                     {draftBusy ? "Menyimpan..." : "Simpan Hitungan Sementara"}
                   </button>
                   <p className="mt-1.5 text-center text-[11px] text-slate-500">

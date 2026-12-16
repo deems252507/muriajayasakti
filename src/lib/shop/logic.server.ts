@@ -5726,7 +5726,9 @@ export async function opnameDraftSave(data: { productId: number; lokasi: string;
   const qty = Number(data?.qty);
   if (!Number.isInteger(productId) || productId <= 0) throw new Error("Barang tidak valid.");
   if (!Number.isInteger(qty) || qty < 0) throw new Error("Jumlah fisik harus bilangan bulat 0 atau lebih.");
-  if (/gudang/i.test(String(data?.lokasi ?? ""))) {
+  // Lokasi opsional: kosong disimpan sebagai "Tanpa lokasi" (kolom lokasi di database wajib terisi).
+  const lokasiDraft = String(data?.lokasi ?? "").replace(/\s+/g, " ").trim() || "Tanpa lokasi";
+  if (/gudang/i.test(lokasiDraft)) {
     throw new Error("Stok gudang dihitung terpisah. Pilih \"Gudang\" di atas daftar Stok Opname, jangan dicampur ke hitungan toko.");
   }
   const db = await sql();
@@ -5740,7 +5742,7 @@ export async function opnameDraftSave(data: { productId: number; lokasi: string;
     await db.query(`select shop_opname_draft_save($1::jsonb)`, [
       JSON.stringify({
         productId,
-        lokasi: String(data?.lokasi ?? ""),
+        lokasi: lokasiDraft,
         jumlah,
         qty,
         satuanInput: useAlt ? product.satuanAlt : product.satuan,
