@@ -280,10 +280,11 @@ function PemasokPage() {
   // Pilih tabel atau kartu berdasarkan lebar kotak konten yang sebenarnya (sudah dikurangi sidebar), bukan lebar layar.
   const boxRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
+  const [lega, setLega] = useState(false);
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const ukur = () => setWide(el.clientWidth >= 1120);
+    const ukur = () => { setWide(el.clientWidth >= 980); setLega(el.clientWidth >= 1240); };
     ukur();
     const ro = new ResizeObserver(ukur);
     ro.observe(el);
@@ -676,26 +677,26 @@ function PemasokPage() {
             </div>
           </div>
         ) : null}
-        <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] items-start gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2 [&>select]:min-w-[11rem] [&>select]:flex-1 [&>input]:min-w-[11rem] [&>input]:flex-1">
           <select className={inputClass} aria-label="Status faktur" value={statusDaftar} onChange={(e) => { setPage(1); setStatusDaftar(e.target.value as typeof statusDaftar); }}>
             <option value="semua">Status: Semua</option>
             <option value="draf">Status: Draf ({drafList.length})</option>
             <option value="tersimpan">Status: Tersimpan</option>
           </select>
-          <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="min-w-0" className={`${inputClass}`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
-          <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
+          <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="min-w-[13rem] flex-[1.4_1_13rem]" className={`${inputClass}`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <div className="min-w-[11rem] flex-1"><SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} /></div>
           <input className={inputClass} type="date" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
           <input className={inputClass} type="date" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
-          <div className="flex gap-2">
-            <ExpandGroup align="start" className="self-start">
+          <ExpandGroup align="start" className="flex-nowrap">
             <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setStatusDaftar("semua"); setPage(1); }} />
+            </ExpandGroup>
+          <ExpandGroup align="start" className="flex-nowrap">
             <ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => {
               void listSupplierReceipts({ data: { q, supplierIds, start, end, page: 1, all: true } }).then((res) => {
                 try { printSupplierReceiptReport(res.items as SupplierReceipt[], { start, end }); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }
               }).catch((error: Error) => toast.error(error.message));
             }} />
             </ExpandGroup>
-          </div>
         </div>
       </Panel>
 
@@ -747,7 +748,7 @@ function PemasokPage() {
         {barisSimpan.length > 0 && wide ? <p className="mb-2 text-xs text-slate-600">Klik baris untuk melihat faktur.</p> : null}
         {barisSimpan.length + barisDraf.length > 0 && wide ? <div className="table-scroll"><table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
-            <tr><th className="px-2 py-3">Tanggal</th><th className="px-2 py-3">Pemasok</th><th className="px-2 py-3">No. Invoice</th><th className="px-2 py-3">Barang</th><th className="px-2 py-3 text-center">Item</th><th className="px-2 py-3 text-center">Qty</th><th className="px-2 py-3 text-right">Nilai</th><th className="px-2 py-3">Alokasi</th><th className="px-2 py-3">Dicatat Oleh</th><th className="px-2 py-3">Aksi</th></tr>
+            <tr><th className="px-2 py-3">Tanggal</th><th className="px-2 py-3">Pemasok</th><th className="px-2 py-3">No. Invoice</th><th className="px-2 py-3">Barang</th><th className="px-2 py-3 text-center">Item</th><th className="px-2 py-3 text-center">Qty</th><th className="px-2 py-3 text-right">Nilai</th><th className="px-2 py-3">Alokasi</th>{lega ? <th className="px-2 py-3">Dicatat Oleh</th> : null}<th className="px-2 py-3">Aksi</th></tr>
           </thead>
           <tbody>
             {barisDraf.map((d) => (
@@ -760,7 +761,7 @@ function PemasokPage() {
                 <td className="px-2 py-3 text-center">{d.baris.reduce((n, x) => n + x.qty, 0)}</td>
                 <td className="num px-2 py-3 text-right font-semibold">{rupiahNota(d.total)}</td>
                 <td className="px-2 py-3">{labelDraf}<span className="block text-[11px] text-slate-600">stok belum masuk · {d.umur} hari</span></td>
-                <td className="px-2 py-3 text-xs">{d.oleh || "-"}</td>
+                {lega ? <td className="px-2 py-3 text-xs">{d.oleh || "-"}</td> : null}
                 <td className="px-2 py-3">{tombolDraf(d)}</td>
               </tr>
             ))}
@@ -772,12 +773,12 @@ function PemasokPage() {
                 onClick={() => { if (!window.getSelection()?.toString()) setViewing(row); }}
               >
                 <td className="px-2 py-3 whitespace-nowrap">{tglPendek(row.receivedAt)}</td>
-                <td className="px-2 py-3 font-semibold">{row.supplierName}</td>
+                <td className="px-2 py-3 font-semibold">{row.supplierName}{!lega && row.createdBy ? <span className="block text-[11px] font-normal text-slate-500">oleh {row.createdBy}</span> : null}</td>
                 <td className="px-2 py-3 font-mono text-xs font-bold">{row.invoiceNo}{row.nRetur ? <Link to="/retur-pemasok" search={{}} onClick={(e) => e.stopPropagation()} title="Faktur ini sudah punya retur ke pemasok" className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-0.5 font-sans text-[11px] font-bold text-amber-800">↩ {row.nRetur} retur</Link> : null}</td>
-                <td className="max-w-[300px] px-2 py-3">
+                <td className="max-w-[320px] min-w-[200px] px-2 py-3">
                   {row.items[0] ? (
                     <div className="leading-snug">
-                      <p className="truncate text-sm font-bold" title={row.items.map((i) => i.nama).join("\n")}>{row.items[0].nama}</p>
+                      <p className="line-clamp-2 break-words text-sm font-bold" title={row.items.map((i) => i.nama).join("\n")}>{row.items[0].nama}</p>
                       {row.items[0].kodePajak ? <span className="mt-0.5 inline-block rounded bg-slate-200 px-1.5 py-px font-mono text-[11px] font-bold text-slate-800">[{row.items[0].kodePajak}]</span> : null}
                       <p className="truncate text-xs text-slate-600">PN: <span className="font-mono">{row.items[0].partNumber || "-"}</span></p>
                       {row.items.length > 1 ? <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">+{row.items.length - 1} barang lainnya</span> : null}
@@ -793,7 +794,7 @@ function PemasokPage() {
                     <span className="text-[11px] text-slate-600">{row.nGudang ? `${row.nGudang} barang ke gudang` : "semua di toko"}</span>
                   </Link>
                 </td>
-                <td className="px-2 py-3 text-xs">{row.createdBy || "-"}</td>
+                {lega ? <td className="px-2 py-3 text-xs">{row.createdBy || "-"}</td> : null}
                 <td className="px-2 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}><span className="mr-2 inline-block align-middle"><CommentButton kind="masuk" refId={row.id} label={`Barang masuk ${row.invoiceNo} · ${row.supplierName}`} mark={comments.marks[String(row.id)]} /></span>{canEdit ? <ExpandGroup align="start"><ExpandButton label="Retur" icon={<Undo2 />} onClick={() => void navigate({ to: "/retur-pemasok", search: { faktur: row.id } })} /><ExpandButton label="Edit" icon={<Pencil />} onClick={() => openEdit(row)} /><ExpandButton variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => removeReceipt(row)} /></ExpandGroup> : null}</td>
               </tr>
             ))}
