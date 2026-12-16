@@ -1,6 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { NumberPager } from "@/components/shop/page-ui";
 
+/**
+ * True kalau area konten (kotak di sebelah sidebar) cukup lebar untuk tabel lebar.
+ * Beda dengan useIsWide: yang diukur lebar konten sebenarnya, jadi tetap pas saat browser di-zoom atau sidebar dibuka/ditutup.
+ */
+export function useContentWide(min = 1080) {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = document.querySelector("main");
+    if (!el) { const on = () => setWide(window.innerWidth >= min); on(); window.addEventListener("resize", on); return () => window.removeEventListener("resize", on); }
+    const on = () => setWide(el.clientWidth >= min);
+    on();
+    const ro = new ResizeObserver(on);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [min]);
+  return wide;
+}
+
 /** True kalau layar selebar tablet/laptop. Dipakai untuk memilih tampilan tabel (lebar) atau kartu (HP). */
 export function useIsWide(query = "(min-width: 768px)") {
   const [wide, setWide] = useState(false);

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { MultiFilter } from "@/components/shop/multi-filter";
-import { PageBar, useIsWide } from "@/components/shop/page-bar";
+import { PageBar, useContentWide } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { useClampPage, usePersistedPage, usePersistedState } from "@/lib/persist";
 import { listBarangTidakLaku, type BarangTidakLaku } from "@/lib/shop/api";
@@ -63,7 +63,7 @@ function BarangTidakLakuPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
-  const wide = useIsWide();
+  const wide = useContentWide();
   // Pilihan periode lama yang masih tersimpan di tab (mis. 14 hari) dikembalikan ke pilihan awal.
   useEffect(() => { if (!PERIODE.some((d) => d.hari === hari)) setHari(HARI_AWAL); }, [hari, setHari]);
   // Pilihan Kategori/Merek hanya diminta ke server saat periode, kata cari, atau kategori berubah (bukan saat ganti halaman/urutan).

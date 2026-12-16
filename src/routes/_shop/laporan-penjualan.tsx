@@ -7,7 +7,7 @@ import { Download, Printer, RotateCcw } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { MultiFilter } from "@/components/shop/multi-filter";
 import { PeriodPicker } from "@/components/shop/period";
-import { PageBar, useIsWide, usePaged } from "@/components/shop/page-bar";
+import { PageBar, useContentWide, usePaged } from "@/components/shop/page-bar";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { listSalesNotes, listSoldItems, type SalesNote } from "@/lib/shop/api";
 import { grouped, rupiah, todayInput, when } from "@/lib/shop/format";
@@ -35,7 +35,7 @@ function LaporanPenjualanPage() {
   const [summary, setSummary] = useState<Row>({});
   const [notes, setNotes] = useState<SalesNote[]>([]);
   const [loading, setLoading] = useState(false);
-  const wide = useIsWide();
+  const wide = useContentWide();
 
   useEffect(() => {
     setLoading(true);

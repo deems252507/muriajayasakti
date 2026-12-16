@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Check, Plus, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
-import { PageBar, useIsWide } from "@/components/shop/page-bar";
+import { PageBar, useContentWide, useIsWide } from "@/components/shop/page-bar";
 import { NumberPager } from "@/components/shop/page-ui";
 import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
@@ -177,6 +177,7 @@ function ReturPemasokPage() {
   const { faktur: fakturParam } = Route.useSearch();
   const navigate = useNavigate();
   const wide = useIsWide();
+  const listWide = useContentWide();
   const [suppliers, setSuppliers] = useState<Partner[]>([]);
   const [rows, setRows] = useState<SupplierReturn[]>([]);
   const [q, setQ, persistReady] = usePersistedState("retur:q", "");
@@ -453,26 +454,26 @@ function ReturPemasokPage() {
             </div>
           </div>
         ) : null}
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-          <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="sm:col-span-2 lg:col-span-1" className={`${inputClass}`} placeholder="Cari no. retur, faktur, pemasok, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
-          <FilterStatus value={status} onChange={(v) => { setPage(1); setStatus(v); }} />
-          <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
+        <div className="mt-4 flex flex-wrap items-center gap-2 [&>input]:min-w-[11rem] [&>input]:flex-1">
+          <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="min-w-[13rem] flex-[1.4_1_13rem]" className={`${inputClass}`} placeholder="Cari no. retur, faktur, pemasok, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <div className="min-w-[11rem] flex-1"><FilterStatus value={status} onChange={(v) => { setPage(1); setStatus(v); }} /></div>
+          <div className="min-w-[11rem] flex-1"><SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} /></div>
           <input className={inputClass} type="date" aria-label="Dari tanggal" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
           <input className={inputClass} type="date" aria-label="Sampai tanggal" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
-          <ExpandGroup align="start" className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setStatus("semua"); setPage(1); }} /></ExpandGroup>
+          <ExpandGroup align="start" className="flex-nowrap"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setStatus("semua"); setPage(1); }} /></ExpandGroup>
         </div>
       </Panel>
 
       <Panel className="overflow-x-auto">
         {savedRows.length + drafRows.length === 0 ? <p className="py-8 text-center text-sm text-muted">Belum ada retur ke pemasok sesuai filter.</p> : null}
-        {!wide ? drafRows.map((d) => (
+        {!listWide ? drafRows.map((d) => (
           <div key={d.id} className="mb-3 rounded-xl border border-line p-3">
             <p className="text-sm font-extrabold">{d.isi.chosen?.supplierName} {labelDraf}</p>
             <p className="mb-2 text-xs">{d.isi.returnedAt} · faktur {d.isi.chosen?.invoiceNo} · {d.isi.items.filter((x) => x.qty > 0).length} barang</p>
             <AksiDraf cetak={() => draf.cetak(d.isi)} buka={() => draf.buka(d)} hapus={() => void draf.hapus(d.id)} />
           </div>
         )) : null}
-        {savedRows.length > 0 && !wide ? (
+        {savedRows.length > 0 && !listWide ? (
           <div className="space-y-3">
             {savedRows.map((row) => {
               const invoices = [...new Set(row.items.map((item) => item.invoiceNo))];
@@ -499,7 +500,7 @@ function ReturPemasokPage() {
             })}
           </div>
         ) : null}
-        {savedRows.length + drafRows.length > 0 && wide ? (
+        {savedRows.length + drafRows.length > 0 && listWide ? (
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-muted">
               <tr><th className="px-2 py-3">Tanggal</th><th className="px-2 py-3">Pemasok</th><th className="px-2 py-3">No. Retur</th><th className="px-2 py-3">Faktur Asal</th><th className="px-2 py-3">Barang</th><th className="px-2 py-3 text-center">Qty</th><th className="px-2 py-3 text-right">Nilai</th><th className="px-2 py-3">Dibuat Oleh</th><th className="px-2 py-3">Aksi</th></tr>
