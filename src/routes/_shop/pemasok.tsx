@@ -13,7 +13,7 @@ import { CommentButton, useCommentFinder, useComments } from "@/components/shop/
 import { StatusBadge } from "@/components/shop/alokasi-badge";
 import { deleteDrafFaktur, listDrafFaktur, saveDrafFaktur } from "@/lib/shop/draf-api";
 import { PembelianTabs } from "@/components/shop/pembelian-tabs";
-import { PageBar, useIsWide } from "@/components/shop/page-bar";
+import { PageBar } from "@/components/shop/page-bar";
 import { createSupplierReceipt, deleteSupplierReceipt, getPpnSetting, listPartners, listSupplierReceipts, searchProducts, updateSupplierReceipt } from "@/lib/shop/api";
 import { BarangFilterBar, useBarangFilter } from "@/components/shop/barang-filter";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
@@ -277,7 +277,18 @@ function PemasokPage() {
   const me = Route.useRouteContext().me;
   const { inv, edit: editParam } = Route.useSearch();
   const navigate = useNavigate();
-  const wide = useIsWide();
+  // Pilih tabel atau kartu berdasarkan lebar kotak konten yang sebenarnya (sudah dikurangi sidebar), bukan lebar layar.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ukur = () => setWide(el.clientWidth >= 1120);
+    ukur();
+    const ro = new ResizeObserver(ukur);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [suppliers, setSuppliers] = useState<Partner[]>([]);
   const [rows, setRows] = useState<SupplierReceipt[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -665,13 +676,13 @@ function PemasokPage() {
             </div>
           </div>
         ) : null}
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] items-start gap-2">
           <select className={inputClass} aria-label="Status faktur" value={statusDaftar} onChange={(e) => { setPage(1); setStatusDaftar(e.target.value as typeof statusDaftar); }}>
             <option value="semua">Status: Semua</option>
             <option value="draf">Status: Draf ({drafList.length})</option>
             <option value="tersimpan">Status: Tersimpan</option>
           </select>
-          <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="sm:col-span-2 lg:col-span-1" className={`${inputClass}`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+          <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="min-w-0" className={`${inputClass}`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} />
           <input className={inputClass} type="date" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
           <input className={inputClass} type="date" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
@@ -689,6 +700,7 @@ function PemasokPage() {
       </Panel>
 
       <Panel className="overflow-x-auto">
+        <div ref={boxRef}>
         {!loaded ? <SkeletonBlock rows={7} /> : barisSimpan.length + barisDraf.length === 0 ? <EmptyState title="Belum ada faktur pembelian" hint={q || supplierIds.length || start || end ? "Tidak ada faktur yang cocok. Coba ubah filter atau tanggal." : "Klik Barang Masuk untuk mencatat penerimaan barang dari pemasok."} /> : null}
         {barisSimpan.length + barisDraf.length > 0 && !wide ? <div className="space-y-3">
             {barisDraf.map((d) => (
@@ -762,7 +774,7 @@ function PemasokPage() {
                 <td className="px-2 py-3 whitespace-nowrap">{tglPendek(row.receivedAt)}</td>
                 <td className="px-2 py-3 font-semibold">{row.supplierName}</td>
                 <td className="px-2 py-3 font-mono text-xs font-bold">{row.invoiceNo}{row.nRetur ? <Link to="/retur-pemasok" search={{}} onClick={(e) => e.stopPropagation()} title="Faktur ini sudah punya retur ke pemasok" className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-0.5 font-sans text-[11px] font-bold text-amber-800">↩ {row.nRetur} retur</Link> : null}</td>
-                <td className="max-w-[360px] px-2 py-3">
+                <td className="max-w-[300px] px-2 py-3">
                   {row.items[0] ? (
                     <div className="leading-snug">
                       <p className="truncate text-sm font-bold" title={row.items.map((i) => i.nama).join("\n")}>{row.items[0].nama}</p>
@@ -788,6 +800,7 @@ function PemasokPage() {
           </tbody>
         </table></div> : null}
         {statusDaftar !== "draf" ? <PageBar page={page} total={total} perPage={perPage} unit="penerimaan" onPage={setPage} /> : null}
+        </div>
       </Panel>
 
       {viewing ? (
