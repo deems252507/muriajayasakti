@@ -162,7 +162,7 @@ function AlokasiPage() {
             </button>
           ))}
         </div>
-        <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div className="mt-3 grid items-end gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <SearchInput onClear={() => { setQ(""); }} className={`${inputClass} pl-9`} aria-label="Cari faktur" placeholder="Cari nomor faktur, pemasok, atau barang" value={q} onChange={(e) => setQ(e.target.value)} />
