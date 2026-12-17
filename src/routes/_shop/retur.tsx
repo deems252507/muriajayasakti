@@ -5,8 +5,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Printer, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { usePersistedState } from "@/lib/persist";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { isNetworkError, withTimeout } from "@/lib/shop/save-timeout";
 import { Field, inputClass, Panel } from "@/components/shop/shell";
 import { CommentButton, useComments } from "@/components/shop/comment-ui";
 import { deleteRetur, getInvoice, listInvoices, listMasters, listShifts, returNota, searchProducts, shiftLedger } from "@/lib/shop/api";
@@ -56,6 +57,7 @@ function ReturPage() {
   const [metode, setMetode] = usePersistedState("retur-jual:form:metode", "Tunai");
   const [bank, setBank] = usePersistedState("retur-jual:form:bank", "");
   const [busy, setBusy] = useState(false);
+  const returLock = useRef(false);
   const [history, setHistory] = useState<Array<Record<string, unknown>>>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -300,9 +302,11 @@ function ReturPage() {
             className="mt-4 w-full rounded-lg bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-sm disabled:opacity-40"
             disabled={busy}
             onClick={async () => {
-              if (!(await draf.cek())) return;
+              if (returLock.current) return;
+              returLock.current = true;
+              if (!(await draf.cek())) { returLock.current = false; return; }
               setBusy(true);
-              void returNota({
+              void withTimeout(returNota({
                 data: {
                   invoice: nomor,
                   shiftId,
@@ -311,7 +315,7 @@ function ReturPage() {
                   returns: lines.filter((line) => line.qty > 0).map((line) => ({ lineId: line.id, qty: line.qty })),
                   exchange: exchange.map((line) => ({ productId: line.product.id, qty: line.qty, isAlt: line.isAlt })),
                 },
-              })
+              }))
                 .then((result) => {
                   const info = result as Record<string, unknown>;
                   toast.success(`Retur ${String(info.id)} berhasil disimpan`, { description: `Dicatat oleh ${me.name || me.role}. Nota retur dicetak.` });
@@ -323,8 +327,18 @@ function ReturPage() {
                   setFound(false);
                   loadHistory();
                 })
-                .catch((error: Error) => toast.error(error.message))
-                .finally(() => setBusy(false));
+                .catch((error: unknown) => {
+                  if (isNetworkError(error)) {
+                    // Retur belum memakai token anti-dobel: minta cek Histori Retur dulu, jangan klik ulang.
+                    toast.error("Belum ada konfirmasi dari server.", {
+                      description: "Jaringan bermasalah, retur mungkin sudah tersimpan. Cek Histori Retur di bawah dulu sebelum memproses ulang, supaya tidak tercatat dobel.",
+                      duration: 15000,
+                    });
+                  } else {
+                    toast.error(error instanceof Error ? error.message : "Gagal menyimpan retur");
+                  }
+                })
+                .finally(() => { setBusy(false); returLock.current = false; });
             }}
           >
             {busy ? "Menyimpan Retur..." : "Proses Retur/Tukar & Cetak"}

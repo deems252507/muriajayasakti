@@ -6,6 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { closeWithDraft, DraftBar, useDialogDraft } from "@/components/shop/draft-ui";
 import { toast } from "sonner";
+import { useOnline } from "@/lib/shop/use-online";
+import { isNetworkError, withTimeout } from "@/lib/shop/save-timeout";
+import { newRequestToken } from "@/lib/shop/token";
 import { AmbilDialog } from "@/components/shop/gudang-dialogs";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { GUDANG_HINT_CLASS, PindahMenungguTanda, PindahTombol } from "@/components/shop/stock-table";
@@ -67,6 +70,10 @@ function KasirPage() {
   const [bayar, setBayar] = usePersistedState("kasir:bayar", "");
   const [diskon, setDiskon] = usePersistedState("kasir:diskon", "");
   const [busy, setBusy] = useState(false);
+  const online = useOnline();
+  // Kunci klik ganda yang berlaku seketika (state busy baru terbaca di render berikutnya) dan token percobaan simpan.
+  const payLock = useRef(false);
+  const attempt = useRef<{ key: string; token: string } | null>(null);
   const [camera, setCamera] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [partnerOpen, setPartnerOpen] = useState(false);
@@ -256,6 +263,17 @@ function KasirPage() {
   const sisaTf = metode === "Split" ? total - bayarNum : 0;
 
   async function pay() {
+    if (payLock.current) return;
+    if (!navigator.onLine) return toast.error("Koneksi terputus. Transaksi belum disimpan.", { description: "Keranjang tetap aman. Coba lagi setelah tersambung." });
+    payLock.current = true;
+    try {
+      await payInner();
+    } finally {
+      payLock.current = false;
+    }
+  }
+
+  async function payInner() {
     if (!shiftId) return toast.error("Shift belum aktif.");
     if (cart.length === 0) return toast.error("Keranjang kosong.");
     const over = cart.find((line) => line.productId != null && line.qty * line.konv + usedPcs(line.productId, line.key) > line.stok);
@@ -263,21 +281,24 @@ function KasirPage() {
     if (!(await draf.cek())) return;
     setBusy(true);
     try {
-      const result = (await checkout({
-        data: {
-          shiftId,
-          customer,
-          metode,
-          bank,
-          bayarTunai: bayarNum,
-          diskon: potongan,
-          items: cart.map((line) =>
-            line.custom
-              ? { custom: line.custom, qty: line.qty, harga: line.harga, catatan: (line.catatan ?? "").trim() }
-              : { productId: line.productId, qty: line.qty, isAlt: line.isAlt, harga: line.harga, catatan: (line.catatan ?? "").trim() },
-          ),
-        },
-      })) as {
+      const payload = {
+        shiftId,
+        customer,
+        metode,
+        bank,
+        bayarTunai: bayarNum,
+        diskon: potongan,
+        items: cart.map((line) =>
+          line.custom
+            ? { custom: line.custom, qty: line.qty, harga: line.harga, catatan: (line.catatan ?? "").trim() }
+            : { productId: line.productId, qty: line.qty, isAlt: line.isAlt, harga: line.harga, catatan: (line.catatan ?? "").trim() },
+        ),
+      };
+      // Isi sama = percobaan ulang -> token sama (server mengembalikan nota yang sama, tidak menyimpan dua kali).
+      // Isi berubah (keranjang diubah) -> token baru supaya tidak salah mengembalikan nota lama.
+      const key = JSON.stringify(payload);
+      if (attempt.current?.key !== key) attempt.current = { key, token: newRequestToken() };
+      const result = (await withTimeout(checkout({ data: { ...payload, token: attempt.current.token } }))) as {
         nomor: string;
         total: number;
         subtotal: number;
@@ -292,6 +313,7 @@ function KasirPage() {
         kasir: string;
         lines: Array<{ nama: string; qty: number; satuan: string; harga: number; kodePajak?: string; catatan?: string }>;
       };
+      attempt.current = null;
       draf.selesai();
       printSaleReceipt(result);
       setCart([]);
@@ -301,7 +323,16 @@ function KasirPage() {
       setMetode("Tunai");
       toast.success(`Nota ${result.nomor} berhasil disimpan`, { description: `Transaksi kasir dicatat oleh ${me.name || me.role}.` });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan");
+      // Gagal kirim (fetch gagal), jaringan mati, atau batas tunggu 20 detik habis: nota MUNGKIN sudah tersimpan di server.
+      // Menekan Proses Bayar lagi aman karena memakai token yang sama (tidak jadi dobel).
+      if (isNetworkError(error)) {
+        toast.error("Belum ada konfirmasi dari server.", {
+          description: "Jaringan bermasalah, nota mungkin sudah tersimpan. Tekan Proses Bayar sekali lagi: aman, tidak akan tercatat dobel.",
+          duration: 12000,
+        });
+      } else {
+        toast.error(error instanceof Error ? error.message : "Gagal menyimpan");
+      }
     } finally {
       setBusy(false);
     }
@@ -618,8 +649,8 @@ function KasirPage() {
               <span className="num text-3xl font-extrabold text-red-600">{rupiah(total)}</span>
             </div>
             {draf.tombol}
-            <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-500 p-4 text-base! font-bold text-white shadow-md hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy || !shiftId || cart.length === 0 || (metode === "Tunai" && bayarNum < total) || (metode === "Split" && (bayarNum <= 0 || bayarNum >= total || !bank)) || (metode === "Transfer" && !bank) || (metode === "Bon" && customer === "Umum")} onClick={() => void pay()}>
-            <CheckCircle2 className="size-5" aria-hidden />{busy ? "Menyimpan..." : metode === "Bon" ? "Simpan Bon (Hutang)" : "Proses Bayar & Simpan"}
+            <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-500 p-4 text-base! font-bold text-white shadow-md hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy || !online || !shiftId || cart.length === 0 || (metode === "Tunai" && bayarNum < total) || (metode === "Split" && (bayarNum <= 0 || bayarNum >= total || !bank)) || (metode === "Transfer" && !bank) || (metode === "Bon" && customer === "Umum")} onClick={() => void pay()}>
+            <CheckCircle2 className="size-5" aria-hidden />{!online ? "Koneksi terputus" : busy ? "Menyimpan..." : metode === "Bon" ? "Simpan Bon (Hutang)" : "Proses Bayar & Simpan"}
           </button>
           </div>
         </div>

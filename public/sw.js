@@ -1,6 +1,75 @@
-/* Service worker Muria Jaya Sakti: menerima notifikasi chat saat aplikasi tertutup. */
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+/* Service worker Muria Jaya Sakti: (1) menerima notifikasi chat saat aplikasi tertutup,
+ * (2) menyimpan berkas statis supaya aplikasi cepat dibuka saat jaringan lelet, (3) menampilkan halaman
+ * cadangan /offline.html kalau halaman tidak bisa dimuat karena offline.
+ *
+ * Sengaja SEMPIT demi keamanan data toko: tidak pernah menyimpan halaman (HTML) atau jawaban server
+ * (/_serverFn, /api, dst), hanya berkas bergambar/skrip/gaya yang namanya sudah berhash di /assets/.
+ * Permintaan selain itu dilewatkan apa adanya ke jaringan. Naikkan CACHE_VERSION kalau isi cache perlu dibuang. */
+const CACHE_VERSION = "v1";
+const CACHE = "mjs-static-" + CACHE_VERSION;
+const OFFLINE_URL = "/offline.html";
+const PRECACHE = [OFFLINE_URL, "/brand/icon-192.png"];
+const MAX_ASSETS = 200;
+
+self.addEventListener("install", (event) => {
+  // Gagal menyimpan cache (penyimpanan penuh, dll.) tidak boleh menggagalkan pemasangan: notifikasi harus tetap jalan.
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => undefined).then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const names = await caches.keys();
+        await Promise.all(names.filter((n) => n.indexOf("mjs-static-") === 0 && n !== CACHE).map((n) => caches.delete(n)));
+      } catch (e) { /* abaikan */ }
+      await self.clients.claim();
+    })(),
+  );
+});
+
+async function trimAssets(cache) {
+  const keys = await cache.keys();
+  const assets = keys.filter((k) => new URL(k.url).pathname.indexOf("/assets/") === 0);
+  for (const k of assets.slice(0, Math.max(0, assets.length - MAX_ASSETS))) await cache.delete(k);
+}
+
+async function assetCacheFirst(event) {
+  const req = event.request;
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  const type = res.headers.get("content-type") || "";
+  // Hanya jawaban utuh yang benar: bukan 404, bukan 206 (sebagian), bukan halaman HTML yang menyamar sebagai berkas.
+  if (res.status === 200 && res.type === "basic" && type.indexOf("text/html") === -1) {
+    event.waitUntil(cache.put(req, res.clone()).then(() => trimAssets(cache)).catch(() => undefined));
+  }
+  return res;
+}
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  let url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return;
+
+  // Membuka halaman: selalu lewat jaringan. Hanya kalau jaringan benar-benar gagal, tampilkan halaman cadangan.
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()),
+    );
+    return;
+  }
+
+  // Berkas hasil build (nama berhash, isinya tidak pernah berubah): cache dulu, jaringan sebagai cadangan.
+  if (url.pathname.indexOf("/assets/") === 0) {
+    event.respondWith(assetCacheFirst(event));
+  }
+});
 
 // Safari (iPhone/Mac) wajib menampilkan notifikasi untuk setiap push; browser lain boleh diam
 // kalau aplikasi sedang terbuka (aplikasi sendiri sudah membunyikan dan menampilkan pesan).

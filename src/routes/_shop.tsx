@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { ConnectionBanner } from "@/components/shop/connection-banner";
 import { Shell } from "@/components/shop/shell";
 import { getMe } from "@/lib/shop/api";
 import { setPersistUser } from "@/lib/persist";
@@ -30,6 +31,7 @@ function ShopLayout() {
   setPersistUser(me.username);
   return (
     <Shell me={me}>
+      <ConnectionBanner />
       <Outlet />
     </Shell>
   );

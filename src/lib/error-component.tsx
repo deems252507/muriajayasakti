@@ -1,8 +1,11 @@
-import type { ErrorComponentProps } from "@tanstack/react-router";
+import { useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { TriangleAlert } from "lucide-react";
+import { HomeIcon, RotateCwIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { StatusScreen } from "@/components/ui/status-screen";
+import { screenOutlineClass, screenPrimaryClass } from "@/components/ui/status-screen-styles";
 
-const FALLBACK_MESSAGE = "An unexpected error occurred. Try reloading the page.";
+const FALLBACK_MESSAGE = "Terjadi kesalahan yang tidak terduga. Coba muat ulang halaman.";
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
@@ -16,8 +19,19 @@ function isStaleChunkError(error: unknown) {
   return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(msg);
 }
 
+/** Gagal karena jaringan (bukan kesalahan program): browser offline atau permintaan ke server tidak sampai. */
+function isConnectionError(error: unknown) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  return /failed to fetch|load failed|networkerror|network request failed|fetch failed/i.test(msg);
+}
+
 export function AppErrorComponent({ error }: ErrorComponentProps) {
   const stale = isStaleChunkError(error);
+  const connection = !stale && isConnectionError(error);
+  // Error di halaman dalam aplikasi: tampil di area isi (menu samping tetap ada), bukan menutup seluruh layar.
+  const embedded = useRouterState({ select: (s) => s.matches.some((m) => m.routeId === "/_shop") });
+
   useEffect(() => {
     if (!stale) return;
     // Muat ulang otomatis satu kali (penjaga supaya tidak berputar terus kalau penyebabnya lain).
@@ -31,27 +45,35 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
       /* abaikan */
     }
   }, [stale]);
+
+  const description = stale
+    ? "Aplikasi baru saja diperbarui. Memuat ulang halaman..."
+    : connection
+      ? "Koneksi internet bermasalah. Keranjang dan isian yang belum disimpan tetap aman di perangkat ini."
+      : "Terjadi kesalahan saat membuka halaman ini.";
+
   return (
-    <main
-      className={
-        "flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center " +
-        "bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50"
+    <StatusScreen
+      code="Oops"
+      embedded={embedded}
+      description={description}
+      detail={stale || connection ? undefined : errorMessage(error)}
+      actions={
+        <>
+          {/* Memuat ulang penuh (bukan sekadar render ulang) supaya keadaan yang rusak ikut bersih. */}
+          <Button className={screenPrimaryClass} onClick={() => window.location.reload()}>
+            <RotateCwIcon />
+            Coba Lagi
+          </Button>
+          {/* Tautan biasa (bukan <Link>) sengaja: tetap jalan walau router sedang bermasalah. "/" mengarahkan sesuai peran. */}
+          <Button asChild variant="outline" className={screenOutlineClass}>
+            <a href="/">
+              <HomeIcon />
+              Ke Beranda
+            </a>
+          </Button>
+        </>
       }
-    >
-      <span className="text-red-500" aria-hidden="true">
-        <TriangleAlert className="size-10" strokeWidth={2} />
-      </span>
-      <h1 className="text-lg font-semibold">Something went wrong</h1>
-      <p className="max-w-md text-sm break-words text-zinc-500 dark:text-zinc-400">
-        {stale ? "Aplikasi baru saja diperbarui. Memuat ulang halaman..." : errorMessage(error)}
-      </p>
-      <button
-        type="button"
-        className="mt-1 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white"
-        onClick={() => window.location.reload()}
-      >
-        Muat Ulang
-      </button>
-    </main>
+    />
   );
 }

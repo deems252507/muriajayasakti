@@ -1720,8 +1720,9 @@ export async function checkout(data: any): Promise<any> {
       const [row] = await db.query<{ shop_checkout: unknown }>(`select shop_checkout($1::jsonb) as shop_checkout`, [
         JSON.stringify({ ...data, actor: me.username, role: me.role }),
       ]);
-      const result = row?.shop_checkout as { nomor?: string };
-      await audit(me, `Nota ${result?.nomor ?? ""}`);
+      const result = row?.shop_checkout as { nomor?: string; duplikat?: boolean };
+      // duplikat = permintaan ulang dengan token yang sama (hasil lama dikembalikan), jangan dicatat dua kali.
+      if (!result?.duplikat) await audit(me, `Nota ${result?.nomor ?? ""}`);
       return result;
     } catch (error) {
       throw new Error(cleanError(error));

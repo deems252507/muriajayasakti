@@ -6,6 +6,7 @@ import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
+import { isNetworkError, withTimeout } from "@/lib/shop/save-timeout";
 import { inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { listFilterBarang, listPartners, manualNota, searchProducts } from "@/lib/shop/api";
 import { MultiFilter } from "@/components/shop/multi-filter";
@@ -56,6 +57,8 @@ function ManualPage() {
   const [customSatuan, setCustomSatuan] = useState("Item");
   const price = useCustomPrice();
   const [busy, setBusy] = useState(false);
+  // Kunci klik ganda yang berlaku seketika (state busy baru terbaca di render berikutnya).
+  const simpanLock = useRef(false);
   const [justAdded, setJustAdded] = useState<{ key: string; n: number } | null>(null);
   const opsiSiap = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -161,12 +164,22 @@ function ManualPage() {
   }
 
   async function simpan() {
+    if (simpanLock.current) return;
+    simpanLock.current = true;
+    try {
+      await simpanInner();
+    } finally {
+      simpanLock.current = false;
+    }
+  }
+
+  async function simpanInner() {
     if (melebihi.length) return toast.error(`Stok ${melebihi[0].product.nama} tidak cukup untuk barang keluar.`);
     if (bonMasalah.length) return toast.error(bonMasalah[0]);
     if (!(await draf.cek())) return;
     setBusy(true);
     try {
-      const res = (await manualNota({
+      const res = (await withTimeout(manualNota({
         data: {
           tanggal: new Date(`${tanggal}T${jamSekarang()}+08:00`).toISOString(),
           bon,
@@ -181,7 +194,7 @@ function ManualPage() {
             keterangan: ket,
           })),
         },
-      })) as { nomor: string };
+      }))) as { nomor: string };
       const saved = items;
       toast.success(`Nota ${res.nomor} berhasil disimpan${bon ? " sebagai Bon" : ""}`, {
         description: bon ? "Masuk ke menu Bon / Piutang. Pelunasan dilakukan dari sana." : "Nota tidak dicetak otomatis. Bisa dicetak lewat tombol ini atau nanti dari Riwayat Transaksi.",
@@ -191,7 +204,15 @@ function ManualPage() {
       setItems([]);
       setBon(false);
     } catch (error) {
-      toast.error((error as Error).message);
+      if (isNetworkError(error)) {
+        // Nota manual belum memakai token anti-dobel, jadi JANGAN menyarankan klik ulang: minta cek Riwayat dulu.
+        toast.error("Belum ada konfirmasi dari server.", {
+          description: "Jaringan bermasalah, nota mungkin sudah tersimpan. Buka Riwayat Transaksi dan cek dulu sebelum menyimpan ulang, supaya tidak tercatat dobel.",
+          duration: 15000,
+        });
+      } else {
+        toast.error((error as Error).message);
+      }
     } finally {
       setBusy(false);
     }

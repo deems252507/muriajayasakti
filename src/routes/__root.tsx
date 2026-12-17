@@ -20,6 +20,18 @@ function BrandLinks() {
   return null;
 }
 
+/**
+ * Daftarkan service worker untuk semua pengguna (bukan hanya yang mengaktifkan notifikasi), supaya berkas statis
+ * di-cache dan halaman cadangan offline tersedia. Hanya di produksi: di mode dev, cache akan mengganggu hot reload.
+ */
+function RegisterWorker() {
+  useEffect(() => {
+    if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
+  }, []);
+  return null;
+}
+
 export const Route = createRootRoute({
   loader: async () => {
     try {
@@ -76,6 +88,7 @@ export const Route = createRootRoute({
         <script dangerouslySetInnerHTML={{ __html: 'try{var s=sessionStorage.getItem("mjs-bye");if(s){var d=JSON.parse(s);var e=document.createElement("div");e.className="wc wc-bye";e.setAttribute("role","status");e.setAttribute("data-hold","true");var i=document.createElement("img");i.decoding="sync";i.src=d.logo;i.alt="";var p=document.createElement("p");p.textContent="Sampai jumpa";var n=document.createElement("strong");n.textContent=d.name;e.appendChild(i);e.appendChild(p);e.appendChild(n);e.appendChild(document.createElement("span"));document.body.appendChild(e);setTimeout(function(){if(e.parentNode&&e.getAttribute("data-up")!=="true")e.parentNode.removeChild(e)},6000)}}catch(x){}' }} />
         <Outlet />
         <BrandLinks />
+        <RegisterWorker />
         <Toaster position="top-center" richColors closeButton />
         <ConfirmHost />
         <Scripts />
