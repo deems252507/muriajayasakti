@@ -1175,3 +1175,16 @@ td .xgroup, th .xgroup { flex-wrap: nowrap; max-width: none; flex-shrink: 0; }
   .err-tri, .err-tri-in { stroke-dashoffset: 0; }
   .err-tri-fill { opacity: 1; }
 }
+
+/* ===== Layar "Akses dihentikan": cahaya latar, kartu masuk, dan garis penantian (components/shop/access-blocked.tsx) ===== */
+.ab-aura { background: radial-gradient(60% 50% at 50% 34%, rgba(255, 32, 32, 0.22), transparent 70%), radial-gradient(45% 40% at 88% 92%, rgba(255, 150, 0, 0.09), transparent 70%); animation: ab-aura 6s ease-in-out infinite; }
+.ab-card { animation: ab-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.ab-bar { position: relative; height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.ab-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 38%; border-radius: inherit; background: linear-gradient(90deg, transparent, #ff4b4b, #ffb020, transparent); animation: ab-slide 1.9s ease-in-out infinite; }
+@keyframes ab-aura { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
+@keyframes ab-in { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes ab-slide { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+@media (prefers-reduced-motion: reduce) {
+  .ab-aura, .ab-card, .ab-bar::after { animation: none !important; }
+  .ab-bar::after { transform: translateX(80%); }
+}
