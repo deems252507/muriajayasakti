@@ -8,6 +8,7 @@ import { usePersistedState } from "@/lib/persist";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { isNetworkError, withTimeout } from "@/lib/shop/save-timeout";
+import { newRequestToken } from "@/lib/shop/token";
 import { Field, inputClass, Panel } from "@/components/shop/shell";
 import { CommentButton, useComments } from "@/components/shop/comment-ui";
 import { deleteRetur, getInvoice, listInvoices, listMasters, listShifts, returNota, searchProducts, shiftLedger } from "@/lib/shop/api";
@@ -58,6 +59,7 @@ function ReturPage() {
   const [bank, setBank] = usePersistedState("retur-jual:form:bank", "");
   const [busy, setBusy] = useState(false);
   const returLock = useRef(false);
+  const attempt = useRef<{ key: string; token: string } | null>(null);
   const [history, setHistory] = useState<Array<Record<string, unknown>>>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -306,17 +308,19 @@ function ReturPage() {
               returLock.current = true;
               if (!(await draf.cek())) { returLock.current = false; return; }
               setBusy(true);
-              void withTimeout(returNota({
-                data: {
-                  invoice: nomor,
-                  shiftId,
-                  metode,
-                  bank,
-                  returns: lines.filter((line) => line.qty > 0).map((line) => ({ lineId: line.id, qty: line.qty })),
-                  exchange: exchange.map((line) => ({ productId: line.product.id, qty: line.qty, isAlt: line.isAlt })),
-                },
-              }))
+              const payload = {
+                invoice: nomor,
+                shiftId,
+                metode,
+                bank,
+                returns: lines.filter((line) => line.qty > 0).map((line) => ({ lineId: line.id, qty: line.qty })),
+                exchange: exchange.map((line) => ({ productId: line.product.id, qty: line.qty, isAlt: line.isAlt })),
+              };
+              const key = JSON.stringify(payload);
+              if (attempt.current?.key !== key) attempt.current = { key, token: newRequestToken() };
+              void withTimeout(returNota({ data: { ...payload, token: attempt.current.token } }))
                 .then((result) => {
+                  attempt.current = null;
                   const info = result as Record<string, unknown>;
                   toast.success(`Retur ${String(info.id)} berhasil disimpan`, { description: `Dicatat oleh ${me.name || me.role}. Nota retur dicetak.` });
                   try { printReturSlip(info); } catch (error) { toast.error(error instanceof Error ? error.message : "Nota retur gagal dicetak"); }
@@ -329,9 +333,9 @@ function ReturPage() {
                 })
                 .catch((error: unknown) => {
                   if (isNetworkError(error)) {
-                    // Retur belum memakai token anti-dobel: minta cek Histori Retur dulu, jangan klik ulang.
+                    // Token sama saat dicoba lagi: server tidak menyimpan retur dua kali.
                     toast.error("Belum ada konfirmasi dari server.", {
-                      description: "Jaringan bermasalah, retur mungkin sudah tersimpan. Cek Histori Retur di bawah dulu sebelum memproses ulang, supaya tidak tercatat dobel.",
+                      description: "Jaringan bermasalah, retur mungkin sudah tersimpan. Tekan tombol proses sekali lagi: aman, tidak akan tercatat dobel.",
                       duration: 15000,
                     });
                   } else {

@@ -24,7 +24,7 @@ export function StatusScreen({
     <div
       className={cn(
         "relative flex w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#121a2b] to-[#0b1220] text-white",
-        embedded ? "min-h-[65dvh] rounded-2xl" : "min-h-dvh",
+        embedded ? "min-h-[65dvh] rounded-2xl" : "fixed inset-0 z-50 min-h-dvh overflow-y-auto",
       )}
     >
       <Empty>

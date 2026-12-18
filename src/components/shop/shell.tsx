@@ -742,7 +742,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
         aria-label="Tutup menu"
         className={`no-print fixed inset-0 z-30 bg-black/55 backdrop-blur-[2px] transition-opacity duration-300 md:hidden ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
       />
-      <div className="min-w-0 md:flex-1">
+      <div className="min-w-0 max-w-full md:flex-1">
         <header ref={headerRef} className="no-print sticky top-0 z-20 border-b border-white/60 bg-white/80 px-3 py-3 backdrop-blur-md sm:px-5">
           <div className="flex items-center gap-3">
             <button className="grid size-11 place-items-center rounded-xl border border-line bg-white md:hidden" onClick={() => setOpen(true)} aria-label="Menu">
@@ -811,7 +811,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
             }}
           />
         ) : null}
-        <main className="px-3 py-4 md:px-6 md:py-5">
+        <main className="min-w-0 max-w-full px-3 py-4 md:px-6 md:py-5">
           {me.role === "Admin" && ["/barang", "/stok", "/riwayat", "/bon", "/mitra", "/pemasok", "/retur-pemasok", "/retur", "/kas"].includes(path) ? (
             <p className="no-print mb-3 text-[11px] text-slate-500">💬 Mau memberi catatan atau men-tag Admin lain? Klik kanan baris (di HP: tekan lama baris), lalu pilih Komentar.</p>
           ) : null}

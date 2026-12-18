@@ -5,7 +5,7 @@
  * Sengaja SEMPIT demi keamanan data toko: tidak pernah menyimpan halaman (HTML) atau jawaban server
  * (/_serverFn, /api, dst), hanya berkas bergambar/skrip/gaya yang namanya sudah berhash di /assets/.
  * Permintaan selain itu dilewatkan apa adanya ke jaringan. Naikkan CACHE_VERSION kalau isi cache perlu dibuang. */
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const CACHE = "mjs-static-" + CACHE_VERSION;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/brand/icon-192.png"];
@@ -62,6 +62,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()),
     );
+    return;
+  }
+
+  // Berkas cadangan yang sudah disimpan saat pemasangan (logo untuk halaman offline): jaringan dulu, cache kalau gagal.
+  if (PRECACHE.indexOf(url.pathname) !== -1) {
+    event.respondWith(fetch(req).catch(async () => (await caches.match(req)) || Response.error()));
     return;
   }
 

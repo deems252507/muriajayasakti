@@ -30,7 +30,14 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
   const stale = isStaleChunkError(error);
   const connection = !stale && isConnectionError(error);
   // Error di halaman dalam aplikasi: tampil di area isi (menu samping tetap ada), bukan menutup seluruh layar.
-  const embedded = useRouterState({ select: (s) => s.matches.some((m) => m.routeId === "/_shop") });
+  // Hanya "embedded" kalau kerangka menu (Shell) benar-benar tampil, yaitu error terjadi di halaman ANAK dari /_shop.
+  // Kalau /_shop sendiri gagal dimuat (misal jaringan putus saat membuka aplikasi), tidak ada menu: layar penuh.
+  const embedded = useRouterState({
+    select: (s) => {
+      const failed = s.matches.find((m) => m.status === "error");
+      return Boolean(failed && failed.routeId !== "/_shop" && failed.routeId !== "__root__" && s.matches.some((m) => m.routeId === "/_shop"));
+    },
+  });
 
   useEffect(() => {
     if (!stale) return;

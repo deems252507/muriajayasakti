@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { isNetworkError, withTimeout } from "@/lib/shop/save-timeout";
+import { newRequestToken } from "@/lib/shop/token";
 import { inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { listFilterBarang, listPartners, manualNota, searchProducts } from "@/lib/shop/api";
 import { MultiFilter } from "@/components/shop/multi-filter";
@@ -59,6 +60,8 @@ function ManualPage() {
   const [busy, setBusy] = useState(false);
   // Kunci klik ganda yang berlaku seketika (state busy baru terbaca di render berikutnya).
   const simpanLock = useRef(false);
+  // Token percobaan simpan: isi sama = percobaan ulang (server mengembalikan nota yang sama, tidak dobel).
+  const attempt = useRef<{ key: string; token: string } | null>(null);
   const [justAdded, setJustAdded] = useState<{ key: string; n: number } | null>(null);
   const opsiSiap = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -179,8 +182,7 @@ function ManualPage() {
     if (!(await draf.cek())) return;
     setBusy(true);
     try {
-      const res = (await withTimeout(manualNota({
-        data: {
+      const payload = {
           tanggal: new Date(`${tanggal}T${jamSekarang()}+08:00`).toISOString(),
           bon,
           items: items.map((item) => ({
@@ -193,8 +195,12 @@ function ManualPage() {
             tujuan,
             keterangan: ket,
           })),
-        },
-      }))) as { nomor: string };
+      };
+      // Jam ikut di payload, jadi dibuang dari kunci supaya percobaan ulang tetap memakai token yang sama.
+      const key = JSON.stringify({ ...payload, tanggal: tanggal });
+      if (attempt.current?.key !== key) attempt.current = { key, token: newRequestToken() };
+      const res = (await withTimeout(manualNota({ data: { ...payload, token: attempt.current.token } }))) as { nomor: string };
+      attempt.current = null;
       const saved = items;
       toast.success(`Nota ${res.nomor} berhasil disimpan${bon ? " sebagai Bon" : ""}`, {
         description: bon ? "Masuk ke menu Bon / Piutang. Pelunasan dilakukan dari sana." : "Nota tidak dicetak otomatis. Bisa dicetak lewat tombol ini atau nanti dari Riwayat Transaksi.",
@@ -205,9 +211,9 @@ function ManualPage() {
       setBon(false);
     } catch (error) {
       if (isNetworkError(error)) {
-        // Nota manual belum memakai token anti-dobel, jadi JANGAN menyarankan klik ulang: minta cek Riwayat dulu.
+        // Memakai token yang sama saat dicoba lagi: aman, server tidak menyimpan dua kali.
         toast.error("Belum ada konfirmasi dari server.", {
-          description: "Jaringan bermasalah, nota mungkin sudah tersimpan. Buka Riwayat Transaksi dan cek dulu sebelum menyimpan ulang, supaya tidak tercatat dobel.",
+          description: "Jaringan bermasalah, nota mungkin sudah tersimpan. Tekan Simpan sekali lagi: aman, tidak akan tercatat dobel.",
           duration: 15000,
         });
       } else {

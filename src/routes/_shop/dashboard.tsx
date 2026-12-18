@@ -107,7 +107,7 @@ function KasirDash({ data, name }: { data: Dash; name: string }) {
         <Stat label="Bon / Piutang" value={rupiah(data.today.bon)} hint="Belum lunas" tone="danger" />
         <Stat label="Barang Terjual" value={`${data.today.trx} trx`} hint="Setelah retur" tone="info" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <TrendCard data={data} title={(d) => `Penjualan ${d} Hari Terakhir`} hint="Ringkasan omzet berdasarkan transaksi kasir" className="lg:col-span-2" />
         <section className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.05)]">
           <div className="mb-4 flex items-center justify-between">
@@ -387,7 +387,7 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
         </StatCard>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <TrendCard data={data} title="Tren Penjualan" hint={(d) => `Performa penjualan ${d} hari terakhir`} />
         <section className={`overflow-hidden ${CARD}`}>
           <SectionHeader icon={Package} title="Ringkasan Stok" hint="Kondisi persediaan saat ini" />
@@ -425,7 +425,7 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
         </section>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)]">
         <TopProducts items={data.top.slice(0, 5)} compact />
         <section className={`p-5 ${CARD}`}>
           <div className="mb-4 flex items-start justify-between gap-3">
@@ -458,7 +458,7 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
                     <p className="truncate text-sm font-bold">{item.nama}</p>
                     <p className="truncate text-xs text-slate-600">{item.tujuan} · Manual</p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <p className="text-xs font-bold text-emerald-600">+{item.qty} {item.satuan}</p>
                     <p className="text-[11px] text-slate-600">{when(item.tanggal)}</p>
                   </div>
@@ -468,7 +468,7 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
           )}
         </section>
         <section className={`p-5 ${CARD}`}>
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             <div>
               <div className="flex items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-full bg-indigo-100 text-indigo-600"><Wallet className="size-5" aria-hidden /></span>
@@ -513,7 +513,7 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
           right={<Link to="/barang" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-blue-900 hover:bg-blue-50">Lihat Stok <ArrowRight className="size-3.5" aria-hidden /></Link>}
         />
         {data.low.length === 0 ? <p className="py-8 text-center text-sm font-semibold text-emerald-600">Semua stok dalam kondisi aman.</p> : (
-          <ul className="grid divide-slate-100 md:grid-cols-2 md:divide-x">
+          <ul className="grid grid-cols-1 divide-slate-100 md:grid-cols-2 md:divide-x">
             {data.low.map((item, index) => {
               const habis = item.stok <= 0;
               const pn = item.partNumber && item.partNumber !== item.nama ? item.partNumber : "";
@@ -555,7 +555,7 @@ function TopProducts({ items, compact = false }: { items: Array<{ nama: string; 
           <p className="text-xs text-slate-600">Belum ada data penjualan.</p>
         </div>
       ) : (
-        <div className={compact ? "space-y-2" : "grid gap-2 md:grid-cols-2"}>
+        <div className={compact ? "space-y-2" : "grid grid-cols-1 gap-2 md:grid-cols-2"}>
           {items.map((item, index) => (
             <div key={`${item.nama}-${index}`} className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
               <div className="grid size-8 place-items-center rounded-full bg-blue-600 text-xs font-black text-white">{index + 1}</div>

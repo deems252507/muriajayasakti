@@ -1739,8 +1739,10 @@ export async function manualNota(data: any): Promise<any> {
       const [row] = await db.query<{ shop_manual: unknown }>(`select shop_manual($1::jsonb) as shop_manual`, [
         JSON.stringify({ ...data, kasir: me.name }),
       ]);
-      await audit(me, `Nota manual ${(row?.shop_manual as { nomor?: string })?.nomor ?? ""}`);
-      return row?.shop_manual;
+      const hasil = row?.shop_manual as { nomor?: string; duplikat?: boolean };
+      // duplikat = permintaan ulang dengan token yang sama (hasil lama dikembalikan), jangan dicatat dua kali.
+      if (!hasil?.duplikat) await audit(me, `Nota manual ${hasil?.nomor ?? ""}`);
+      return hasil;
     } catch (error) {
       throw new Error(cleanError(error));
     }
@@ -1756,8 +1758,9 @@ export async function returNota(data: any): Promise<any> {
       const [row] = await db.query<{ shop_retur: unknown }>(`select shop_retur($1::jsonb) as shop_retur`, [
         JSON.stringify({ ...data, actor: me.username, role: me.role }),
       ]);
-      await audit(me, `Retur ${(row?.shop_retur as { id?: string })?.id ?? ""}`);
-      return row?.shop_retur;
+      const hasil = row?.shop_retur as { id?: string; duplikat?: boolean };
+      if (!hasil?.duplikat) await audit(me, `Retur ${hasil?.id ?? ""}`);
+      return hasil;
     } catch (error) {
       throw new Error(cleanError(error));
     }

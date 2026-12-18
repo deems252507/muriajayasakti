@@ -1,3 +1,23 @@
+import { useSyncExternalStore } from "react";
+import { reportSlow } from "@/lib/shop/use-network";
+
+/** Penyimpanan yang sedang menunggu balasan server (untuk pita "Sedang menyimpan" di semua halaman). */
+let pending = 0;
+let since = 0;
+const subs = new Set<() => void>();
+let snap = { count: 0, since: 0 };
+function emit() {
+  snap = { count: pending, since };
+  subs.forEach((f) => f());
+}
+export function usePendingSaves() {
+  return useSyncExternalStore(
+    (cb) => { subs.add(cb); return () => { subs.delete(cb); }; },
+    () => snap,
+    () => snap,
+  );
+}
+
 /** Batas tunggu simpan transaksi habis. Permintaannya sendiri TIDAK dibatalkan: server mungkin tetap menyimpannya. */
 export class SaveTimeoutError extends Error {
   constructor() {
@@ -12,15 +32,20 @@ export class SaveTimeoutError extends Error {
  * server, jadi pesan ke pengguna harus bilang "belum ada konfirmasi", bukan "gagal".
  */
 export function withTimeout<T>(promise: Promise<T>, ms = 20_000): Promise<T> {
+  if (pending++ === 0) since = Date.now();
+  emit();
+  const done = () => { pending = Math.max(0, pending - 1); emit(); };
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new SaveTimeoutError()), ms);
+    const timer = setTimeout(() => { done(); reportSlow(); reject(new SaveTimeoutError()); }, ms);
     promise.then(
       (value) => {
         clearTimeout(timer);
+        done();
         resolve(value);
       },
       (error: unknown) => {
         clearTimeout(timer);
+        done();
         reject(error);
       },
     );

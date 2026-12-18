@@ -27,6 +27,16 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
   }
+  /* Jaga HP: halaman tidak boleh melebar ke samping. "clip" (bukan "hidden") supaya header sticky tetap jalan. */
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  /* Anak langsung grid/flex boleh mengecil di bawah lebar isinya (teks panjang dipotong, bukan melebarkan halaman). */
+  main :where(section, article) {
+    min-width: 0;
+  }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
