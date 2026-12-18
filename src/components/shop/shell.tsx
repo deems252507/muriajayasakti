@@ -257,7 +257,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   const access = useAccessBlocked();
   const router = useRouter();
   // Halaman dimuat ulang / berpindah saat akun sedang dihentikan: kotak langsung tampil tanpa menunggu pengecekan berikutnya.
-  useEffect(() => { if (me.blocked) announceAccess(true, me.blockNote ?? ""); }, [me.blocked, me.blockNote]);
+  useEffect(() => { if (me.blocked) announceAccess(true, me.blockNote ?? "", me.blockEstimate ?? ""); }, [me.blocked, me.blockNote, me.blockEstimate]);
   // Akses dipulihkan Admin 1: muat ulang data sesi dan halaman tanpa membuang isian yang belum disimpan.
   const wasBlockedRef = useRef(false);
   useEffect(() => {
@@ -839,7 +839,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
         </main>
       </div>
     </div>
-    {access.blocked ? <AccessBlockedOverlay note={access.note} name={me.name} /> : null}
+    {access.blocked ? <AccessBlockedOverlay note={access.note} estimate={access.estimate} name={me.name} /> : null}
     </>
   );
 }

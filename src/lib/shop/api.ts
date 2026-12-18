@@ -677,8 +677,9 @@ export const listStaff = createServerFn({ method: "GET" })
   });
 
 export const saveStaff = createServerFn({ method: "POST" })
-  .validator((input: { username: string; name: string; role: string; shift: string; password: string; status: string; photo?: string; canManageStaff?: boolean; canGudang?: boolean; blockNote?: string }) => ({
+  .validator((input: { username: string; name: string; role: string; shift: string; password: string; status: string; photo?: string; canManageStaff?: boolean; canGudang?: boolean; blockNote?: string; blockEstimate?: string }) => ({
     blockNote: String(input?.blockNote ?? ""),
+    blockEstimate: String(input?.blockEstimate ?? ""),
     canManageStaff: Boolean(input?.canManageStaff),
     canGudang: Boolean(input?.canGudang),
     username: String(input?.username ?? ""),
@@ -695,10 +696,11 @@ export const saveStaff = createServerFn({ method: "POST" })
   });
 
 export const setAccess = createServerFn({ method: "POST" })
-  .validator((input: { username: string; blocked: boolean; note?: string }) => ({
+  .validator((input: { username: string; blocked: boolean; note?: string; estimate?: string }) => ({
     username: String(input?.username ?? ""),
     blocked: Boolean(input?.blocked),
     note: String(input?.note ?? ""),
+    estimate: String(input?.estimate ?? ""),
   }))
   .handler(async ({ data }) => {
     const { setAccess: run } = await import("./logic.server");
@@ -706,10 +708,11 @@ export const setAccess = createServerFn({ method: "POST" })
   });
 
 export const setAccessMany = createServerFn({ method: "POST" })
-  .validator((input: { usernames: string[]; blocked: boolean; note?: string }) => ({
+  .validator((input: { usernames: string[]; blocked: boolean; note?: string; estimate?: string }) => ({
     usernames: Array.isArray(input?.usernames) ? input.usernames.map((u) => String(u ?? "")) : [],
     blocked: Boolean(input?.blocked),
     note: String(input?.note ?? ""),
+    estimate: String(input?.estimate ?? ""),
   }))
   .handler(async ({ data }) => {
     const { setAccessMany: run } = await import("./logic.server");

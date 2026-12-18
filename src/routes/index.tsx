@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CS
 import { toast } from "sonner";
 import { liftByeCurtain, welcomeCurtain } from "@/lib/welcome-curtain";
 import { getLoginBg, getMe, login, publicShop } from "@/lib/shop/api";
-import { parseBlocked } from "@/components/shop/access-blocked";
+import { parseBlocked, type BlockInfo } from "@/components/shop/access-blocked";
 
 // Versi tampil di bawah form login. Naikkan angka ini setiap ada pembaruan besar.
 const APP_VERSION = "1.0";
@@ -38,7 +38,7 @@ function LoginPage() {
   const [shake, setShake] = useState(false);
   const [error, setError] = useState("");
   // Akun sedang dihentikan Admin 1: null = tidak, string = catatan dari Admin 1 (boleh kosong).
-  const [blockedNote, setBlockedNote] = useState<string | null>(null);
+  const [blockedNote, setBlockedNote] = useState<BlockInfo | null>(null);
   const [caps, setCaps] = useState(false);
   const [remember, setRemember] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -228,8 +228,8 @@ function LoginPage() {
                 setPhase("idle");
                 setShake(true);
                 setTimeout(() => setShake(false), 500);
-                const note = parseBlocked(err.message);
-                if (note !== null) { setBlockedNote(note); return; }
+                const info = parseBlocked(err.message);
+                if (info !== null) { setBlockedNote(info); return; }
                 setError(err.message || "Login gagal. Periksa username dan password Anda.");
               });
           }}
@@ -263,9 +263,9 @@ function LoginPage() {
             {error && <p role="alert" className="lg-note mt-2 flex items-center gap-1.5 text-xs font-medium text-red-600"><span aria-hidden="true">✕</span>{error}</p>}
             {blockedNote !== null ? (
               <div role="alert" className="lg-note mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-xs leading-5 text-slate-700">
-                <p className="font-bold text-amber-800">Akses akun ini dihentikan sementara</p>
-                {blockedNote ? <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{blockedNote}</p> : null}
-                <p className="mt-1">Hubungi <b>Admin{admin1.length ? ` ${admin1.join(", ")}` : " 1"}</b> untuk membuka kembali akses Anda.</p>
+                <p className="font-bold text-amber-800">Sistem sedang dijeda sementara</p>
+                {blockedNote.note ? <p className="mt-1 whitespace-pre-wrap text-sm font-semibold text-slate-900">{blockedNote.note}</p> : null}
+                {blockedNote.estimate ? <p className="mt-1.5">Perkiraan normal kembali: <b className="whitespace-pre-wrap">{blockedNote.estimate}</b></p> : null}
               </div>
             ) : null}
             {caps && !error && <p className="lg-note mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-600"><span aria-hidden="true">⚠</span>Caps Lock aktif</p>}

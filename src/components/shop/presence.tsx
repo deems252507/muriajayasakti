@@ -158,8 +158,8 @@ export function PresenceButton({ meUsername, meRole }: { meUsername: string; meR
         if (wasBlocked.current) { wasBlocked.current = false; announceAccess(false); } // Admin 1 memulihkan akses: kotak hilang sendiri
       })
       .catch((err: Error) => {
-        const note = parseBlocked(err?.message);
-        if (note !== null) { wasBlocked.current = true; announceAccess(true, note); }
+        const info = parseBlocked(err?.message);
+        if (info !== null) { wasBlocked.current = true; announceAccess(true, info.note, info.estimate); }
       });
   }, []);
 

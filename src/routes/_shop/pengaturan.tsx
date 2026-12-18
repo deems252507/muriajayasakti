@@ -22,7 +22,7 @@ function isLainnya(jenis: string) {
   return jenis.trim().toLowerCase() === "lainnya";
 }
 
-const emptyAccount = { username: "", name: "", role: "Kasir", shift: "", password: "", status: "Aktif", photo: "", existing: false, canManageStaff: false, canGudang: false, blockNote: "" };
+const emptyAccount = { username: "", name: "", role: "Kasir", shift: "", password: "", status: "Aktif", photo: "", existing: false, canManageStaff: false, canGudang: false, blockNote: "", blockEstimate: "" };
 
 function SettingsPage() {
   const me = Route.useRouteContext().me;
@@ -48,6 +48,7 @@ function SettingsPage() {
   // Akun yang dicentang untuk dihentikan / diaktifkan sekaligus.
   const [picked, setPicked] = useState<string[]>([]);
   const [stopNote, setStopNote] = useState("");
+  const [stopEstimate, setStopEstimate] = useState("");
   const [stopBusy, setStopBusy] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -55,7 +56,7 @@ function SettingsPage() {
   const [ownName, setOwnName] = useState(me.name);
   const [ownPhoto, setOwnPhoto] = useState(me.photo || "");
 
-  const pickable = staff.filter((u) => u.role !== "Owner" && u.username !== me.username);
+  const pickable = staff.filter((u) => u.username !== me.username);
   const pickedStaff = pickable.filter((u) => picked.includes(u.username));
   const pickedActive = pickedStaff.filter((u) => u.status === "Aktif");
   const pickedStopped = pickedStaff.filter((u) => u.status !== "Aktif");
@@ -362,7 +363,7 @@ function SettingsPage() {
           {pickedStaff.length ? (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
               <span className="font-semibold text-amber-900">{pickedStaff.length} akun dipilih</span>
-              {pickedActive.length ? <button type="button" className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white" onClick={() => { setStopFor(pickedActive); setStopNote(""); }}>Hentikan akses ({pickedActive.length})</button> : null}
+              {pickedActive.length ? <button type="button" className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white" onClick={() => { setStopFor(pickedActive); setStopNote(""); setStopEstimate(""); }}>Hentikan akses ({pickedActive.length})</button> : null}
               {pickedStopped.length ? <button type="button" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold" onClick={() => {
                 void setAccessMany({ data: { usernames: pickedStopped.map((u) => u.username), blocked: false } })
                   .then((res) => { toast.success(`${res.count} akun diaktifkan kembali`); setPicked([]); void listStaff().then(setStaff); })
@@ -377,7 +378,7 @@ function SettingsPage() {
               <tbody>
                 {staff.map((item) => (
                   <tr key={item.username} className="border-t border-line">
-                    <td className="w-8 py-2">{item.role !== "Owner" && item.username !== me.username ? <input type="checkbox" aria-label={`Pilih ${item.name}`} className="size-4" checked={picked.includes(item.username)} onChange={(e) => setPicked((prev) => e.target.checked ? [...prev, item.username] : prev.filter((u) => u !== item.username))} /> : null}</td>
+                    <td className="w-8 py-2">{item.username !== me.username ? <input type="checkbox" aria-label={`Pilih ${item.name}`} className="size-4" checked={picked.includes(item.username)} onChange={(e) => setPicked((prev) => e.target.checked ? [...prev, item.username] : prev.filter((u) => u !== item.username))} /> : null}</td>
                     <td className="py-2">
                       <div className="flex items-center gap-2">
                         {item.photo ? <img src={item.photo} alt="" className="size-8 rounded-full object-cover" /> : <span className="grid size-8 place-items-center rounded-full bg-slate-100 text-[11px] font-bold">{item.name.slice(0, 1).toUpperCase()}</span>}
@@ -390,6 +391,7 @@ function SettingsPage() {
                     <td>
                       {item.status === "Aktif" ? item.status : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Akses dihentikan</span>}
                       {item.status !== "Aktif" && item.blockNote ? <p className="mt-1 max-w-[220px] truncate text-[11px] text-muted" title={item.blockNote}>{item.blockNote}</p> : null}
+                      {item.status !== "Aktif" && item.blockEstimate ? <p className="max-w-[220px] truncate text-[11px] text-muted" title={item.blockEstimate}>Perkiraan: {item.blockEstimate}</p> : null}
                     </td>
                     <td className="whitespace-nowrap">
                       {item.username in shownPw ? (
@@ -397,10 +399,10 @@ function SettingsPage() {
                       ) : null}
                       <button type="button" className="inline-grid size-8 place-items-center rounded-lg text-accent hover:bg-blue-50" aria-label={item.username in shownPw ? `Sembunyikan password ${item.username}` : `Lihat password ${item.username}`} title={item.username in shownPw ? "Sembunyikan password" : "Lihat password"} onClick={() => togglePassword(item.username)}>{item.username in shownPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button>
                     </td>
-                    <td><ExpandGroup align="end"><ExpandButton icon={<Pencil />} label="Edit Akun" onClick={() => { setAccount({ username: item.username, name: item.name, role: item.role, shift: item.shift, password: "", status: item.status, photo: item.photo || "", existing: true, canManageStaff: Boolean(item.canManageStaff), canGudang: Boolean(item.canGudang), blockNote: item.blockNote || "" }); setAccountOpen(true); }} />
-                      {item.role !== "Owner" && item.username !== me.username ? (
+                    <td><ExpandGroup align="end"><ExpandButton icon={<Pencil />} label="Edit Akun" onClick={() => { setAccount({ username: item.username, name: item.name, role: item.role, shift: item.shift, password: "", status: item.status, photo: item.photo || "", existing: true, canManageStaff: Boolean(item.canManageStaff), canGudang: Boolean(item.canGudang), blockNote: item.blockNote || "", blockEstimate: item.blockEstimate || "" }); setAccountOpen(true); }} />
+                      {item.username !== me.username ? (
                         item.status === "Aktif"
-                          ? <ExpandButton icon={<ShieldAlert />} label="Hentikan akses" onClick={() => { setStopFor([item]); setStopNote(""); }} />
+                          ? <ExpandButton icon={<ShieldAlert />} label="Hentikan akses" onClick={() => { setStopFor([item]); setStopNote(""); setStopEstimate(""); }} />
                           : <ExpandButton icon={<ShieldCheck />} label="Aktifkan kembali" onClick={() => {
                               void setAccess({ data: { username: item.username, blocked: false } })
                                 .then(() => { toast.success("Akses diaktifkan kembali", { description: item.name }); void listStaff().then(setStaff); })
@@ -420,7 +422,7 @@ function SettingsPage() {
           <form className="w-full max-w-md rounded-2xl bg-panel p-4" onSubmit={(e) => {
             e.preventDefault();
             setStopBusy(true);
-            void setAccessMany({ data: { usernames: stopFor.map((u) => u.username), blocked: true, note: stopNote } })
+            void setAccessMany({ data: { usernames: stopFor.map((u) => u.username), blocked: true, note: stopNote, estimate: stopEstimate } })
               .then((res) => { toast.success(res.count === 1 ? "Akses dihentikan" : `Akses ${res.count} akun dihentikan`, { description: stopFor.length === 1 ? stopFor[0].name : undefined }); setStopFor(null); setPicked([]); void listStaff().then(setStaff); })
               .catch((err: Error) => toast.error(err.message))
               .finally(() => setStopBusy(false));
@@ -429,6 +431,12 @@ function SettingsPage() {
             {stopFor.length > 1 ? <p className="mt-1 text-xs font-semibold text-slate-700">{stopFor.map((u) => u.name).join(", ")}</p> : null}
             <p className="mt-1 text-xs text-muted">Yang sedang membuka aplikasi langsung tertutup layarnya oleh kotak berisi catatan di bawah (paling lambat sekitar setengah menit) dan tidak ada yang bisa diklik. Akses bisa dipulihkan kapan saja lewat Aktifkan kembali.</p>
             <textarea autoFocus className={`${inputClass} mt-3`} rows={3} maxLength={300} placeholder="Catatan untuk mereka, contoh: Sedang maintenance, sabar ya" value={stopNote} onChange={(e) => setStopNote(e.target.value)} />
+            <input className={`${inputClass} mt-2`} maxLength={120} placeholder="Perkiraan normal kembali, contoh: pukul 14.32 - 20.00" value={stopEstimate} onChange={(e) => setStopEstimate(e.target.value)} />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {["Hari ini sekitar pukul 20.00", "Besok pagi", "2 hari ke depan"].map((text) => (
+                <button key={text} type="button" className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700" onClick={() => setStopEstimate(text)}>{text}</button>
+              ))}
+            </div>
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setStopFor(null)}>Batal</button>
               <PrimaryButton type="submit" disabled={stopBusy}>{stopBusy ? "Menyimpan..." : "Hentikan akses"}</PrimaryButton>
@@ -517,6 +525,11 @@ function SettingsPage() {
             {account.status === "Nonaktif" ? (
               <Field label="Catatan yang tampil di layar akun ini">
                 <textarea className={inputClass} rows={3} maxLength={300} placeholder="Contoh: Sedang maintenance, sabar ya" value={account.blockNote} onChange={(e) => setAccount({ ...account, blockNote: e.target.value })} />
+              </Field>
+            ) : null}
+            {account.status === "Nonaktif" ? (
+              <Field label="Perkiraan normal kembali">
+                <input className={inputClass} maxLength={120} placeholder="Contoh: pukul 14.32 - 20.00, atau 2 hari ke depan" value={account.blockEstimate} onChange={(e) => setAccount({ ...account, blockEstimate: e.target.value })} />
               </Field>
             ) : null}
             <Field label="Password baru"><input className={inputClass} type="password" placeholder={account.existing ? "Kosongkan jika tidak diganti" : "Wajib untuk akun baru"} value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} /></Field>

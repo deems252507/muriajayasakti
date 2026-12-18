@@ -289,18 +289,18 @@ async function requireStaff() {
   return me;
 }
 
-/** Catatan penghentian akses untuk sesi yang sedang dipakai; null bila akunnya tidak sedang dihentikan (atau sesinya tidak ada). */
-async function blockedNote(): Promise<string | null> {
+/** Catatan + perkiraan penghentian akses untuk sesi yang sedang dipakai; null bila akunnya tidak sedang dihentikan (atau sesinya tidak ada). */
+async function blockedInfo(): Promise<{ note: string; estimate: string } | null> {
   const token = getCookie(COOKIE);
   if (!token) return null;
   const db = await sql();
-  const rows = await db.query<{ note: string }>(
-    `select coalesce(s.block_note, '') as note
+  const rows = await db.query<{ note: string; estimate: string }>(
+    `select coalesce(s.block_note, '') as note, coalesce(s.block_estimate, '') as estimate
      from sessions e join staff s on s.username = e.username
      where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
     [token],
   );
-  return rows.length ? String(rows[0].note ?? "") : null;
+  return rows.length ? { note: String(rows[0].note ?? ""), estimate: String(rows[0].estimate ?? "") } : null;
 }
 
 /** Semua role boleh, termasuk Staf. */
@@ -365,8 +365,8 @@ export async function getMe() {
   const token = getCookie(COOKIE);
   if (!token) return null;
   const db = await sql();
-  const rows = await db.query<StaffRow & { block_note: string }>(
-    `select s.username, s.role, s.name, s.shift, s.status, s.photo, coalesce(s.block_note, '') as block_note
+  const rows = await db.query<StaffRow & { block_note: string; block_estimate: string }>(
+    `select s.username, s.role, s.name, s.shift, s.status, s.photo, coalesce(s.block_note, '') as block_note, coalesce(s.block_estimate, '') as block_estimate
      from sessions e join staff s on s.username = e.username
      where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
     [token],
@@ -385,6 +385,7 @@ export async function getMe() {
     canGudang: false,
     blocked: true,
     blockNote: String(row.block_note ?? ""),
+    blockEstimate: String(row.block_estimate ?? ""),
   } as Staff;
 }
 
@@ -394,7 +395,7 @@ export async function login(data: any) {
     await ensureStaff();
     const db = await sql();
     const rows = await db.query<StaffRow>(
-      `select username, password_hash, role, name, shift, status, photo, can_manage_staff, can_gudang, coalesce(block_note, '') as block_note from staff where lower(username) = lower($1)`,
+      `select username, password_hash, role, name, shift, status, photo, can_manage_staff, can_gudang, coalesce(block_note, '') as block_note, coalesce(block_estimate, '') as block_estimate from staff where lower(username) = lower($1)`,
       [data.username],
     );
     const row = rows[0];
@@ -411,7 +412,8 @@ export async function login(data: any) {
     }
     if (row.status !== "Aktif") {
       // Kode khusus: halaman login menampilkannya sebagai kotak keterangan (catatan Admin 1 + siapa yang dihubungi).
-      throw new Error(`AKSES_DIHENTIKAN::${String((row as unknown as { block_note?: string }).block_note ?? "")}`);
+      const blockRow = row as unknown as { block_note?: string; block_estimate?: string };
+      throw new Error(`AKSES_DIHENTIKAN::${JSON.stringify({ note: String(blockRow.block_note ?? ""), estimate: String(blockRow.block_estimate ?? "") })}`);
     }
     const token = randomBytes(32).toString("hex");
     await db.query(
@@ -3131,8 +3133,8 @@ export async function listStaff() {
   const me = await requireStaff();
   assertManageStaff(me);
   const db = await sql();
-  const rows = await db.query<Staff & { password_hash: string; can_manage_staff: boolean; can_gudang: boolean; block_note: string }>(
-    `select username, role, name, shift, status, photo, password_hash, can_manage_staff, can_gudang, coalesce(block_note, '') as block_note from staff order by username`,
+  const rows = await db.query<Staff & { password_hash: string; can_manage_staff: boolean; can_gudang: boolean; block_note: string; block_estimate: string }>(
+    `select username, role, name, shift, status, photo, password_hash, can_manage_staff, can_gudang, coalesce(block_note, '') as block_note, coalesce(block_estimate, '') as block_estimate from staff order by username`,
   );
   return rows.map((row) => ({
     username: row.username,
@@ -3145,6 +3147,7 @@ export async function listStaff() {
     canManageStaff: row.role === "Admin" && Boolean(row.can_manage_staff),
     canGudang: gudangAllowed(row.role, row.can_gudang),
     blockNote: String(row.block_note ?? ""),
+    blockEstimate: String(row.block_estimate ?? ""),
   }));
 }
 
@@ -3176,8 +3179,8 @@ export async function saveStaff(data: any) {
       throw new Error("Akun yang sedang digunakan tidak dapat dinonaktifkan.");
     }
     const role: Role = data.role === "Owner" || data.role === "Admin" || data.role === "Staf" ? data.role : "Kasir";
-    if (role === "Owner" && status === "Nonaktif") throw new Error("Akun Owner tidak dapat dihentikan aksesnya.");
     const blockNote = status === "Nonaktif" ? String(data.blockNote ?? "").trim().slice(0, 300) : "";
+    const blockEstimate = status === "Nonaktif" ? String(data.blockEstimate ?? "").trim().slice(0, 120) : "";
     // Izin kelola akun hanya berlaku untuk role Admin.
     const canManage = role === "Admin" && Boolean(data.canManageStaff);
     // Izin Stok Gudang dipilih Admin untuk akun Kasir atau Staf (Admin selalu boleh).
@@ -3206,11 +3209,11 @@ export async function saveStaff(data: any) {
     if (existing.length) {
       if (data.password) {
         await db.query(
-          `update staff set name=$2, role=$3, shift=$4, status=$5, password_hash=$6, photo=$7, can_manage_staff=$8, password_enc=$9, can_gudang=$10, block_note=$11 where username=$1`,
-          [username, data.name.trim(), role, shift, status, hashPassword(data.password), photo, canManage, encryptPassword(String(data.password)), canGudang, blockNote],
+          `update staff set name=$2, role=$3, shift=$4, status=$5, password_hash=$6, photo=$7, can_manage_staff=$8, password_enc=$9, can_gudang=$10, block_note=$11, block_estimate=$12 where username=$1`,
+          [username, data.name.trim(), role, shift, status, hashPassword(data.password), photo, canManage, encryptPassword(String(data.password)), canGudang, blockNote, blockEstimate],
         );
       } else {
-        await db.query(`update staff set name=$2, role=$3, shift=$4, status=$5, photo=$6, can_manage_staff=$7, can_gudang=$8, block_note=$9 where username=$1`, [
+        await db.query(`update staff set name=$2, role=$3, shift=$4, status=$5, photo=$6, can_manage_staff=$7, can_gudang=$8, block_note=$9, block_estimate=$10 where username=$1`, [
           username,
           data.name.trim(),
           role,
@@ -3220,6 +3223,7 @@ export async function saveStaff(data: any) {
           canManage,
           canGudang,
           blockNote,
+          blockEstimate,
         ]);
       }
     } else {
@@ -3231,7 +3235,7 @@ export async function saveStaff(data: any) {
     }
     await audit(me, `Simpan akun ${username}`);
     if (existing.length && existing[0].status !== status) {
-      await audit(me, status === "Nonaktif" ? `Hentikan akses akun ${username}${blockNote ? ` — catatan: ${blockNote}` : ""}` : `Aktifkan kembali akses akun ${username}`);
+      await audit(me, status === "Nonaktif" ? `Hentikan akses akun ${username}${blockNote ? ` — catatan: ${blockNote}` : ""}${blockEstimate ? ` — perkiraan: ${blockEstimate}` : ""}` : `Aktifkan kembali akses akun ${username}`);
     }
     return { ok: true };
   }
@@ -3242,16 +3246,17 @@ export async function setAccessMany(data: any) {
   assertManageStaff(me);
   const blocked = Boolean(data.blocked);
   const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
+  const estimate = blocked ? String(data.estimate ?? "").trim().slice(0, 120) : "";
   const wanted: string[] = Array.from(new Set((Array.isArray(data.usernames) ? data.usernames : []).map((u: unknown) => String(u ?? "").trim().toLowerCase()).filter(Boolean)));
   if (!wanted.length) throw new Error("Pilih minimal satu akun.");
   const db = await sql();
   const rows = await db.query<{ username: string; role: string; status: string }>(`select username, role, status from staff where username = any($1::text[])`, [wanted]);
-  // Akunmu sendiri dan akun Owner tidak ikut dihentikan; sisanya diproses sekaligus.
-  const targets = rows.filter((r) => (blocked ? r.username !== me.username && r.role !== "Owner" : true));
-  if (!targets.length) throw new Error("Tidak ada akun yang bisa diproses. Akunmu sendiri dan akun Owner tidak bisa dihentikan.");
+  // Hanya akunmu sendiri yang tidak ikut dihentikan (supaya kamu tidak terkunci); Owner dan akun lain ikut diproses.
+  const targets = rows.filter((r) => (blocked ? r.username !== me.username : true));
+  if (!targets.length) throw new Error("Tidak ada akun yang bisa diproses. Akunmu sendiri tidak bisa dihentikan.");
   const names = targets.map((r) => r.username);
-  await db.query(`update staff set status = $2, block_note = $3 where username = any($1::text[])`, [names, blocked ? "Nonaktif" : "Aktif", note]);
-  await audit(me, blocked ? `Hentikan akses ${names.length} akun (${names.join(", ")})${note ? ` — catatan: ${note}` : ""}` : `Aktifkan kembali akses ${names.length} akun (${names.join(", ")})`);
+  await db.query(`update staff set status = $2, block_note = $3, block_estimate = $4 where username = any($1::text[])`, [names, blocked ? "Nonaktif" : "Aktif", note, estimate]);
+  await audit(me, blocked ? `Hentikan akses ${names.length} akun (${names.join(", ")})${note ? ` — catatan: ${note}` : ""}${estimate ? ` — perkiraan: ${estimate}` : ""}` : `Aktifkan kembali akses ${names.length} akun (${names.join(", ")})`);
   return { ok: true, count: names.length, skipped: wanted.length - names.length };
 }
 
@@ -3261,12 +3266,12 @@ export async function setAccess(data: any) {
   const username = String(data.username ?? "").trim().toLowerCase();
   const blocked = Boolean(data.blocked);
   const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
+  const estimate = blocked ? String(data.estimate ?? "").trim().slice(0, 120) : "";
   if (blocked && username === me.username) throw new Error("Akun yang sedang digunakan tidak dapat dihentikan.");
   const db = await sql();
   const [target] = await db.query<{ role: string; name: string; status: string }>(`select role, name, status from staff where username = $1`, [username]);
   if (!target) throw new Error("Akun tidak ditemukan.");
-  if (blocked && target.role === "Owner") throw new Error("Akun Owner tidak dapat dihentikan aksesnya.");
-  await db.query(`update staff set status = $2, block_note = $3 where username = $1`, [username, blocked ? "Nonaktif" : "Aktif", note]);
+  await db.query(`update staff set status = $2, block_note = $3, block_estimate = $4 where username = $1`, [username, blocked ? "Nonaktif" : "Aktif", note, estimate]);
   await audit(me, blocked ? `Hentikan akses akun ${username}${note ? ` — catatan: ${note}` : ""}` : `Aktifkan kembali akses akun ${username}`);
   return { ok: true };
 }
@@ -3401,8 +3406,8 @@ export async function presenceBeat() {
   const me = await readStaff();
   if (!me) {
     // Akun sedang dihentikan Admin 1: kirim kode khusus beserta catatannya supaya layar menampilkan kotak keterangan (bukan "Sesi habis").
-    const note = await blockedNote();
-    if (note !== null) throw new Error(`AKSES_DIHENTIKAN::${note}`);
+    const info = await blockedInfo();
+    if (info !== null) throw new Error(`AKSES_DIHENTIKAN::${JSON.stringify(info)}`);
     throw new Error("Sesi habis. Masuk lagi.");
   }
   const db = await sql();
