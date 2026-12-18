@@ -1125,6 +1125,10 @@ td .xgroup, th .xgroup { flex-wrap: nowrap; max-width: none; flex-shrink: 0; }
 @media (min-width: 768px) { .err-sign { width: min(380px, 50dvh); } }
 @media (min-width: 1024px) { .err-sign { width: min(480px, 56dvh); } }
 @media (min-width: 1536px) { .err-sign { width: min(580px, 56dvh); } }
+/* Varian di dalam kartu (layar "Akses dihentikan"): lebih kecil dari layar penuh karena harus muat di dalam kartu. */
+.err-sign.err-sign-card { width: min(clamp(170px, 54vw, 230px), 26dvh); }
+@media (min-width: 768px) { .err-sign.err-sign-card { width: min(280px, 30dvh); } }
+@media (min-width: 1024px) { .err-sign.err-sign-card { width: min(330px, 34dvh); } }
 .err-sign * { transform-box: fill-box; transform-origin: center; }
 .err-text { font: 900 27px/1 "Arial Black", "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: 0.5px; paint-order: stroke; }
 .err-text-main { stroke: rgba(80, 0, 0, 0.55); stroke-width: 2.2px; filter: drop-shadow(0 0 6px rgba(255, 40, 40, 0.9)); }

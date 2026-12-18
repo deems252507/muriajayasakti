@@ -4,10 +4,10 @@
  * Animasi (lihat styles.css, awalan `err-`): segitiga tergambar, logo muncul membal, tulisan sempat bergetar,
  * lalu cahaya merah berdenyut terus dan sesekali ada kedipan glitch. Mati otomatis kalau perangkat memilih "kurangi gerakan".
  */
-export function ErrorSign({ label = "Terjadi kesalahan" }: { label?: string }) {
+export function ErrorSign({ label = "Terjadi kesalahan", className = "" }: { label?: string; className?: string }) {
   return (
     <svg
-      className="err-sign"
+      className={`err-sign ${className}`.trim()}
       viewBox="0 0 160 148"
       role="img"
       aria-label={label}

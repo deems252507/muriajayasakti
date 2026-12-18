@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ErrorSign } from "@/components/ui/error-sign";
 import { logout } from "@/lib/shop/api";
 
 /** Kode di awal pesan error dari server saat akun sedang dihentikan Admin 1. Format: AKSES_DIHENTIKAN::{"note":"...","estimate":"..."} */
@@ -64,24 +65,24 @@ export function AccessBlockedOverlay({ note, estimate, name }: { note: string; e
 
   return (
     <div role="alertdialog" aria-modal="true" aria-labelledby="akses-judul" aria-describedby="akses-isi" className="fixed inset-0 z-[9999] grid place-items-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl">
-        <img src="/brand/akses-dihentikan.png" alt="" width={96} height={96} className="mx-auto size-24 rounded-2xl object-cover" />
-        <h2 id="akses-judul" className="mt-4 text-lg font-extrabold text-slate-900">Sistem sedang dijeda sementara</h2>
-        {name ? <p className="mt-0.5 text-xs text-slate-500">{name}</p> : null}
-        <div id="akses-isi" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-4">
-          {note ? <p className="whitespace-pre-wrap text-lg font-bold leading-snug text-slate-900">{note}</p> : <p className="text-sm font-semibold text-slate-800">Akses dijeda oleh Admin.</p>}
+      <div className="w-full max-w-sm rounded-2xl bg-gradient-to-b from-[#121a2b] to-[#0b1220] p-6 text-center text-white shadow-2xl ring-1 ring-white/10 md:max-w-md md:p-8 lg:max-w-lg">
+        <ErrorSign className="err-sign-card" label="Akses dihentikan" />
+        <h2 id="akses-judul" className="mt-4 text-lg font-extrabold text-white md:text-2xl">Sistem sedang dijeda sementara</h2>
+        {name ? <p className="mt-0.5 text-xs text-white/60 md:text-sm">{name}</p> : null}
+        <div id="akses-isi" className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-4">
+          {note ? <p className="whitespace-pre-wrap text-lg font-bold leading-snug text-white md:text-xl">{note}</p> : <p className="text-sm font-semibold text-white/90 md:text-base">Akses dijeda oleh Admin.</p>}
           {estimate ? (
-            <p className="mt-3 border-t border-amber-200 pt-3 text-sm text-slate-700">
-              <span className="block text-[11px] font-semibold tracking-wide text-amber-800 uppercase">Perkiraan normal kembali</span>
+            <p className="mt-3 border-t border-amber-400/30 pt-3 text-sm text-white/80 md:text-base">
+              <span className="block text-[11px] font-semibold tracking-wide text-amber-300 uppercase">Perkiraan normal kembali</span>
               <span className="mt-0.5 block font-semibold whitespace-pre-wrap">{estimate}</span>
             </p>
           ) : null}
         </div>
-        <p className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-600">
-          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-amber-500" />
+        <p className="mt-4 flex items-center justify-center gap-2 text-xs text-white/70 md:text-sm">
+          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-amber-400" />
           Menunggu akses dipulihkan. Layar ini terbuka sendiri.
         </p>
-        <button ref={button} type="button" disabled={busy} onClick={() => void keluar()} className="mt-4 text-xs text-slate-500 underline disabled:opacity-60">{busy ? "Keluar..." : "Keluar dari akun"}</button>
+        <button ref={button} type="button" disabled={busy} onClick={() => void keluar()} className="mt-4 !border-0 !bg-transparent !px-2 !text-xs !text-white/60 underline !shadow-none hover:!bg-transparent hover:!text-white disabled:opacity-60 md:!text-sm">{busy ? "Keluar..." : "Keluar dari akun"}</button>
       </div>
     </div>
   );
