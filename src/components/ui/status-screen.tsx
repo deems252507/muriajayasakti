@@ -31,12 +31,12 @@ export function StatusScreen({
       )}
     >
       <Empty>
-        <EmptyHeader>
+        <EmptyHeader className={visual ? "max-w-md md:max-w-xl" : undefined}>
           {visual ? (
             <>
               {visual}
-              <EmptyTitle className="mt-2 text-xl font-bold text-white">{code}</EmptyTitle>
-              <EmptyDescription className="text-balance text-white/80">{description}</EmptyDescription>
+              <EmptyTitle className="mt-2 text-xl font-bold text-white md:mt-4 md:text-3xl">{code}</EmptyTitle>
+              <EmptyDescription className="text-balance text-white/80 md:text-base/relaxed">{description}</EmptyDescription>
             </>
           ) : (
             <>

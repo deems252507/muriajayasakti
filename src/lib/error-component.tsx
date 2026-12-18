@@ -2,6 +2,7 @@ import { useRouterState, type ErrorComponentProps } from "@tanstack/react-router
 import { useEffect } from "react";
 import { HomeIcon, RotateCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ErrorSign } from "@/components/ui/error-sign";
 import HairlineRouter from "@/components/ui/hairline-router";
 import { StatusScreen } from "@/components/ui/status-screen";
 import { screenOutlineClass, screenPrimaryClass } from "@/components/ui/status-screen-styles";
@@ -63,7 +64,7 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
   return (
     <StatusScreen
       code={connection ? "Koneksi bermasalah" : "Oops"}
-      visual={connection ? <HairlineRouter style={{ width: 200 }} label="Koneksi internet bermasalah" /> : undefined}
+      visual={connection ? <HairlineRouter style={{ width: 200 }} label="Koneksi internet bermasalah" /> : <ErrorSign />}
       embedded={embedded}
       description={description}
       detail={stale || connection ? undefined : errorMessage(error)}
