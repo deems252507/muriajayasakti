@@ -43,6 +43,7 @@ import { disablePush, showLocalNotification, syncPush } from "@/lib/shop/push";
 import { setPrintUser, setShopProfile } from "@/lib/shop/print";
 import { CommentHost, goToComment } from "@/components/shop/comment-ui";
 import { PresenceButton } from "@/components/shop/presence";
+import { AccessBlockedOverlay, useAccessBlocked } from "@/components/shop/access-blocked";
 import { ProfileMenu } from "@/components/shop/profile-menu";
 import { LogoutDialog } from "@/components/shop/logout-dialog";
 import { byeCurtain, keepByeCurtain, removeByeCurtain } from "@/lib/welcome-curtain";
@@ -253,6 +254,7 @@ function NavTip({ label, enabled, children }: { label: string; enabled: boolean;
 
 export function Shell({ me, children }: { me: Staff; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const access = useAccessBlocked();
   const headerRef = useRef<HTMLElement | null>(null);
   useEffect(() => { installStockAlerts(); }, []);
   useEffect(() => { setPrintUser(me); }, [me]);
@@ -628,7 +630,8 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   }, []);
 
   return (
-    <div className="app-shell min-h-screen bg-paper text-ink md:flex">
+    <>
+    <div className="app-shell min-h-screen bg-paper text-ink md:flex" inert={access.blocked ? true : undefined} aria-hidden={access.blocked ? true : undefined}>
       <aside
         className={`no-print fixed inset-y-0 left-0 z-40 w-[280px] max-w-[85vw] bg-gradient-to-b from-[#121a2b] to-[#0b1220] text-white shadow-2xl md:sticky md:top-0 md:h-dvh md:max-w-none md:shrink-0 md:translate-x-0 md:shadow-none ${mini ? "md:w-[72px]" : "md:w-[270px]"} ${open ? "translate-x-0" : "-translate-x-full"} ${animReady ? "transition-[width,transform] duration-300 ease-in-out" : ""}`}
       >
@@ -827,6 +830,8 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
         </main>
       </div>
     </div>
+    {access.blocked ? <AccessBlockedOverlay note={access.note} name={me.name} /> : null}
+    </>
   );
 }
 

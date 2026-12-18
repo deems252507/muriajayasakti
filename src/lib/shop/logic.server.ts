@@ -289,6 +289,20 @@ async function requireStaff() {
   return me;
 }
 
+/** Catatan penghentian akses untuk sesi yang sedang dipakai; null bila akunnya tidak sedang dihentikan (atau sesinya tidak ada). */
+async function blockedNote(): Promise<string | null> {
+  const token = getCookie(COOKIE);
+  if (!token) return null;
+  const db = await sql();
+  const rows = await db.query<{ note: string }>(
+    `select coalesce(s.block_note, '') as note
+     from sessions e join staff s on s.username = e.username
+     where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
+    [token],
+  );
+  return rows.length ? String(rows[0].note ?? "") : null;
+}
+
 /** Semua role boleh, termasuk Staf. */
 async function requireStaffAny() {
   const me = await readStaff();
@@ -353,7 +367,7 @@ export async function login(data: any) {
     await ensureStaff();
     const db = await sql();
     const rows = await db.query<StaffRow>(
-      `select username, password_hash, role, name, shift, status, photo, can_manage_staff, can_gudang from staff where lower(username) = lower($1)`,
+      `select username, password_hash, role, name, shift, status, photo, can_manage_staff, can_gudang, coalesce(block_note, '') as block_note from staff where lower(username) = lower($1)`,
       [data.username],
     );
     const row = rows[0];
@@ -369,7 +383,8 @@ export async function login(data: any) {
       throw new Error("Username atau password salah.");
     }
     if (row.status !== "Aktif") {
-      throw new Error("Akun ini nonaktif. Hubungi admin.");
+      // Kode khusus: halaman login menampilkannya sebagai kotak keterangan (catatan Admin 1 + siapa yang dihubungi).
+      throw new Error(`AKSES_DIHENTIKAN::${String((row as unknown as { block_note?: string }).block_note ?? "")}`);
     }
     const token = randomBytes(32).toString("hex");
     await db.query(
@@ -3089,8 +3104,8 @@ export async function listStaff() {
   const me = await requireStaff();
   assertManageStaff(me);
   const db = await sql();
-  const rows = await db.query<Staff & { password_hash: string; can_manage_staff: boolean; can_gudang: boolean }>(
-    `select username, role, name, shift, status, photo, password_hash, can_manage_staff, can_gudang from staff order by username`,
+  const rows = await db.query<Staff & { password_hash: string; can_manage_staff: boolean; can_gudang: boolean; block_note: string }>(
+    `select username, role, name, shift, status, photo, password_hash, can_manage_staff, can_gudang, coalesce(block_note, '') as block_note from staff order by username`,
   );
   return rows.map((row) => ({
     username: row.username,
@@ -3102,6 +3117,7 @@ export async function listStaff() {
     mustChange: stillDefault(row.username, String(row.password_hash ?? "")),
     canManageStaff: row.role === "Admin" && Boolean(row.can_manage_staff),
     canGudang: gudangAllowed(row.role, row.can_gudang),
+    blockNote: String(row.block_note ?? ""),
   }));
 }
 
@@ -3133,6 +3149,8 @@ export async function saveStaff(data: any) {
       throw new Error("Akun yang sedang digunakan tidak dapat dinonaktifkan.");
     }
     const role: Role = data.role === "Owner" || data.role === "Admin" || data.role === "Staf" ? data.role : "Kasir";
+    if (role === "Owner" && status === "Nonaktif") throw new Error("Akun Owner tidak dapat dihentikan aksesnya.");
+    const blockNote = status === "Nonaktif" ? String(data.blockNote ?? "").trim().slice(0, 300) : "";
     // Izin kelola akun hanya berlaku untuk role Admin.
     const canManage = role === "Admin" && Boolean(data.canManageStaff);
     // Izin Stok Gudang dipilih Admin untuk akun Kasir atau Staf (Admin selalu boleh).
@@ -3161,11 +3179,11 @@ export async function saveStaff(data: any) {
     if (existing.length) {
       if (data.password) {
         await db.query(
-          `update staff set name=$2, role=$3, shift=$4, status=$5, password_hash=$6, photo=$7, can_manage_staff=$8, password_enc=$9, can_gudang=$10 where username=$1`,
-          [username, data.name.trim(), role, shift, status, hashPassword(data.password), photo, canManage, encryptPassword(String(data.password)), canGudang],
+          `update staff set name=$2, role=$3, shift=$4, status=$5, password_hash=$6, photo=$7, can_manage_staff=$8, password_enc=$9, can_gudang=$10, block_note=$11 where username=$1`,
+          [username, data.name.trim(), role, shift, status, hashPassword(data.password), photo, canManage, encryptPassword(String(data.password)), canGudang, blockNote],
         );
       } else {
-        await db.query(`update staff set name=$2, role=$3, shift=$4, status=$5, photo=$6, can_manage_staff=$7, can_gudang=$8 where username=$1`, [
+        await db.query(`update staff set name=$2, role=$3, shift=$4, status=$5, photo=$6, can_manage_staff=$7, can_gudang=$8, block_note=$9 where username=$1`, [
           username,
           data.name.trim(),
           role,
@@ -3174,6 +3192,7 @@ export async function saveStaff(data: any) {
           photo,
           canManage,
           canGudang,
+          blockNote,
         ]);
       }
     } else {
@@ -3184,8 +3203,46 @@ export async function saveStaff(data: any) {
       );
     }
     await audit(me, `Simpan akun ${username}`);
+    if (existing.length && existing[0].status !== status) {
+      await audit(me, status === "Nonaktif" ? `Hentikan akses akun ${username}${blockNote ? ` — catatan: ${blockNote}` : ""}` : `Aktifkan kembali akses akun ${username}`);
+    }
     return { ok: true };
   }
+
+/** Hentikan / pulihkan akses satu akun dengan cepat. Hanya Admin 1. Sesi akun yang dihentikan sengaja tidak dihapus supaya kotak keterangan tampil di layarnya. */
+export async function setAccessMany(data: any) {
+  const me = await requireStaff();
+  assertManageStaff(me);
+  const blocked = Boolean(data.blocked);
+  const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
+  const wanted: string[] = Array.from(new Set((Array.isArray(data.usernames) ? data.usernames : []).map((u: unknown) => String(u ?? "").trim().toLowerCase()).filter(Boolean)));
+  if (!wanted.length) throw new Error("Pilih minimal satu akun.");
+  const db = await sql();
+  const rows = await db.query<{ username: string; role: string; status: string }>(`select username, role, status from staff where username = any($1::text[])`, [wanted]);
+  // Akunmu sendiri dan akun Owner tidak ikut dihentikan; sisanya diproses sekaligus.
+  const targets = rows.filter((r) => (blocked ? r.username !== me.username && r.role !== "Owner" : true));
+  if (!targets.length) throw new Error("Tidak ada akun yang bisa diproses. Akunmu sendiri dan akun Owner tidak bisa dihentikan.");
+  const names = targets.map((r) => r.username);
+  await db.query(`update staff set status = $2, block_note = $3 where username = any($1::text[])`, [names, blocked ? "Nonaktif" : "Aktif", note]);
+  await audit(me, blocked ? `Hentikan akses ${names.length} akun (${names.join(", ")})${note ? ` — catatan: ${note}` : ""}` : `Aktifkan kembali akses ${names.length} akun (${names.join(", ")})`);
+  return { ok: true, count: names.length, skipped: wanted.length - names.length };
+}
+
+export async function setAccess(data: any) {
+  const me = await requireStaff();
+  assertManageStaff(me);
+  const username = String(data.username ?? "").trim().toLowerCase();
+  const blocked = Boolean(data.blocked);
+  const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
+  if (blocked && username === me.username) throw new Error("Akun yang sedang digunakan tidak dapat dihentikan.");
+  const db = await sql();
+  const [target] = await db.query<{ role: string; name: string; status: string }>(`select role, name, status from staff where username = $1`, [username]);
+  if (!target) throw new Error("Akun tidak ditemukan.");
+  if (blocked && target.role === "Owner") throw new Error("Akun Owner tidak dapat dihentikan aksesnya.");
+  await db.query(`update staff set status = $2, block_note = $3 where username = $1`, [username, blocked ? "Nonaktif" : "Aktif", note]);
+  await audit(me, blocked ? `Hentikan akses akun ${username}${note ? ` — catatan: ${note}` : ""}` : `Aktifkan kembali akses akun ${username}`);
+  return { ok: true };
+}
 
 
 
@@ -3314,7 +3371,13 @@ export async function chatContacts() {
 
 /** Catat bahwa saya sedang aktif, lalu kembalikan daftar semua staff aktif beserta "terakhir aktif" (detik lalu, dihitung jam server). */
 export async function presenceBeat() {
-  const me = await requireStaffAny();
+  const me = await readStaff();
+  if (!me) {
+    // Akun sedang dihentikan Admin 1: kirim kode khusus beserta catatannya supaya layar menampilkan kotak keterangan (bukan "Sesi habis").
+    const note = await blockedNote();
+    if (note !== null) throw new Error(`AKSES_DIHENTIKAN::${note}`);
+    throw new Error("Sesi habis. Masuk lagi.");
+  }
   const db = await sql();
   await db.query(
     `update staff set last_seen_at = now() where username = $1 and (last_seen_at is null or last_seen_at < now() - interval '10 seconds')`,

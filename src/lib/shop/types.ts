@@ -12,6 +12,8 @@ export type Staff = {
   canManageStaff?: boolean;
   /** Boleh menambah barang/stok gudang dan mengambil barang dari gudang (Admin selalu; Kasir/Staf bila dipilih Admin). */
   canGudang?: boolean;
+  /** Catatan Admin 1 saat akses akun dihentikan (hanya terisi di daftar akun Admin 1). */
+  blockNote?: string;
 };
 
 export type Product = {

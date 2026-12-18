@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, roleStyle } from "@/components/shop/chat-group";
 import { pokeStaff, presenceBeat } from "@/lib/shop/api";
+import { announceAccess, parseBlocked } from "@/components/shop/access-blocked";
 
 /** Dianggap online bila terakhir aktif kurang dari 60 detik lalu (jam server). */
 export const ONLINE_SEC = 60;
@@ -147,10 +148,19 @@ export function PresenceButton({ meUsername, meRole }: { meUsername: string; meR
   const [showAll, setShowAll] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const canPoke = meRole === "Admin" || meRole === "Owner";
+  const wasBlocked = useRef(false);
 
   const beat = useCallback(() => {
     if (document.hidden) return;
-    void presenceBeat().then(setPeople).catch(() => undefined);
+    void presenceBeat()
+      .then((list) => {
+        setPeople(list);
+        if (wasBlocked.current) { wasBlocked.current = false; announceAccess(false); } // Admin 1 memulihkan akses: kotak hilang sendiri
+      })
+      .catch((err: Error) => {
+        const note = parseBlocked(err?.message);
+        if (note !== null) { wasBlocked.current = true; announceAccess(true, note); }
+      });
   }, []);
 
   useEffect(() => {

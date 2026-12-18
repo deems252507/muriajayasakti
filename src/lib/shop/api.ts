@@ -677,7 +677,8 @@ export const listStaff = createServerFn({ method: "GET" })
   });
 
 export const saveStaff = createServerFn({ method: "POST" })
-  .validator((input: { username: string; name: string; role: string; shift: string; password: string; status: string; photo?: string; canManageStaff?: boolean; canGudang?: boolean }) => ({
+  .validator((input: { username: string; name: string; role: string; shift: string; password: string; status: string; photo?: string; canManageStaff?: boolean; canGudang?: boolean; blockNote?: string }) => ({
+    blockNote: String(input?.blockNote ?? ""),
     canManageStaff: Boolean(input?.canManageStaff),
     canGudang: Boolean(input?.canGudang),
     username: String(input?.username ?? ""),
@@ -690,6 +691,28 @@ export const saveStaff = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     const { saveStaff: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const setAccess = createServerFn({ method: "POST" })
+  .validator((input: { username: string; blocked: boolean; note?: string }) => ({
+    username: String(input?.username ?? ""),
+    blocked: Boolean(input?.blocked),
+    note: String(input?.note ?? ""),
+  }))
+  .handler(async ({ data }) => {
+    const { setAccess: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const setAccessMany = createServerFn({ method: "POST" })
+  .validator((input: { usernames: string[]; blocked: boolean; note?: string }) => ({
+    usernames: Array.isArray(input?.usernames) ? input.usernames.map((u) => String(u ?? "")) : [],
+    blocked: Boolean(input?.blocked),
+    note: String(input?.note ?? ""),
+  }))
+  .handler(async ({ data }) => {
+    const { setAccessMany: run } = await import("./logic.server");
     return run(data);
   });
 

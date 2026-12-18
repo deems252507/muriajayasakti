@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CS
 import { toast } from "sonner";
 import { liftByeCurtain, welcomeCurtain } from "@/lib/welcome-curtain";
 import { getLoginBg, getMe, login, publicShop } from "@/lib/shop/api";
+import { parseBlocked } from "@/components/shop/access-blocked";
 
 // Versi tampil di bawah form login. Naikkan angka ini setiap ada pembaruan besar.
 const APP_VERSION = "1.0";
@@ -36,6 +37,8 @@ function LoginPage() {
   const [seen, setSeen] = useState(false);
   const [shake, setShake] = useState(false);
   const [error, setError] = useState("");
+  // Akun sedang dihentikan Admin 1: null = tidak, string = catatan dari Admin 1 (boleh kosong).
+  const [blockedNote, setBlockedNote] = useState<string | null>(null);
   const [caps, setCaps] = useState(false);
   const [remember, setRemember] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -199,6 +202,7 @@ function LoginPage() {
               return;
             }
             setError("");
+            setBlockedNote(null);
             setPhase("busy");
             // Minimal 0,4 detik supaya animasi loading sempat terlihat walau server cepat.
             void Promise.all([login({ data: { username, password } }), sleep(400)])
@@ -224,6 +228,8 @@ function LoginPage() {
                 setPhase("idle");
                 setShake(true);
                 setTimeout(() => setShake(false), 500);
+                const note = parseBlocked(err.message);
+                if (note !== null) { setBlockedNote(note); return; }
                 setError(err.message || "Login gagal. Periksa username dan password Anda.");
               });
           }}
@@ -255,6 +261,13 @@ function LoginPage() {
               </span>
             </label>
             {error && <p role="alert" className="lg-note mt-2 flex items-center gap-1.5 text-xs font-medium text-red-600"><span aria-hidden="true">✕</span>{error}</p>}
+            {blockedNote !== null ? (
+              <div role="alert" className="lg-note mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-xs leading-5 text-slate-700">
+                <p className="font-bold text-amber-800">Akses akun ini dihentikan sementara</p>
+                {blockedNote ? <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{blockedNote}</p> : null}
+                <p className="mt-1">Hubungi <b>Admin{admin1.length ? ` ${admin1.join(", ")}` : " 1"}</b> untuk membuka kembali akses Anda.</p>
+              </div>
+            ) : null}
             {caps && !error && <p className="lg-note mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-600"><span aria-hidden="true">⚠</span>Caps Lock aktif</p>}
             <div style={{ "--d": "0.4s" } as CSSProperties} className="lg-item mt-4 flex items-center justify-between gap-3">
               <label className="flex items-center gap-2 text-xs font-medium text-slate-600 select-none" style={{ cursor: "pointer" }}>
