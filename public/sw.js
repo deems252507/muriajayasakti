@@ -5,16 +5,17 @@
  * Sengaja SEMPIT demi keamanan data toko: tidak pernah menyimpan halaman (HTML) atau jawaban server
  * (/_serverFn, /api, dst), hanya berkas bergambar/skrip/gaya yang namanya sudah berhash di /assets/.
  * Permintaan selain itu dilewatkan apa adanya ke jaringan. Naikkan CACHE_VERSION kalau isi cache perlu dibuang. */
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE = "mjs-static-" + CACHE_VERSION;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/brand/icon-192.png"];
 const MAX_ASSETS = 200;
+let lastRefresh = 0;
 
 self.addEventListener("install", (event) => {
   // Gagal menyimpan cache (penyimpanan penuh, dll.) tidak boleh menggagalkan pemasangan: notifikasi harus tetap jalan.
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => undefined).then(() => self.skipWaiting()),
+    caches.open(CACHE).then((cache) => Promise.all(PRECACHE.map((u) => fetch(new Request(u, { cache: "reload" })).then((r) => (r.ok ? cache.put(u, r) : undefined))))).catch(() => undefined).then(() => self.skipWaiting()),
   );
 });
 
@@ -60,7 +61,18 @@ self.addEventListener("fetch", (event) => {
   // Membuka halaman: selalu lewat jaringan. Hanya kalau jaringan benar-benar gagal, tampilkan halaman cadangan.
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()),
+      fetch(req).then((res) => {
+        // Saat online, perbarui halaman cadangan di latar (paling sering tiap 6 jam) supaya perubahan tampilannya ikut terpasang.
+        if (Date.now() - lastRefresh > 6 * 3600 * 1000) {
+          lastRefresh = Date.now();
+          event.waitUntil(
+            fetch(new Request(OFFLINE_URL, { cache: "reload" }))
+              .then(async (r) => { if (r.ok) (await caches.open(CACHE)).put(OFFLINE_URL, r); })
+              .catch(() => undefined),
+          );
+        }
+        return res;
+      }).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()),
     );
     return;
   }
