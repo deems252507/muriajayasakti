@@ -14,7 +14,7 @@ const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAA
 export const Route = createFileRoute("/")({
   beforeLoad: async () => {
     const me = await getMe();
-    if (me) throw redirect({ to: me.role === "Staf" ? "/barang" : "/dashboard" });
+    if (me && !me.blocked) throw redirect({ to: me.role === "Staf" ? "/barang" : "/dashboard" });
   },
   loader: () => getLoginBg().catch(() => ({ laptop: "", hp: "" })),
   component: LoginPage,

@@ -1,6 +1,6 @@
 import { clearPersistedState, useDraftRoutes } from "@/lib/persist";
 import { PageHeader } from "@/components/shop/page-ui";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { iconAnim } from "@/components/shop/nav-icon";
 import { WhatsappLineIcon } from "@/components/shop/whatsapp-icon";
 import {
@@ -43,7 +43,7 @@ import { disablePush, showLocalNotification, syncPush } from "@/lib/shop/push";
 import { setPrintUser, setShopProfile } from "@/lib/shop/print";
 import { CommentHost, goToComment } from "@/components/shop/comment-ui";
 import { PresenceButton } from "@/components/shop/presence";
-import { AccessBlockedOverlay, useAccessBlocked } from "@/components/shop/access-blocked";
+import { AccessBlockedOverlay, announceAccess, useAccessBlocked } from "@/components/shop/access-blocked";
 import { ProfileMenu } from "@/components/shop/profile-menu";
 import { LogoutDialog } from "@/components/shop/logout-dialog";
 import { byeCurtain, keepByeCurtain, removeByeCurtain } from "@/lib/welcome-curtain";
@@ -255,6 +255,15 @@ function NavTip({ label, enabled, children }: { label: string; enabled: boolean;
 export function Shell({ me, children }: { me: Staff; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const access = useAccessBlocked();
+  const router = useRouter();
+  // Halaman dimuat ulang / berpindah saat akun sedang dihentikan: kotak langsung tampil tanpa menunggu pengecekan berikutnya.
+  useEffect(() => { if (me.blocked) announceAccess(true, me.blockNote ?? ""); }, [me.blocked, me.blockNote]);
+  // Akses dipulihkan Admin 1: muat ulang data sesi dan halaman tanpa membuang isian yang belum disimpan.
+  const wasBlockedRef = useRef(false);
+  useEffect(() => {
+    if (access.blocked) { wasBlockedRef.current = true; return; }
+    if (wasBlockedRef.current) { wasBlockedRef.current = false; void router.invalidate(); }
+  }, [access.blocked, router]);
   const headerRef = useRef<HTMLElement | null>(null);
   useEffect(() => { installStockAlerts(); }, []);
   useEffect(() => { setPrintUser(me); }, [me]);

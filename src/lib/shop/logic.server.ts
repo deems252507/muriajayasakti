@@ -358,7 +358,34 @@ async function linkStash(id: number | null, auditId: number | null) {
 
 export async function getMe() {
   // Satu-satunya pemanggil yang membawa foto: dipakai tampilan (avatar, dialog profil, Pengaturan).
-  return readStaff(true);
+  const me = await readStaff(true);
+  if (me) return me;
+  // Akun yang sedang dihentikan Admin 1 tetap dikenali (hanya untuk tampilan) supaya layarnya tidak dilempar ke halaman login,
+  // melainkan tetap di tempat dan tertutup kotak keterangan. Fungsi server lain tetap menolaknya (readStaff hanya menerima akun Aktif).
+  const token = getCookie(COOKIE);
+  if (!token) return null;
+  const db = await sql();
+  const rows = await db.query<StaffRow & { block_note: string }>(
+    `select s.username, s.role, s.name, s.shift, s.status, s.photo, coalesce(s.block_note, '') as block_note
+     from sessions e join staff s on s.username = e.username
+     where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
+    [token],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    username: row.username,
+    role: row.role,
+    name: row.name,
+    shift: row.shift,
+    status: row.status,
+    photo: String(row.photo ?? ""),
+    mustChange: false,
+    canManageStaff: false,
+    canGudang: false,
+    blocked: true,
+    blockNote: String(row.block_note ?? ""),
+  } as Staff;
 }
 
 

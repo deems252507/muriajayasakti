@@ -9,6 +9,8 @@ export const Route = createFileRoute("/_shop")({
     const me = await getMe();
     if (!me) throw redirect({ to: "/" });
     setPersistUser(me.username);
+    // Akun yang dihentikan Admin 1 tetap di dalam aplikasi (tertutup kotak keterangan), tidak dilempar ke login.
+    if (me.blocked) return { me };
     // Staf (pengecek barang) hanya boleh Daftar Sparepart, Stok Gudang (lihat saja kecuali diberi izin), Chat Staff, dan Alokasi Faktur (hanya yang diberi izin Stok Gudang).
     if (me.role === "Staf") {
       const path = location.pathname.replace(/\/+$/, "") || "/";

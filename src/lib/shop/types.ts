@@ -14,6 +14,8 @@ export type Staff = {
   canGudang?: boolean;
   /** Catatan Admin 1 saat akses akun dihentikan (hanya terisi di daftar akun Admin 1). */
   blockNote?: string;
+  /** Akun sedang dihentikan Admin 1: hanya dipakai getMe supaya layar tetap di dalam aplikasi dan menampilkan kotak keterangan. Tidak memberi akses apa pun. */
+  blocked?: boolean;
 };
 
 export type Product = {
