@@ -2,6 +2,7 @@ import { useRouterState, type ErrorComponentProps } from "@tanstack/react-router
 import { useEffect } from "react";
 import { HomeIcon, RotateCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import HairlineRouter from "@/components/ui/hairline-router";
 import { StatusScreen } from "@/components/ui/status-screen";
 import { screenOutlineClass, screenPrimaryClass } from "@/components/ui/status-screen-styles";
 
@@ -56,12 +57,13 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
   const description = stale
     ? "Aplikasi baru saja diperbarui. Memuat ulang halaman..."
     : connection
-      ? "Koneksi internet bermasalah. Keranjang dan isian yang belum disimpan tetap aman di perangkat ini."
+      ? "Keranjang dan isian yang belum disimpan tetap aman di perangkat ini. Periksa Wi-Fi atau data seluler, lalu coba lagi."
       : "Terjadi kesalahan saat membuka halaman ini.";
 
   return (
     <StatusScreen
-      code="Oops"
+      code={connection ? "Koneksi bermasalah" : "Oops"}
+      visual={connection ? <HairlineRouter style={{ width: 200 }} label="Koneksi internet bermasalah" /> : undefined}
       embedded={embedded}
       description={description}
       detail={stale || connection ? undefined : errorMessage(error)}

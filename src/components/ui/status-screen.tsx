@@ -9,12 +9,15 @@ import { cn } from "@/lib/utils";
  */
 export function StatusScreen({
   code,
+  visual,
   description,
   detail,
   actions,
   embedded = false,
 }: {
   code: string;
+  /** Gambar pengganti angka/kata besar (misal router saat koneksi bermasalah). */
+  visual?: ReactNode;
   description: ReactNode;
   detail?: string;
   actions: ReactNode;
@@ -29,8 +32,18 @@ export function StatusScreen({
     >
       <Empty>
         <EmptyHeader>
-          <EmptyTitle className="mask-b-from-20% mask-b-to-80% text-7xl font-extrabold sm:text-9xl">{code}</EmptyTitle>
-          <EmptyDescription className="-mt-6 text-balance text-white/80 sm:-mt-8">{description}</EmptyDescription>
+          {visual ? (
+            <>
+              {visual}
+              <EmptyTitle className="mt-2 text-xl font-bold text-white">{code}</EmptyTitle>
+              <EmptyDescription className="text-balance text-white/80">{description}</EmptyDescription>
+            </>
+          ) : (
+            <>
+              <EmptyTitle className="mask-b-from-20% mask-b-to-80% text-7xl font-extrabold sm:text-9xl">{code}</EmptyTitle>
+              <EmptyDescription className="-mt-6 text-balance text-white/80 sm:-mt-8">{description}</EmptyDescription>
+            </>
+          )}
           {detail ? <p className="mt-2 max-w-full text-xs break-words text-white/50">{detail}</p> : null}
         </EmptyHeader>
         <EmptyContent>
