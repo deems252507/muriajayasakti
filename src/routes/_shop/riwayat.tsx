@@ -326,7 +326,7 @@ function RiwayatPage() {
                 const canDetail = String(row.source) === "Kasir" || String(row.source) === "Manual" || String(row.source) === "Retur";
                 return (
                 <tr key={`${String(row.nomor)}-${index}`} {...comments.row(String(row.nomor), `Nota ${String(row.nomor)}`)} className={`align-top ${same ? "border-t border-slate-200" : "border-t-4 border-slate-300"}`}>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-600">{same ? <span className="text-slate-400">↳</span> : when(String(row.tanggal))}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-sm font-extrabold text-slate-900">{same ? <span className="text-slate-400">↳</span> : when(String(row.tanggal))}</td>
                   <td className="px-3 py-2">
                     {same ? <span className="text-xs text-slate-400">↳ nota yang sama</span> : null}
                     {!same ? <>
@@ -392,7 +392,7 @@ function RiwayatPage() {
                       <span className={`mr-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${src === "Manual" ? "bg-amber-100 text-amber-800" : src === "Retur" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{src || "Kasir"}</span>
                       <span className="font-bold"><MarkWords text={nomor} q={q} /></span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-700">{when(String(inv.tanggal))}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-sm font-extrabold text-slate-900">{when(String(inv.tanggal))}</td>
                     <td className="px-3 py-3 text-xs"><MarkWords text={String(inv.tujuan || "-")} q={q} /><div className="text-muted">{src === "Manual" ? "Admin" : "Kasir"}: <MarkWords text={String(inv.kasir || "-")} q={q} /></div>{ketPengguna(inv.keterangan) ? <p className="mt-1 max-w-[220px] rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-800">Ket: <MarkWords text={ketPengguna(inv.keterangan)} q={q} /></p> : null}</td>
                     <td className="px-3 py-3">
                       {Number(inv.jumlah_baris) > 0 ? (
@@ -444,7 +444,7 @@ function RiwayatPage() {
                     <span className={`mr-2 rounded-md px-2 py-0.5 align-middle text-[10px] font-extrabold uppercase tracking-wide ${String(inv.source) === "Manual" ? "bg-amber-100 text-amber-800" : String(inv.source) === "Retur" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{String(inv.source)}</span>
                     {String(inv.nomor)}
                   </p>
-                  <p className="text-xs text-muted">{when(String(inv.tanggal))} · {String(inv.status_bayar)}</p>
+                  <p className="text-xs text-muted"><b className="text-sm font-extrabold text-slate-900">{when(String(inv.tanggal))}</b> · {String(inv.status_bayar)}</p>
                   <p className="text-xs text-muted">{String(inv.source) === "Manual" ? "Admin" : "Kasir"}: {String(inv.kasir || "-")} · Pelanggan/Supplier: {String(inv.tujuan || "-")}</p>
                   {ketPengguna(inv.keterangan) ? <p className="mt-1 text-xs font-semibold text-slate-800">Keterangan: <MarkWords text={ketPengguna(inv.keterangan)} q={q} /></p> : null}
                 </div>
