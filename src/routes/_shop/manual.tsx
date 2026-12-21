@@ -96,11 +96,12 @@ function ManualPage() {
     el?.select();
   }, [justAdded]);
 
-  /** Stok (pcs) suatu barang setelah semua baris nota ini diterapkan. */
-  function stokSetelah(product: Product, list = items) {
-    return product.stok + list.filter((row) => !row.custom && row.product.id === product.id).reduce((sum, row) => sum + deltaOf(row), 0);
+  /** Stok (pcs) barang setelah baris ini, dihitung berurutan dari atas (sama dengan urutan simpan di server). */
+  function stokSetelah(baris: Draft) {
+    const sampaiBarisIni = items.slice(0, items.findIndex((row) => row.key === baris.key) + 1);
+    return baris.product.stok + sampaiBarisIni.filter((row) => !row.custom && row.product.id === baris.product.id).reduce((sum, row) => sum + deltaOf(row), 0);
   }
-  const melebihi = items.filter((row) => !row.custom && row.jenis === "KELUAR" && stokSetelah(row.product) < 0);
+  const melebihi = items.filter((row) => !row.custom && row.jenis === "KELUAR" && stokSetelah(row) < 0);
 
   /** Tombol Masuk/Keluar: baris yang belum diatur sendiri ikut berubah. */
   function pilihJenis(next: Jenis) {
@@ -355,7 +356,7 @@ function ManualPage() {
               </thead>
               <tbody>
                 {items.length === 0 ? <tr><td colSpan={8} className="py-10 text-center text-slate-600">Nota masih kosong. Cari barang di kotak pencarian atas lalu tekan Enter.</td></tr> : items.map((item, index) => {
-                  const after = item.custom ? 0 : stokSetelah(item.product);
+                  const after = item.custom ? 0 : stokSetelah(item);
                   const bad = !item.custom && item.jenis === "KELUAR" && after < 0;
                   return (
                     <tr key={item.key} className={`border-t border-slate-300 ${bad ? "bg-red-100" : justAdded?.key === item.key ? "bg-yellow-100" : "bg-white"}`}>
