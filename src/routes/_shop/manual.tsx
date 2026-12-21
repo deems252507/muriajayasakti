@@ -110,16 +110,10 @@ function ManualPage() {
 
   function addItem(product: Product, isAlt: boolean) {
     if (isAlt && !(product.satuanAlt && product.isiSatuanAlt > 0)) return toast.error("Barang ini tidak punya satuan dus.");
-    // Baris yang sudah diberi catatan (mis. "retak") dipisah: barang yang sama ditambahkan sebagai baris baru.
-    const same = items.find((row) => row.product.id === product.id && row.jenis === jenis && row.isAlt === isAlt && !(row.catatan ?? "").trim());
-    if (same) {
-      setItems((prev) => prev.map((row) => (row.key === same.key ? { ...row, qty: row.qty + 1 } : row)));
-      setJustAdded({ key: same.key, n: Date.now() });
-    } else {
-      const key = `${product.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setItems((prev) => [...prev, { key, product, jenis, qty: 1, isAlt, harga: jenis === "MASUK" ? 0 : hargaDefault(product, isAlt) }]);
-      setJustAdded({ key, n: Date.now() });
-    }
+    // Sama seperti Kasir & Penerimaan Barang: setiap kali ditambah jadi baris baru, walau barangnya sama.
+    const key = `${product.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setItems((prev) => [...prev, { key, product, jenis, qty: 1, isAlt, harga: jenis === "MASUK" ? 0 : hargaDefault(product, isAlt) }]);
+    setJustAdded({ key, n: Date.now() });
     setQ("");
     setHits([]);
   }
