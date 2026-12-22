@@ -398,10 +398,6 @@ function JejakPage() {
                         <dd>{fullTime(it.first.ts)} <span className="text-muted">({agoLabel(it.first.ts)})</span></dd>
                         <dt className="text-muted">Pengguna</dt>
                         <dd>{it.first.name} <span className="text-muted">@{it.first.username}</span></dd>
-                        <dt className="text-muted">Jenis</dt>
-                        <dd>{meta.label}</dd>
-                        <dt className="text-muted">Catatan asli</dt>
-                        <dd className="break-words">{it.first.action}</dd>
                         {it.count > 1 ? (
                           <>
                             <dt className="text-muted">Terjadi pada</dt>
