@@ -3,6 +3,38 @@ import { priceListUser, priceListAudit } from "@/lib/shop/logic.server";
 import type { PriceCategory, PriceItem } from "./pricelist-calc";
 import type { PriceAction } from "./pricelist";
 
+/** Harga sumber dari sparepart: unit = per pcs, pack = per dus (null bila tidak punya satuan besar). */
+const SUMBER = `select p.id, p.nama, p.satuan,
+  case when btrim(p.satuan_alt) <> '' and p.isi_satuan_alt > 1 then p.isi_satuan_alt else 0 end as isi, p.satuan_alt,
+  p.harga_jual, p.harga_jual_alt, p.harga_beli from products p`;
+const SUMBER_UNIT = `(case when i.link_mode = 'modal' then p.harga_beli else p.harga_jual end)`;
+const SUMBER_PACK = `(case when i.link_mode = 'modal' then 0 else p.harga_jual_alt end)`;
+
+export type Menunggu = { id: number; name: string; linkMode: string; perPack: number; oldUnit: number; oldPack: number; unit: number; pack: number };
+
+async function menunggu(): Promise<Menunggu[]> {
+  const db = await getSql();
+  return db.query<Menunggu>(
+    `select i.id, i.name, i.link_mode as "linkMode", i.per_pack as "perPack",
+       coalesce(i.seen_unit, 0)::float8 as "oldUnit", coalesce(i.seen_pack, 0)::float8 as "oldPack",
+       ${SUMBER_UNIT}::float8 as unit, ${SUMBER_PACK}::float8 as pack
+     from price_list_item i join products p on p.id = i.product_id
+     where ${SUMBER_UNIT} is distinct from i.seen_unit or ${SUMBER_PACK} is distinct from i.seen_pack
+     order by i.sort, i.id`);
+}
+
+export async function cari(q: string) {
+  await priceListUser();
+  const db = await getSql();
+  return db.query<{ id: number; nama: string; partNumber: string; merek: string; satuan: string; hargaJual: number; hargaBeli: number; sudah: boolean }>(
+    `select p.id::int as id, p.nama, p.part_number as "partNumber", p.merek, p.satuan,
+       p.harga_jual::float8 as "hargaJual", p.harga_beli::float8 as "hargaBeli",
+       exists(select 1 from price_list_item i where i.product_id = p.id) as sudah
+     from products p
+     where $1 = '' or strpos(lower(p.nama || ' ' || p.part_number || ' ' || p.merek || ' ' || p.kategori), $1) > 0
+     order by lower(p.nama) limit 50`, [q.trim().toLowerCase()]);
+}
+
 export async function load() {
   const me = await priceListUser();
   const db = await getSql();
@@ -19,7 +51,7 @@ export async function load() {
          left join price_list_access a on a.username = s.username
          where s.role = 'Admin' and not coalesce(s.can_manage_staff, false) order by s.name`)
     : [];
-  return { categories, items, admins, isAdmin1 };
+  return { categories, items, admins, isAdmin1, menunggu: await menunggu() };
 }
 
 const persen = (v: number) => {
@@ -67,6 +99,39 @@ export async function save(a: PriceAction) {
   } else if (a.type === "order") {
     const table = a.table === "category" ? "price_list_category" : "price_list_item";
     await db.query(`update ${table} t set sort = x.ord from unnest($1::int[]) with ordinality as x(id, ord) where t.id = x.id`, [a.ids]);
+  } else if (a.type === "import") {
+    const modal = a.mode === "modal";
+    let n = 0;
+    for (const id of a.productIds) {
+      const [p] = await db.query<{ nama: string; satuan: string; satuan_alt: string; isi: number; harga_jual: number; harga_jual_alt: number; harga_beli: number }>(`${SUMBER} where p.id = $1`, [id]);
+      if (!p) continue;
+      const isi = Number(p.isi);
+      const unit = Number(modal ? p.harga_beli : p.harga_jual);
+      const pack = modal ? 0 : Number(p.harga_jual_alt);
+      const rows = await db.query(
+        `insert into price_list_item (category_id, name, packaging, per_pack, base_price, manual_unit, manual_pack, product_id, link_mode, seen_unit, seen_pack, sort)
+         select $1,$2,$3,$4,$5,$6,$7,$8::bigint,$9,$10,$11,(select coalesce(max(sort),0)+1 from price_list_item)
+         where not exists (select 1 from price_list_item where product_id = $8::bigint) returning id`,
+        [a.categoryId, p.nama, isi > 1 ? `${isi}X ${p.satuan}` : p.satuan, isi, uang(modal ? unit * Math.max(isi, 1) : 0),
+          modal ? null : uang(unit), modal || !isi ? null : uang(pack || null), id, a.mode, unit, pack]);
+      n += rows.length;
+    }
+    log = `Daftar Harga: ambil ${n} barang dari Daftar Sparepart`;
+  } else if (a.type === "decide") {
+    if (!me.canManageStaff) throw new Error("Hanya Admin 1 yang dapat menyetujui perubahan harga.");
+    const daftar = await menunggu();
+    for (const lihat of a.rows) {
+      const now = daftar.find((m) => m.id === lihat.id);
+      if (!now) continue;
+      if (now.unit !== lihat.unit || now.pack !== lihat.pack) throw new Error("Harga sparepart berubah lagi. Periksa angka terbaru, lalu setujui ulang.");
+      if (a.approve && now.linkMode === "modal") {
+        await db.query(`update price_list_item set base_price=$1, manual_unit=null, manual_pack=null where id=$2`, [uang(now.unit * Math.max(now.perPack, 1)), now.id]);
+      } else if (a.approve) {
+        await db.query(`update price_list_item set manual_unit=$1, manual_pack=$2 where id=$3`, [uang(now.unit), now.perPack ? uang(now.pack || null) : null, now.id]);
+      }
+      await db.query(`update price_list_item set seen_unit=$1, seen_pack=$2 where id=$3`, [now.unit, now.pack, now.id]);
+      await priceListAudit(me, `Daftar Harga: ${a.approve ? "setujui" : "tolak"} harga ${now.name} (${now.oldUnit} -> ${now.unit})`);
+    }
   } else if (a.type === "access") {
     if (!me.canManageStaff) throw new Error("Hanya Admin 1 yang dapat memberi izin.");
     if (a.allowed) await db.query(`insert into price_list_access (username) values ($1) on conflict do nothing`, [a.username]);
