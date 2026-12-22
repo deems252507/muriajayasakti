@@ -160,12 +160,12 @@ function Change({ text }: { text: string }) {
     <span className={`${KOLOM} gap-y-1 px-3 py-1.5 text-[13px]`}>
       <span className="font-bold text-slate-700 first-letter:uppercase">{p.label}</span>
       <span className="flex min-w-0 gap-2">
-        <span className="w-14 shrink-0 py-1 text-xs text-muted sm:sr-only">Sebelum</span>
-        <span className="min-w-0 flex-1 rounded-md bg-slate-100 px-2 py-1 text-slate-700 [overflow-wrap:anywhere]">{p.lama}</span>
+        <span className="w-14 shrink-0 py-1 text-xs font-bold text-slate-600 sm:sr-only">Sebelum</span>
+        <span className="min-w-0 flex-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1 text-slate-900 [overflow-wrap:anywhere]">{p.lama}</span>
       </span>
       <span className="flex min-w-0 gap-2">
-        <span className="w-14 shrink-0 py-1 text-xs text-muted sm:sr-only">Sesudah</span>
-        <b className="min-w-0 flex-1 rounded-md bg-emerald-50 px-2 py-1 text-emerald-800 [overflow-wrap:anywhere]">{p.baru}</b>
+        <span className="w-14 shrink-0 py-1 text-xs font-bold text-slate-600 sm:sr-only">Sesudah</span>
+        <b className="min-w-0 flex-1 rounded-md border border-emerald-400 bg-emerald-100 px-2 py-1 text-emerald-900 [overflow-wrap:anywhere]">{p.baru}</b>
       </span>
     </span>
   );
@@ -176,7 +176,7 @@ const KOLOM = "grid gap-x-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]";
 
 function JudulKolom() {
   return (
-    <span aria-hidden="true" className={"hidden gap-x-3 px-3 py-1 text-xs font-bold text-muted sm:grid sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]"}>
+    <span aria-hidden="true" className={"hidden gap-x-3 px-3 py-1 text-xs font-extrabold text-slate-700 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]"}>
       <span />
       <span className="px-2">Sebelum</span>
       <span className="px-2">Sesudah</span>
@@ -384,7 +384,7 @@ function JejakPage() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                          <span className="font-semibold break-words">{it.first.title}</span>
+                          <span className="text-[15px] font-extrabold break-words text-slate-900">{it.first.title}</span>
                           {it.count > 1 ? <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold">×{it.count}</span> : null}
                           {it.first.check ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">
@@ -399,11 +399,11 @@ function JejakPage() {
                             {!isOpen && it.first.changes.length > 5 ? <span className="block px-3 py-1.5 text-xs font-bold text-blue-700">+{it.first.changes.length - 5} rincian lain, klik untuk melihat semua</span> : null}
                           </span>
                         ) : null}
-                        <span className="mt-1 block text-xs text-muted">
-                          {it.first.name} · {meta.label}
+                        <span className="mt-1 block text-xs text-slate-600">
+                          <b className="text-slate-800">{it.first.name}</b> · {meta.label}
                         </span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap text-muted">
+                      <span className="flex shrink-0 items-center gap-1 text-xs font-bold whitespace-nowrap text-slate-700">
                         {it.count > 1 ? `${timeOnly(it.last.ts)}–${timeOnly(it.first.ts)}` : timeOnly(it.first.ts)}
                         <ChevronDown size={14} className={`transition ${isOpen ? "rotate-180" : ""}`} />
                       </span>
