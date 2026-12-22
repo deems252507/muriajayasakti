@@ -76,10 +76,33 @@ export function openPrint(title: string, inner: string, landscape = false) {
   openModernPrint(title, inner, landscape);
 }
 
+/**
+ * Lembar cetak berupa iframe tersembunyi di halaman yang sama (bukan jendela baru), jadi tidak kena pemblokir popup.
+ * Judulnya dipakai sebagai nama file saat "Simpan sebagai PDF".
+ */
+function lembarCetak(lebar: number) {
+  document.getElementById("lembar-cetak")?.remove();
+  const frame = document.createElement("iframe");
+  frame.id = "lembar-cetak";
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${lebar}px;height:800px;border:0;`;
+  document.body.appendChild(frame);
+  const win = frame.contentWindow;
+  if (!win) throw new Error("Lembar cetak tidak bisa dibuat. Muat ulang aplikasi lalu coba lagi.");
+  return win;
+}
+
+function bukaDialogCetak(win: Window, title: string) {
+  const judulAsal = document.title;
+  document.title = title;
+  win.focus();
+  win.print();
+  setTimeout(() => { document.title = judulAsal; }, 1000);
+}
+
 /** Cetak bergaya modern: kop berlogo, tabel header navy, baris bergaris tipis, kotak total. */
 export function openModernPrint(title: string, inner: string, landscape = false) {
-  const win = window.open("", "_blank", "width=1100,height=800");
-  if (!win) throw new Error("Popup diblokir browser. Izinkan popup untuk mencetak.");
+  const win = lembarCetak(1100);
   const logo = shop.logo || (typeof location !== "undefined" ? `${location.origin}/brand/logo.png` : "");
   win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
@@ -164,7 +187,7 @@ export function openModernPrint(title: string, inner: string, landscape = false)
   win.document.close();
   // Tunggu logo selesai dimuat (maks. 1,5 detik) sebelum dialog cetak dibuka.
   let done = false;
-  const go = () => { if (done) return; done = true; win.focus(); win.print(); };
+  const go = () => { if (done) return; done = true; bukaDialogCetak(win, title); };
   win.addEventListener("load", () => setTimeout(go, 250));
   setTimeout(go, 1500);
 }
@@ -319,8 +342,7 @@ function asList(value: unknown): Array<Record<string, unknown>> {
 }
 
 function openSlip(title: string, body: string, plain = false) {
-  const win = window.open("", "_blank", "width=420,height=720");
-  if (!win) throw new Error("Popup diblokir browser. Izinkan popup untuk mencetak.");
+  const win = lembarCetak(420);
   win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
   @page { size: 80mm auto; margin: 4mm; }
@@ -351,7 +373,7 @@ function openSlip(title: string, body: string, plain = false) {
   <hr class="rule">${body}${plain ? "" : `<p class="thanks">Terima kasih</p>`}
 </body></html>`);
   win.document.close();
-  setTimeout(() => win.print(), 300);
+  setTimeout(() => bukaDialogCetak(win, title), 300);
 }
 
 function slipRow(label: string, value: string, strong = false) {
