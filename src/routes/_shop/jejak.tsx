@@ -242,14 +242,14 @@ function JejakPage() {
     if (!row.trash_id) return;
     const isBarang = row.trash_kind === "barang";
     const ok = await confirmDialog(
-      isBarang ? "Barang akan dikembalikan ke Daftar Sparepart beserta riwayat harganya." : "Nota akan dikembalikan beserta isinya, dan stok barang disesuaikan lagi seperti sebelum dihapus.",
-      { title: isBarang ? "Pulihkan barang?" : "Pulihkan nota?" },
+      row.trash_kind === "faktur" ? "Faktur barang masuk akan dikembalikan, dan stok toko serta gudang ditambah lagi seperti sebelum dihapus." : isBarang ? "Barang akan dikembalikan ke Daftar Sparepart beserta riwayat harganya." : "Nota akan dikembalikan beserta isinya, dan stok barang disesuaikan lagi seperti sebelum dihapus.",
+      { title: row.trash_kind === "faktur" ? "Pulihkan barang masuk?" : isBarang ? "Pulihkan barang?" : "Pulihkan nota?" },
     );
     if (!ok) return;
     setRestoring(row.trash_id);
     try {
       const res = await restoreDeleted({ data: { id: row.trash_id } });
-      toast.success(isBarang ? "Barang berhasil dipulihkan" : "Nota berhasil dipulihkan", { description: res.label || res.ref });
+      toast.success(row.trash_kind === "faktur" ? "Barang masuk berhasil dipulihkan" : isBarang ? "Barang berhasil dipulihkan" : "Nota berhasil dipulihkan", { description: res.label || res.ref });
       setReloadKey((k) => k + 1);
     } catch (e) {
       toast.error((e as Error).message);

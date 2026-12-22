@@ -2112,12 +2112,14 @@ export async function restoreDeleted(data: any) {
     if (me.role !== "Admin" || !me.canManageStaff) throw new Error("Hanya Admin 1 yang dapat memulihkan data terhapus.");
     const db = await sql();
     try {
+      const [target] = await db.query<{ kind: string }>(`select kind from deleted_records where id = $1`, [Number(data.id)]);
+      const pulihkan = target?.kind === "faktur" ? "shop_restore_faktur" : "shop_restore_deleted";
       const [row] = await db.query<{ r: { kind: string; ref: string; label: string } }>(
-        `select shop_restore_deleted($1::bigint, $2) as r`,
+        `select ${pulihkan}($1::bigint, $2) as r`,
         [Number(data.id), me.username],
       );
       const r = row?.r;
-      await audit(me, r?.kind === "barang" ? `Pulihkan barang ${r.ref} ${r.label}` : `Pulihkan nota ${r?.ref ?? data.id}`);
+      await audit(me, r?.kind === "barang" ? `Pulihkan barang ${r.ref} ${r.label}` : r?.kind === "faktur" ? `Pulihkan barang masuk pemasok ${r.ref}` : `Pulihkan nota ${r?.ref ?? data.id}`);
       return { ok: true, kind: r?.kind ?? "", ref: r?.ref ?? "", label: r?.label ?? "" };
     } catch (error) {
       throw new Error(cleanError(error));
@@ -2404,15 +2406,17 @@ export async function deleteSupplierReceipt(data: any) {
   const info = await fakturInfo(db, id);
   const lama = await potretFaktur(db, id);
   try {
-    const [row] = await db.query<{ shop_delete_supplier_receipt: unknown }>(
-      `select shop_delete_supplier_receipt($1::bigint) as shop_delete_supplier_receipt`,
-      [id],
+    // Salinan faktur disimpan dulu (satu transaksi dengan penghapusan) supaya bisa dipulihkan.
+    const [row] = await db.query<{ r: { invoiceNo?: string; stashId?: number } }>(
+      `select shop_delete_faktur_simpan($1::bigint, $2, $3) as r`,
+      [id, me.username, me.name],
     );
-    const result = row?.shop_delete_supplier_receipt as { invoiceNo?: string };
+    const result = row?.r;
     const isi = lama.head
       ? [`pemasok ${teksJejak(lama.head.pemasok)}`, `tanggal penerimaan ${tglJejak(lama.head.diterima)}`, `total ${rpJejak(lama.head.total_nilai)}`, ...lama.lines.map((l) => `barang ${teksJejak(l.nama)} ${l.qty} ${l.satuan} @${rpJejak(l.harga)}`)]
       : [];
-    await audit(me, `Hapus barang masuk pemasok ${result?.invoiceNo ?? id}${rinci(isi)}`);
+    const auditId = await audit(me, `Hapus barang masuk pemasok ${result?.invoiceNo ?? id}${rinci(isi)}`);
+    await linkStash(result?.stashId ?? null, auditId);
     await notifyFakturBerubah(db, me, id, info, 'dihapus');
     return { ok: true, id };
   } catch (error) {
