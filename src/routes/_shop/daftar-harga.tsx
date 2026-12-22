@@ -228,7 +228,7 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
   };
   const h = hitungHarga(hasil, categories.find((c) => c.id === f.categoryId) ?? categories[0]);
   const salah = !f.name.trim() ? "Nama item belum diisi."
-    : f.jenis === "keduanya" && !manual && digits(f.isi) < 2 ? "Isi per dus belum diisi."
+    : f.jenis === "keduanya" && digits(f.isi) < 2 ? "Isi per dus belum diisi."
     : !manual && (persenSalah(f.m) || persenSalah(f.u)) ? PESAN_PERSEN
     : manual && ((adaSatuan && h.unit === null && f.jenis !== "keduanya") || (adaDus && h.pack === null && f.jenis !== "keduanya") || (h.unit === null && h.pack === null)) ? "Harga belum diisi."
     : !manual && !hasil.basePrice && !hasil.baseUnit ? "Harga modal belum diisi."
@@ -262,6 +262,7 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
       <p className="mt-2 text-sm text-muted">{manual ? "Harga yang kamu ketik dipakai apa adanya, tanpa persen dan tanpa pembulatan." : "Isi harga modal, harga jual dihitung sendiri. Untuk pcs dan dus, isi salah satu modal atau dua-duanya. Kotak persen boleh kosong."}</p>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {f.jenis === "keduanya" ? <Field label="Isi per dus"><input className={inputClass} inputMode="numeric" value={f.isi} onChange={(e) => set("isi", e.target.value)} /></Field> : null}
         {manual ? (
           <>
             {adaSatuan ? money("mu", "Harga jual per pcs") : null}
@@ -269,7 +270,6 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
           </>
         ) : (
           <>
-            {f.jenis === "keduanya" ? <Field label="Isi per dus"><input className={inputClass} inputMode="numeric" value={f.isi} onChange={(e) => set("isi", e.target.value)} /></Field> : null}
             {f.jenis === "keduanya" ? <Field label="Harga modal per pcs"><input className={inputClass} inputMode="numeric" value={modalPcs} placeholder="Boleh kosong" onChange={(e) => setModalPcs(e.target.value ? grouped(digits(e.target.value)) : "")} /></Field> : null}
             {money("base", adaDus ? "Harga modal per dus" : "Harga modal per pcs")}
             <Field label={adaDus ? "Persen dus" : "Persen"}><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.m} onChange={(e) => set("m", e.target.value)} /></Field>

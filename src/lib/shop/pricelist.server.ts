@@ -116,7 +116,7 @@ export async function save(a: PriceAction) {
          select $1,$2,$3,$4,$5,$6,$7,$8::bigint,$9,$10,$11,(select coalesce(max(sort),0)+1 from price_list_item)
          where not exists (select 1 from price_list_item where product_id = $8::bigint) returning id`,
         [a.categoryId, p.nama, isi > 1 ? `${isi}X ${p.satuan}` : p.satuan, isi, uang(modal ? unit * Math.max(isi, 1) : 0),
-          modal ? null : uang(unit), modal || !isi ? null : uang(pack || null), id, a.mode, unit, pack]);
+          modal ? null : uang(unit || null), modal || !isi ? null : uang(pack || null), id, a.mode, unit, pack]);
       n += rows.length;
     }
     log = `Daftar Harga: ambil ${n} barang dari Daftar Sparepart`;
@@ -127,10 +127,10 @@ export async function save(a: PriceAction) {
       const now = daftar.find((m) => m.id === lihat.id);
       if (!now) continue;
       if (now.unit !== lihat.unit || now.pack !== lihat.pack) throw new Error("Harga sparepart berubah lagi. Periksa angka terbaru, lalu setujui ulang.");
-      if (a.approve && now.linkMode === "modal") {
+      if (a.approve && now.linkMode === "modal" && now.unit > 0) {
         await db.query(`update price_list_item set base_price=$1, base_unit=null, manual_unit=null, manual_pack=null where id=$2`, [uang(now.unit * Math.max(now.perPack, 1)), now.id]);
-      } else if (a.approve) {
-        await db.query(`update price_list_item set manual_unit=$1, manual_pack=coalesce($2::int, manual_pack) where id=$3`, [uang(now.unit), now.perPack ? uang(now.pack || null) : null, now.id]);
+      } else if (a.approve && now.linkMode === "jual") {
+        await db.query(`update price_list_item set manual_unit=coalesce($1::int, manual_unit), manual_pack=coalesce($2::int, manual_pack) where id=$3`, [uang(now.unit || null), now.perPack ? uang(now.pack || null) : null, now.id]);
       }
       await db.query(`update price_list_item set seen_unit=$1, seen_pack=$2 where id=$3`, [now.unit, now.pack, now.id]);
       await priceListAudit(me, `Daftar Harga: ${a.approve ? "setujui" : "tolak"} harga ${now.name} (${now.oldUnit} -> ${now.unit})`);
