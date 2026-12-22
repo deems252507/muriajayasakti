@@ -2165,6 +2165,7 @@ export async function createSupplierReceipt(data: any) {
         invoiceNo,
         supplierId,
         receivedAt: receivedAt ? `${receivedAt}T12:00:00+08:00` : '',
+        tanggalFaktur: String(data.tanggalFaktur ?? '').trim(),
         notes: String(data.notes ?? '').trim(),
         createdBy: me.name,
         ...notaFields(data),
@@ -2222,6 +2223,7 @@ export async function updateSupplierReceipt(data: any) {
         invoiceNo,
         supplierId,
         receivedAt: receivedAt ? `${receivedAt}T12:00:00+08:00` : '',
+        tanggalFaktur: String(data.tanggalFaktur ?? '').trim(),
         notes: String(data.notes ?? '').trim(),
         ...notaFields(data),
         items: items.map(itemFields),
@@ -2310,7 +2312,7 @@ export async function listSupplierReceipts(data: any) {
   const page = Math.max(1, Number(data.page ?? 1) || 1);
   const [countRow] = await db.query<{ n: number }>(`select count(*)::int as n from supplier_receipts r join partners p on p.id = r.supplier_id where ${clause}`, params);
   const rows = await db.query<Record<string, unknown>>(
-    `select r.id, r.invoice_no, r.received_at, r.notes, r.created_by, p.id as supplier_id, p.nama as supplier_name,
+    `select r.id, r.invoice_no, r.received_at, r.tanggal_faktur::text as tanggal_faktur, r.notes, r.created_by, p.id as supplier_id, p.nama as supplier_name,
       r.alokasi_status, r.alokasi_nama, r.cek_nama, r.catatan_kembali,
       (select count(*)::int from supplier_receipt_lines l where l.receipt_id = r.id and l.ke_gudang > 0) as n_gudang,
       (select count(distinct x.return_id)::int from supplier_return_lines x join supplier_receipt_lines rl on rl.id = x.receipt_line_id where rl.receipt_id = r.id) as n_retur,
@@ -2340,6 +2342,7 @@ export async function listSupplierReceipts(data: any) {
     perPage,
     items: rows.map((row) => ({
       id: Number(row.id), invoiceNo: String(row.invoice_no), receivedAt: row.received_at ? new Date(String(row.received_at)).toISOString() : '',
+      tanggalFaktur: String(row.tanggal_faktur ?? ''),
       supplierId: Number(row.supplier_id), supplierName: String(row.supplier_name ?? ''), notes: String(row.notes ?? ''), createdBy: String(row.created_by ?? ''),
       totalQty: Number(row.total_qty ?? 0), totalValue: Number(row.total_value ?? 0), items: Array.isArray(row.items) ? row.items : [],
       subtotal: Number(row.subtotal ?? 0), diskonNotaPersen: Number(row.diskon_nota_persen ?? 0), diskonNotaRp: Number(row.diskon_nota_rp ?? 0),

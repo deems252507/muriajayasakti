@@ -889,7 +889,7 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
 
 export function printSupplierReceiptReport(rows: Array<{
   invoiceNo: string;
-  receivedAt: string;
+  tanggalFaktur?: string; receivedAt: string;
   supplierName: string;
   notes?: string;
   totalQty: number;
@@ -905,7 +905,7 @@ export function printSupplierReceiptReport(rows: Array<{
   const body = rows.map((row) => {
     const date = row.receivedAt ? new Date(row.receivedAt).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }) : "-";
     const itemRows = row.items.map((item) => `<tr><td class="c">${no++}</td><td class="mono">${esc(item.kodePajak || "-")}</td><td><b>${esc(item.nama)}</b><span class="sub">PN: ${esc(item.partNumber || "-")}</span></td><td>${esc(item.kategori || "-")}</td><td class="c">${esc(item.qty)} ${esc(item.satuan)}</td><td class="c">${esc(item.qtyDasar)}</td><td class="r">${money(item.hargaBeli)}</td><td class="r b">${money(Number(item.hargaBeli || 0) * Number(item.qty || 0))}</td></tr>`).join("");
-    return `<tr class="grp"><td colspan="8"><b>${esc(row.invoiceNo)}</b><span class="dot">•</span>${esc(date)}<span class="dot">•</span>${esc(row.supplierName)}${row.notes ? `<span class="dot">•</span><i>${esc(row.notes)}</i>` : ""}</td></tr>${itemRows}<tr class="sumrow"><td colspan="5" class="r">Total invoice</td><td class="c">${esc(row.totalQty)}</td><td></td><td class="r">${money(row.totalValue)}</td></tr>`;
+    return `<tr class="grp"><td colspan="8"><b>${esc(row.invoiceNo)}</b><span class="dot">•</span>Tgl faktur: ${esc(row.tanggalFaktur ? new Date(row.tanggalFaktur).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }) : "-")}<span class="dot">•</span>Tgl penerimaan: ${esc(date)}<span class="dot">•</span>${esc(row.supplierName)}${row.notes ? `<span class="dot">•</span><i>${esc(row.notes)}</i>` : ""}</td></tr>${itemRows}<tr class="sumrow"><td colspan="5" class="r">Total invoice</td><td class="c">${esc(row.totalQty)}</td><td></td><td class="r">${money(row.totalValue)}</td></tr>`;
   }).join("");
   openModernPrint(
     "Laporan Barang Masuk Pemasok",
@@ -974,6 +974,7 @@ export function printSalesReport(
 export function printSupplierInvoice(
   row: {
     invoiceNo: string;
+    tanggalFaktur?: string;
     receivedAt: string;
     supplierName: string;
     notes?: string;
@@ -1017,7 +1018,8 @@ export function printSupplierInvoice(
       <div class="card"><span class="lbl">Dari (Pemasok)</span><b class="big">${esc(row.supplierName)}</b>${supplier?.alamat ? `<p>${esc(supplier.alamat)}</p>` : ""}${supplier?.telp ? `<p>Telp: ${esc(supplier.telp)}</p>` : ""}</div>
       <div class="card meta">
         <div><span>No. Invoice</span><b class="mono">${esc(row.invoiceNo)}</b></div>
-        <div><span>Tanggal</span><b>${esc(date)}</b></div>
+        <div><span>Tanggal Faktur (Invoice)</span><b>${esc(row.tanggalFaktur ? new Date(row.tanggalFaktur).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "long", year: "numeric" }) : "-")}</b></div>
+        <div><span>Tanggal Penerimaan</span><b>${esc(date)}</b></div>
         ${row.createdBy ? `<div><span>Dicatat oleh</span><b>${esc(row.createdBy)}</b></div>` : ""}
       </div>
     </div>

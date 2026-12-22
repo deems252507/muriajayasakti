@@ -80,10 +80,10 @@ function masterBeli(product: Product, satuan: string) { return isAltUnit(product
  * Sidik jari isian form, HANYA hal yang bisa diubah pengguna. Dipakai untuk tahu apakah form benar-benar diubah.
  * Harga jual yang sama dengan harga master dianggap "tetap", supaya pengisian otomatis setelah form dibuka tidak terhitung.
  */
-function sidikForm(f: { invoiceNo: string; receivedAt: string; supplierId: string; notes: string; tujuan: string; ppnMode: string; ppnPersen: unknown; ppnDpp11: boolean; notaDiskonPersen: string; notaDiskonRp: string; notaSumber: "persen" | "rp"; items: Draft[] }) {
+function sidikForm(f: { invoiceNo: string; receivedAt: string; tanggalFaktur?: string; supplierId: string; notes: string; tujuan: string; ppnMode: string; ppnPersen: unknown; ppnDpp11: boolean; notaDiskonPersen: string; notaDiskonRp: string; notaSumber: "persen" | "rp"; items: Draft[] }) {
   const notaNilai = parseDesimal(f.notaSumber === "rp" ? f.notaDiskonRp : f.notaDiskonPersen);
   return JSON.stringify([
-    f.invoiceNo.trim(), f.receivedAt, f.supplierId, f.notes.trim(), f.tujuan,
+    f.invoiceNo.trim(), f.receivedAt, f.tanggalFaktur || "", f.supplierId, f.notes.trim(), f.tujuan,
     f.ppnMode === "none" ? "none" : [f.ppnMode, f.ppnPersen, f.ppnDpp11],
     notaNilai ? [f.notaSumber, notaNilai] : 0,
     f.items.map((x) => [x.product.id, x.qty, x.satuan, x.hargaBeli, hitungBaris({ qty: x.qty, hargaBeli: x.hargaBeli, diskonPersen: x.diskonPersen ?? "", diskonRp: x.diskonRp ?? "" }).diskon, x.hargaJual === masterJual(x.product, x.satuan) ? 0 : x.hargaJual, parsePct(x.markup)]),
@@ -157,7 +157,8 @@ function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur }: { row
               <div className="text-left sm:text-right">
                 <p className="text-xl font-bold">Faktur Pembelian{hasRetur ? <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold text-amber-800">ada retur</span> : null}</p>
                 <p className="mt-1 text-sm">No. Invoice: <b className="font-mono">{row.invoiceNo}</b></p>
-                <p className="text-sm">Tanggal: <b>{tanggal}</b></p>
+                <p className="text-sm">Tanggal Faktur (Invoice): <b>{row.tanggalFaktur ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "long", year: "numeric" }).format(new Date(row.tanggalFaktur)) : "-"}</b></p>
+                <p className="text-sm">Tanggal Penerimaan: <b>{tanggal}</b></p>
                 {row.createdBy ? <p className="text-xs text-slate-600">Dicatat oleh: {row.createdBy}</p> : null}
               </div>
             </div>
@@ -312,6 +313,7 @@ function PemasokPage() {
   const [items, setItems] = usePersistedState<Draft[]>("pemasok:form:items", []);
   const [invoiceNo, setInvoiceNo] = usePersistedState("pemasok:form:invoiceNo", "");
   const [receivedAt, setReceivedAt] = usePersistedState("pemasok:form:receivedAt", todayInput());
+  const [tanggalFaktur, setTanggalFaktur] = usePersistedState("pemasok:form:tanggalFaktur", "");
   const [formSupplierId, setFormSupplierId] = usePersistedState("pemasok:form:supplierId", "");
   const [notes, setNotes] = usePersistedState("pemasok:form:notes", "");
   const [ppnSetting, setPpnSetting] = useState<PpnSetting>(defaultPpnSetting);
@@ -398,7 +400,7 @@ function PemasokPage() {
     else { const r = diskonDariPersen(nota.subtotal, notaDiskonPersen); if (r.rp !== notaDiskonRp) setNotaDiskonRp(r.rp); }
   }, [nota.subtotal, notaSumber, notaDiskonPersen, notaDiskonRp]);
 
-  const isiForm = { invoiceNo, receivedAt, supplierId: formSupplierId, notes, tujuan, ppnMode, ppnPersen, ppnDpp11, notaDiskonPersen, notaDiskonRp, notaSumber, markup: defaultMarkup, items };
+  const isiForm = { invoiceNo, receivedAt, tanggalFaktur, supplierId: formSupplierId, notes, tujuan, ppnMode, ppnPersen, ppnDpp11, notaDiskonPersen, notaDiskonRp, notaSumber, markup: defaultMarkup, items };
   // "Draf" = form benar-benar DIUBAH, bukan sekadar terisi (saat Ubah faktur form memang sudah terisi).
   const hasDraft = formBase ? sidikForm(isiForm) !== formBase : !!editingId || items.length > 0 || !!invoiceNo.trim() || !!formSupplierId || !!notes.trim();
 
@@ -423,7 +425,7 @@ function PemasokPage() {
     if (hasDraft && drafId !== id && !(await confirmDialog("Isian form yang belum disimpan akan ditimpa. Lanjutkan?", { title: "Timpa isian?", confirmText: "Ya, timpa", danger: true }))) return;
     resetForm();
     setDrafId(id);
-    setInvoiceNo(d.invoiceNo); setReceivedAt(d.receivedAt); setFormSupplierId(d.supplierId); setNotes(d.notes);
+    setInvoiceNo(d.invoiceNo); setReceivedAt(d.receivedAt); setTanggalFaktur(d.tanggalFaktur ?? ""); setFormSupplierId(d.supplierId); setNotes(d.notes);
     setTujuan(d.tujuan); setPpnMode(d.ppnMode); setPpnPersen(d.ppnPersen); setPpnDpp11(d.ppnDpp11);
     setNotaDiskonPersen(d.notaDiskonPersen); setNotaDiskonRp(d.notaDiskonRp); setNotaSumber(d.notaSumber);
     setDefaultMarkup(d.markup); setItems(d.items);
@@ -460,7 +462,7 @@ function PemasokPage() {
     const n = hitungNota(d.baris.map((x) => ({ qty: x.qty, hargaBeli: x.hargaBeli, diskonPersen: x.diskonPersen ?? "", diskonRp: x.diskonRp ?? "" })), { diskonPersen: isi.notaDiskonPersen, diskonRp: isi.notaDiskonRp }, { mode: isi.ppnMode, persen: isi.ppnPersen, dpp11: isi.ppnDpp11 });
     try {
       printSupplierInvoice({
-        invoiceNo: isi.invoiceNo || d.nomor, receivedAt: isi.receivedAt, supplierName: d.pemasok, notes: isi.notes, createdBy: d.oleh,
+        invoiceNo: isi.invoiceNo || d.nomor, receivedAt: isi.receivedAt, tanggalFaktur: isi.tanggalFaktur, supplierName: d.pemasok, notes: isi.notes, createdBy: d.oleh,
         totalQty: d.baris.reduce((sum, x) => sum + x.qty, 0), totalValue: n.total, subtotal: n.subtotal,
         diskonNotaPersen: parseDesimal(isi.notaDiskonPersen), diskonNotaRp: n.diskonNota, ppnMode: isi.ppnMode, ppnPersen: isi.ppnPersen, ppnDpp11: isi.ppnDpp11, ppnRp: n.ppn,
         items: d.baris.map((x) => ({ nama: x.product.nama, partNumber: x.product.partNumber, partNumbersAlt: x.product.partNumbersAlt, merek: x.product.merek, kodePajak: x.product.kodePajak, qty: x.qty, satuan: x.satuan, hargaBeli: x.hargaBeli, diskonPersen: parseDesimal(x.diskonPersen ?? ""), diskonRp: hitungBaris({ qty: x.qty, hargaBeli: x.hargaBeli, diskonPersen: x.diskonPersen ?? "", diskonRp: x.diskonRp ?? "" }).diskon })),
@@ -509,6 +511,7 @@ function PemasokPage() {
     setEditingId(null);
     setInvoiceNo("");
     setReceivedAt(todayInput());
+    setTanggalFaktur("");
     setFormSupplierId("");
     setNotes("");
     setProductQ("");
@@ -544,6 +547,7 @@ function PemasokPage() {
     setEditStatus({ status: row.alokasiStatus ?? "selesai", nGudang: row.nGudang ?? 0 });
     setInvoiceNo(row.invoiceNo);
     setReceivedAt(dateInput(row.receivedAt));
+    setTanggalFaktur(row.tanggalFaktur ?? "");
     setFormSupplierId(String(row.supplierId));
     setNotes(row.notes || "");
     const barisEdit: Draft[] = row.items.map((item, i) => ({
@@ -589,7 +593,7 @@ function PemasokPage() {
     setProductQ("");
     setHits([]);
     setFormBase(sidikForm({
-      invoiceNo: row.invoiceNo, receivedAt: dateInput(row.receivedAt), supplierId: String(row.supplierId), notes: row.notes || "", tujuan: "tetap",
+      invoiceNo: row.invoiceNo, receivedAt: dateInput(row.receivedAt), tanggalFaktur: row.tanggalFaktur ?? "", supplierId: String(row.supplierId), notes: row.notes || "", tujuan: "tetap",
       ppnMode: row.ppnMode ?? "none", ppnPersen: row.ppnPersen ?? ppnSetting.persen, ppnDpp11: row.ppnDpp11 !== false,
       notaDiskonPersen: tampilDesimal(row.diskonNotaPersen ?? 0, 4), notaDiskonRp: tampilDesimal(row.diskonNotaRp ?? 0),
       notaSumber: (row.diskonNotaPersen ?? 0) > 0 ? "persen" : "rp", items: barisEdit,
@@ -707,7 +711,7 @@ function PemasokPage() {
             {barisDraf.map((d) => (
               <div key={`draf-${d.id}`} className="rounded-xl border border-dashed border-slate-400 p-3">
                 <div className="flex justify-between gap-2 text-sm font-extrabold"><p>{d.pemasok}</p><p className="num">{rupiahNota(d.total)}</p></div>
-                <p className="my-1 font-mono text-xs">{d.nomor} · {d.isi.invoiceNo || "tanpa no. invoice"} · {d.isi.receivedAt}</p>
+                <p className="my-1 font-mono text-xs">{d.nomor} · {d.isi.invoiceNo || "tanpa no. invoice"} · Faktur: {d.isi.tanggalFaktur || "-"} · Diterima: {d.isi.receivedAt}</p>
                 <p className="text-xs">{labelDraf} stok belum masuk · umur {d.umur} hari</p>
                 {isiDraf(d)}
                 <div className="mt-2">{tombolDraf(d)}</div>
@@ -726,7 +730,8 @@ function PemasokPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-extrabold">{row.supplierName}</p>
-                    <p className="font-mono text-xs font-bold text-slate-600">{row.invoiceNo} · {tglPendek(row.receivedAt)}</p>
+                    <p className="font-mono text-xs font-bold text-slate-600">{row.invoiceNo}</p>
+                    <p className="text-[11px] text-slate-600">Faktur: <b>{row.tanggalFaktur ? tglPendek(row.tanggalFaktur) : "-"}</b> · Diterima: {tglPendek(row.receivedAt)}</p>
                   </div>
                   <p className="num shrink-0 text-right text-sm font-extrabold">{row.returTotal ? <><span className="block text-[11px] font-normal text-slate-500 line-through">{rupiah(row.totalValue)}</span>{rupiah(row.totalValue - row.returTotal)}</> : rupiah(row.totalValue)}</p>
                 </div>
@@ -753,7 +758,7 @@ function PemasokPage() {
           <tbody>
             {barisDraf.map((d) => (
               <tr key={`draf-${d.id}`} className="border-t border-line bg-slate-50 align-top">
-                <td className="px-2 py-3 whitespace-nowrap">{d.isi.receivedAt.split("-").reverse().join("/")}</td>
+                <td className="px-2 py-3 whitespace-nowrap"><span className="block font-semibold">Faktur: {d.isi.tanggalFaktur ? d.isi.tanggalFaktur.split("-").reverse().join("/") : "-"}</span><span className="block text-xs text-slate-600">Diterima: {d.isi.receivedAt.split("-").reverse().join("/")}</span></td>
                 <td className="px-2 py-3 font-semibold">{d.pemasok}</td>
                 <td className="px-2 py-3 font-mono text-xs font-bold">{d.isi.invoiceNo || "-"}<span className="block font-normal text-slate-600">{d.nomor}</span></td>
                 <td className="max-w-[360px] px-2 py-3">{isiDraf(d)}</td>
@@ -772,7 +777,7 @@ function PemasokPage() {
                 className="cursor-pointer border-t border-line align-top"
                 onClick={() => { if (!window.getSelection()?.toString()) setViewing(row); }}
               >
-                <td className="px-2 py-3 whitespace-nowrap">{tglPendek(row.receivedAt)}</td>
+                <td className="px-2 py-3 whitespace-nowrap"><span className="block font-semibold">Faktur: {row.tanggalFaktur ? tglPendek(row.tanggalFaktur) : "-"}</span><span className="block text-xs text-slate-600">Diterima: {tglPendek(row.receivedAt)}</span></td>
                 <td className="px-2 py-3 font-semibold">{row.supplierName}{!lega && row.createdBy ? <span className="block text-[11px] font-normal text-slate-500">oleh {row.createdBy}</span> : null}</td>
                 <td className="px-2 py-3 font-mono text-xs font-bold">{row.invoiceNo}{row.nRetur ? <Link to="/retur-pemasok" search={{}} onClick={(e) => e.stopPropagation()} title="Faktur ini sudah punya retur ke pemasok" className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-0.5 font-sans text-[11px] font-bold text-amber-800">↩ {row.nRetur} retur</Link> : null}</td>
                 <td className="max-w-[320px] min-w-[200px] px-2 py-3">
@@ -828,9 +833,10 @@ function PemasokPage() {
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
               <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
                 <Field label="Pemasok *"><SupplierPicker suppliers={suppliers} value={formSupplierId} onChange={setFormSupplierId} placeholder="Ketik nama pemasok" /></Field>
                 <Field label="Nomor Invoice *"><input className={inputClass} value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder="Contoh: INV-SUP-00125" /></Field>
+                <Field label="Tanggal Faktur (Invoice)"><input className={inputClass} type="date" value={tanggalFaktur} onChange={(e) => setTanggalFaktur(e.target.value)} /></Field>
                 <Field label="Tanggal Penerimaan *"><input className={inputClass} type="date" value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} /></Field>
                 <Field label="Keterangan"><input className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Opsional" /></Field>
               </div>
@@ -1078,7 +1084,7 @@ function PemasokPage() {
                 {!readOnly ? <PrimaryButton disabled={menyimpanDraf || !invoiceNo.trim() || !formSupplierId || !items.length} onClick={async () => {
                   // Cegah stok masuk dua kali: draf mungkin sudah disimpan dari perangkat lain.
                   if (drafId && !(await listDrafFaktur()).some((d) => d.id === drafId)) { toast.error("Draf ini sudah disimpan atau dihapus di perangkat lain."); loadDraf(); return; }
-                  const payload = { invoiceNo, supplierId: Number(formSupplierId), receivedAt, notes, tujuan, ppnMode, ppnPersen, ppnDpp11, diskonNotaPersen: parseDesimal(notaDiskonPersen), diskonNotaRp: notaSumber === "rp" ? parseDesimal(notaDiskonRp) : 0, items: items.map((item) => ({ productId: item.product.id, qty: item.qty, satuan: item.satuan, hargaBeli: item.hargaBeli, hargaJual: item.hargaJual, diskonPersen: parseDesimal(item.diskonPersen ?? ""), diskonRp: item.diskonSumber === "rp" ? parseDesimal(item.diskonRp ?? "") : 0 })) };
+                  const payload = { invoiceNo, supplierId: Number(formSupplierId), receivedAt, tanggalFaktur, notes, tujuan, ppnMode, ppnPersen, ppnDpp11, diskonNotaPersen: parseDesimal(notaDiskonPersen), diskonNotaRp: notaSumber === "rp" ? parseDesimal(notaDiskonRp) : 0, items: items.map((item) => ({ productId: item.product.id, qty: item.qty, satuan: item.satuan, hargaBeli: item.hargaBeli, hargaJual: item.hargaJual, diskonPersen: parseDesimal(item.diskonPersen ?? ""), diskonRp: item.diskonSumber === "rp" ? parseDesimal(item.diskonRp ?? "") : 0 })) };
                   const run = editingId ? updateSupplierReceipt({ data: { id: editingId, ...payload } }) : createSupplierReceipt({ data: { ...payload, tujuan: tujuan === "tetap" ? "toko" : tujuan } });
                   void run
                     .then((res) => {

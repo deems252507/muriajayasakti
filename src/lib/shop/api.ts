@@ -424,7 +424,7 @@ export const getInvoice = createServerFn({ method: "GET" })
   });
 
 export const createSupplierReceipt = createServerFn({ method: "POST" })
-  .validator((input: { invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; ppnMode?: "none" | "include" | "exclude"; ppnPersen?: number; ppnDpp11?: boolean; diskonNotaPersen?: number; diskonNotaRp?: number; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number; diskonPersen?: number; diskonRp?: number }> }) => ({
+  .validator((input: { invoiceNo: string; supplierId: number; receivedAt: string; tanggalFaktur?: string; notes?: string; tujuan?: "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; ppnMode?: "none" | "include" | "exclude"; ppnPersen?: number; ppnDpp11?: boolean; diskonNotaPersen?: number; diskonNotaRp?: number; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number; diskonPersen?: number; diskonRp?: number }> }) => ({
     ppnMode: (input?.ppnMode === "include" || input?.ppnMode === "exclude" ? input.ppnMode : "none") as "none" | "include" | "exclude",
     ppnPersen: Number(input?.ppnPersen ?? 12),
     ppnDpp11: input?.ppnDpp11 !== false,
@@ -434,6 +434,7 @@ export const createSupplierReceipt = createServerFn({ method: "POST" })
     invoiceNo: String(input?.invoiceNo ?? "").trim(),
     supplierId: Number(input?.supplierId),
     receivedAt: String(input?.receivedAt ?? "").trim(),
+    tanggalFaktur: String(input?.tanggalFaktur ?? "").trim(),
     notes: String(input?.notes ?? "").trim(),
     items: Array.isArray(input?.items) ? input.items.map((item) => ({ productId: Number(item.productId), qty: Number(item.qty), satuan: String(item.satuan ?? "Pcs"), hargaBeli: Number(item.hargaBeli ?? 0), hargaJual: Number(item.hargaJual ?? 0), diskonPersen: Number(item.diskonPersen ?? 0), diskonRp: Number(item.diskonRp ?? 0) })) : [],
   }))
@@ -443,7 +444,7 @@ export const createSupplierReceipt = createServerFn({ method: "POST" })
   });
 
 export const updateSupplierReceipt = createServerFn({ method: "POST" })
-  .validator((input: { id: number; invoiceNo: string; supplierId: number; receivedAt: string; notes?: string; tujuan?: "tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; ppnMode?: "none" | "include" | "exclude"; ppnPersen?: number; ppnDpp11?: boolean; diskonNotaPersen?: number; diskonNotaRp?: number; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number; diskonPersen?: number; diskonRp?: number }> }) => ({
+  .validator((input: { id: number; invoiceNo: string; supplierId: number; receivedAt: string; tanggalFaktur?: string; notes?: string; tujuan?: "tetap" | "toko" | "gudang_semua" | "gudang_sekarang" | "gudang_staf"; ppnMode?: "none" | "include" | "exclude"; ppnPersen?: number; ppnDpp11?: boolean; diskonNotaPersen?: number; diskonNotaRp?: number; items: Array<{ productId: number; qty: number; satuan: string; hargaBeli: number; hargaJual?: number; diskonPersen?: number; diskonRp?: number }> }) => ({
     ppnMode: (input?.ppnMode === "include" || input?.ppnMode === "exclude" ? input.ppnMode : "none") as "none" | "include" | "exclude",
     ppnPersen: Number(input?.ppnPersen ?? 12),
     ppnDpp11: input?.ppnDpp11 !== false,
@@ -454,6 +455,7 @@ export const updateSupplierReceipt = createServerFn({ method: "POST" })
     invoiceNo: String(input?.invoiceNo ?? "").trim(),
     supplierId: Number(input?.supplierId),
     receivedAt: String(input?.receivedAt ?? "").trim(),
+    tanggalFaktur: String(input?.tanggalFaktur ?? "").trim(),
     notes: String(input?.notes ?? "").trim(),
     items: Array.isArray(input?.items) ? input.items.map((item) => ({ productId: Number(item.productId), qty: Number(item.qty), satuan: String(item.satuan ?? "Pcs"), hargaBeli: Number(item.hargaBeli ?? 0), hargaJual: Number(item.hargaJual ?? 0), diskonPersen: Number(item.diskonPersen ?? 0), diskonRp: Number(item.diskonRp ?? 0) })) : [],
   }))

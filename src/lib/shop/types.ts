@@ -120,6 +120,8 @@ export type SupplierReceiptRetur = { id: number; returNo: string; returnedAt: st
 export type SupplierReceipt = {
   id: number;
   invoiceNo: string;
+  /** Tanggal di nota pemasok (YYYY-MM-DD); kosong untuk data lama. */
+  tanggalFaktur?: string;
   receivedAt: string;
   supplierId: number;
   supplierName: string;
