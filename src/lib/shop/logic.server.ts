@@ -1138,6 +1138,47 @@ function bedaFaktur(lama: Awaited<ReturnType<typeof potretFaktur>>, baru: Awaite
   return changes;
 }
 
+const tglJejak = (v: unknown) => (v ? new Date(v as string).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }) : "");
+/** Gabungkan rincian di belakang judul catatan; daftar yang sangat panjang dipotong. */
+const rinci = (changes: string[]) => (changes.length ? ` — ${[...changes.slice(0, 30), ...(changes.length > 30 ? [`dan ${changes.length - 30} rincian lain`] : [])].join("; ")}` : "");
+
+async function potretNota(db: Awaited<ReturnType<typeof sql>>, nomor: string) {
+  const [head] = await db.query<Record<string, unknown>>(`select * from invoices where nomor = $1`, [nomor]);
+  const lines = await db.query<{ nama: string; jenis: string; satuan: string; qty: number; harga: number }>(
+    `select coalesce(p.nama, l.custom_item, '-') as nama, l.jenis, l.satuan, sum(l.jumlah)::int as qty, max(l.harga_satuan) as harga
+     from invoice_lines l join invoices i on i.id = l.invoice_id left join products p on p.id = l.product_id
+     where i.nomor = $1 group by 1, l.jenis, l.satuan order by min(l.id)`,
+    [nomor],
+  );
+  return { head, lines };
+}
+
+function bedaNota(lama: Awaited<ReturnType<typeof potretNota>>, baru: Awaited<ReturnType<typeof potretNota>>) {
+  const changes: string[] = [];
+  if (!lama.head || !baru.head) return changes;
+  catatUbah(changes, "tanggal", tglJejak(lama.head.tanggal), tglJejak(baru.head.tanggal));
+  const kolom: Array<[string, string]> = [["tujuan", "pelanggan"], ["keterangan", "keterangan"], ["metode_bayar", "metode bayar"], ["status_bayar", "status bayar"], ["bank_transfer", "bank"]];
+  for (const [key, label] of kolom) catatUbah(changes, label, lama.head[key], baru.head[key]);
+  const uang: Array<[string, string]> = [["bayar_tunai", "bayar tunai"], ["transfer_amount", "bayar transfer"], ["diskon", "diskon"], ["total", "total"]];
+  for (const [key, label] of uang) {
+    if (Number(lama.head[key]) !== Number(baru.head[key])) changes.push(`${label} ${rpJejak(lama.head[key])} → ${rpJejak(baru.head[key])}`);
+  }
+  const kunci = (l: { nama: string; jenis: string; satuan: string }) => `${l.nama}|${l.jenis}|${l.satuan}`;
+  const sisa = new Map(lama.lines.map((l) => [kunci(l), l]));
+  for (const l of baru.lines) {
+    const dulu = sisa.get(kunci(l));
+    sisa.delete(kunci(l));
+    const nama = teksJejak(l.nama);
+    if (!dulu) changes.push(`tambah barang ${nama} ${l.qty} ${l.satuan} @${rpJejak(l.harga)}`);
+    else {
+      if (Number(dulu.qty) !== Number(l.qty)) changes.push(`qty ${nama} ${dulu.qty} ${l.satuan} → ${l.qty} ${l.satuan}`);
+      if (Number(dulu.harga) !== Number(l.harga)) changes.push(`harga ${nama} ${rpJejak(dulu.harga)} → ${rpJejak(l.harga)}`);
+    }
+  }
+  for (const l of sisa.values()) changes.push(`hapus barang ${teksJejak(l.nama)} ${l.qty} ${l.satuan}`);
+  return changes;
+}
+
 export async function saveProduct(data: any) {
     const me = await requireStaff();
     assertAdmin(me);
@@ -1251,11 +1292,11 @@ export async function deleteProduct(data: any) {
       [data.id],
     );
     if (Number(used[0]?.n ?? 0) > 0) throw new Error("Barang sudah pernah ditransaksikan, tidak bisa dihapus.");
-    const gone = (await db.query<{ kode: string; nama: string }>(`select kode, nama from products where id = $1`, [data.id]))[0];
+    const gone = (await db.query<Record<string, unknown>>(`select * from products where id = $1`, [data.id]))[0];
     let stashId: number | null = null;
     if (gone) {
       const [snap] = await db.query<{ s: unknown }>(`select shop_snapshot_product($1) as s`, [data.id]);
-      stashId = await stashDeleted(me, "barang", gone.kode, gone.nama, snap?.s);
+      stashId = await stashDeleted(me, "barang", String(gone.kode), String(gone.nama), snap?.s);
     }
     try {
       await db.query(`delete from products where id = $1`, [data.id]);
@@ -1263,7 +1304,7 @@ export async function deleteProduct(data: any) {
       await dropStash(stashId);
       throw error;
     }
-    const auditId = await audit(me, gone ? `Hapus barang ${gone.kode} ${gone.nama}` : `Hapus barang #${data.id}`);
+    const auditId = await audit(me, gone ? `Hapus barang ${gone.kode} ${gone.nama}${rinci([`part number ${teksJejak(gone.part_number) || "-"}`, `stok toko ${Number(gone.stok)} ${teksJejak(gone.satuan)}`, `harga beli ${rpJejak(gone.harga_beli)}`, `harga jual ${rpJejak(gone.harga_jual)}`])}` : `Hapus barang #${data.id}`);
     await linkStash(stashId, auditId);
     return { ok: true };
   }
@@ -1395,6 +1436,7 @@ export async function savePartner(data: any) {
     const creatingCustomer = !data.id && tipe === "Pelanggan";
     if (!creatingCustomer) assertAdmin(me);
     const db = await sql();
+    const [lama] = data.id ? await db.query<Record<string, unknown>>(`select * from partners where id=$1`, [data.id]) : [];
     if (data.id) {
       await db.query(`update partners set nama=$2, tipe=$3, telp=$4, alamat=$5 where id=$1`, [
         data.id,
@@ -1411,6 +1453,14 @@ export async function savePartner(data: any) {
         data.alamat ?? "",
       ]);
     }
+    const changes: string[] = [];
+    if (lama) {
+      catatUbah(changes, "nama", lama.nama, data.nama);
+      catatUbah(changes, "jenis", lama.tipe, tipe);
+      catatUbah(changes, "telepon", lama.telp, data.telp);
+      catatUbah(changes, "alamat", lama.alamat, data.alamat);
+    }
+    await audit(me, `${data.id ? "Ubah" : "Tambah"} ${tipe.toLowerCase()} ${data.nama.trim()}${rinci(changes)}`);
     return { ok: true };
   }
 
@@ -1420,7 +1470,9 @@ export async function deletePartner(data: any) {
     const me = await requireStaff();
     assertAdmin(me);
     const db = await sql();
+    const [lama] = await db.query<Record<string, unknown>>(`select * from partners where id = $1`, [data.id]);
     await db.query(`delete from partners where id = $1`, [data.id]);
+    if (lama) await audit(me, `Hapus ${String(lama.tipe).toLowerCase()} ${lama.nama}${rinci([`telepon ${teksJejak(lama.telp) || "-"}`, `alamat ${teksJejak(lama.alamat) || "-"}`])}`);
     return { ok: true };
   }
 
@@ -1530,13 +1582,23 @@ export async function saveShopProfile(data: any) {
   const telepon = String(data.telepon ?? "").trim();
   const tagline = String(data.tagline ?? "").trim() || "INTEGRATED BUSINESS SYSTEM";
   const db = await sql();
+  const [lama] = await db.query<Record<string, unknown>>(`select nama, alamat, telepon, tagline, logo, icon from shop_profile where id = 1`);
   await db.query(
     `insert into shop_profile (id, nama, alamat, telepon, tagline, logo, icon)
      values (1, $1, $2, $3, $4, $5, $6)
      on conflict (id) do update set nama = excluded.nama, alamat = excluded.alamat, telepon = excluded.telepon, tagline = excluded.tagline, logo = excluded.logo, icon = excluded.icon`,
     [nama, alamat, telepon, tagline, logo, icon],
   );
-  await audit(me, `Ubah profil toko ${nama}`);
+  const changes: string[] = [];
+  if (lama) {
+    catatUbah(changes, "nama", lama.nama, nama);
+    catatUbah(changes, "alamat", lama.alamat, alamat);
+    catatUbah(changes, "telepon", lama.telepon, telepon);
+    catatUbah(changes, "tagline", lama.tagline, tagline);
+    if (String(lama.logo ?? "") !== String(logo ?? "")) changes.push("logo diganti");
+    if (String(lama.icon ?? "") !== String(icon ?? "")) changes.push("ikon diganti");
+  }
+  await audit(me, `Ubah profil toko ${nama}${rinci(changes)}`);
   return { ok: true, nama, alamat, telepon, tagline, logo, icon };
 }
 
@@ -1623,8 +1685,9 @@ export async function savePajak(data: any) {
     const items: Array<{ id: number; persentase: unknown; aktif?: boolean }> = Array.isArray(data.items) ? data.items : [];
     // Cek semua dulu supaya tidak ada yang tersimpan setengah-setengah kalau ada satu yang salah.
     const clean = items.map((item) => ({ id: Number(item.id), persen: cleanPersen(item.persentase), aktif: item.aktif }));
+    const changes: string[] = [];
     for (const item of clean) {
-      const [row] = await db.query<{ jenis: string }>(`select jenis from master_pajak where id = $1`, [item.id]);
+      const [row] = await db.query<{ jenis: string; persentase: number; aktif: boolean }>(`select jenis, persentase, aktif from master_pajak where id = $1`, [item.id]);
       if (!row) throw new Error("Jenis pajak tidak ditemukan. Muat ulang halaman.");
       const isLainnya = row.jenis.trim().toLowerCase() === "lainnya";
       if (isLainnya && item.aktif === false) throw new Error('Jenis "Lainnya" tidak boleh dinonaktifkan.');
@@ -1632,8 +1695,10 @@ export async function savePajak(data: any) {
         `update master_pajak set persentase = $2, aktif = coalesce($3::boolean, aktif) where id = $1`,
         [item.id, item.persen, isLainnya ? true : typeof item.aktif === "boolean" ? item.aktif : null],
       );
+      if (Number(row.persentase) !== Number(item.persen)) changes.push(`${teksJejak(row.jenis)} ${Number(row.persentase)}% → ${Number(item.persen)}%`);
+      if (!isLainnya && typeof item.aktif === "boolean" && item.aktif !== row.aktif) changes.push(`${teksJejak(row.jenis)} ${row.aktif ? "aktif → nonaktif" : "nonaktif → aktif"}`);
     }
-    await audit(me, "Ubah master pajak");
+    await audit(me, `Ubah master pajak${rinci(changes)}`);
     return { ok: true };
   }
 
@@ -1747,7 +1812,7 @@ export async function closeShift(data: any) {
       `update shifts set status='SELESAI', end_time=now(), kas_akhir=$2, counted_cash=$3, closed_by=$4 where id=$1 and status='AKTIF'`,
       [data.id, kasAkhir, counted, me.name],
     );
-    await audit(me, `Tutup shift ${data.id}`);
+    await audit(me, `Tutup shift ${data.id}${rinci([`kas sistem ${rpJejak(kasAkhir)}`, ...(counted == null ? [] : [`uang dihitung ${rpJejak(counted)}`, `selisih ${rpJejak(counted - kasAkhir)}`])])}`);
     return { kasAkhir, counted };
   }
 
@@ -1757,7 +1822,7 @@ export async function deleteClosedShift(data: any) {
   const me = await requireStaff();
   assertAdmin(me);
   const db = await sql();
-  const rows = await db.query<{ id: string; status: string }>(`select id, status from shifts where id = $1`, [data.id]);
+  const rows = await db.query<Record<string, unknown> & { id: string; status: string }>(`select * from shifts where id = $1`, [data.id]);
   const shift = rows[0];
   if (!shift) throw new Error("Shift tidak ditemukan.");
   if (shift.status === "AKTIF") throw new Error("Shift masih aktif. Tutup dulu, baru bisa dihapus.");
@@ -1769,7 +1834,7 @@ export async function deleteClosedShift(data: any) {
   // Baru hapus arsip shift
   await db.query(`delete from shifts where id = $1`, [data.id]);
 
-  await audit(me, `Hapus arsip shift ${data.id} beserta kas masuk/keluarnya`);
+  await audit(me, `Hapus arsip shift ${data.id} beserta kas masuk/keluarnya${rinci([`kasir ${teksJejak(shift.cashier_name)}`, `${teksJejak(shift.shift)} ${tglJejak(shift.start_time)}`, `kas awal ${rpJejak(shift.kas_awal)}`, `kas akhir ${rpJejak(shift.kas_akhir)}`])}`);
   return { ok: true };
 }
 
@@ -1880,7 +1945,8 @@ export async function payoffBon(data: any): Promise<any> {
         data.nomor,
         me.name,
       ]);
-      await audit(me, `Pelunasan ${data.nomor}`);
+      const lunas = (await potretNota(db, String(data.nomor))).head;
+      await audit(me, `Pelunasan ${data.nomor}${rinci(lunas ? [`pelanggan ${teksJejak(lunas.tujuan)}`, `total ${rpJejak(lunas.total)}`] : [])}`);
       return row?.shop_payoff;
     } catch (error) {
       throw new Error(cleanError(error));
@@ -1911,6 +1977,7 @@ export async function editSale(data: any): Promise<any> {
   const me = await requireStaff();
   assertAdmin(me);
   const db = await sql();
+  const sebelum = await potretNota(db, String(data.nomor ?? ""));
   try {
     // Pelanggan dikosongkan = "Umum" (SQL menganggap kosong sebagai "jangan diubah", jadi dikirim eksplisit).
     const tujuan = String(data.tujuan ?? "").trim() || "Umum";
@@ -1926,7 +1993,7 @@ export async function editSale(data: any): Promise<any> {
       JSON.stringify({ ...data, tujuan }),
     ]);
     await ubahTanggalNota(db, String(data.nomor ?? ""), tanggal);
-    await audit(me, `Ubah nota ${String(data.nomor ?? "")}`);
+    await audit(me, `Ubah nota ${String(data.nomor ?? "")}${rinci(bedaNota(sebelum, await potretNota(db, String(data.nomor ?? ""))))}`);
     return row?.shop_edit_sale;
   } catch (error) {
     throw new Error(cleanError(error));
@@ -1937,11 +2004,12 @@ export async function editBon(data: any): Promise<any> {
     const me = await requireStaff();
     assertAdmin(me);
     const db = await sql();
+  const sebelum = await potretNota(db, String(data.nomor ?? ""));
     try {
       const [row] = await db.query<{ shop_edit_bon: unknown }>(`select shop_edit_bon($1::jsonb) as shop_edit_bon`, [
         JSON.stringify(data),
       ]);
-      await audit(me, `Edit struk ${String(data.nomor ?? "")}`);
+      await audit(me, `Edit struk ${String(data.nomor ?? "")}${rinci(bedaNota(sebelum, await potretNota(db, String(data.nomor ?? ""))))}`);
       return row?.shop_edit_bon;
     } catch (error) {
       throw new Error(cleanError(error));
@@ -1954,11 +2022,12 @@ export async function editManualBon(data: any): Promise<any> {
   const me = await requireStaff();
   assertAdmin(me);
   const db = await sql();
+  const sebelum = await potretNota(db, String(data.nomor ?? ""));
   try {
     const [row] = await db.query<{ shop_edit_manual_bon: unknown }>(`select shop_edit_manual_bon($1::jsonb) as shop_edit_manual_bon`, [
       JSON.stringify(data),
     ]);
-    await audit(me, `Edit bon manual ${String(data.nomor ?? "")}`);
+    await audit(me, `Edit bon manual ${String(data.nomor ?? "")}${rinci(bedaNota(sebelum, await potretNota(db, String(data.nomor ?? ""))))}`);
     return row?.shop_edit_manual_bon;
   } catch (error) {
     throw new Error(cleanError(error));
@@ -1969,6 +2038,7 @@ export async function editManual(data: any) {
   const me = await requireStaff();
   assertAdmin(me);
   const db = await sql();
+  const sebelum = await potretNota(db, String(data.nomor ?? ""));
   try {
     const tanggal = tanggalBaru(data.tanggal);
     await db.query(`select shop_edit_manual($1::jsonb) as shop_edit_manual`, [
@@ -1990,7 +2060,7 @@ export async function editManual(data: any) {
       }),
     ]);
     await ubahTanggalNota(db, String(data.nomor ?? ""), tanggal);
-    await audit(me, `Ubah nota manual ${data.nomor}`);
+    await audit(me, `Ubah nota manual ${data.nomor}${rinci(bedaNota(sebelum, await potretNota(db, String(data.nomor ?? ""))))}`);
     return { ok: true, nomor: String(data.nomor) };
   } catch (error) {
     throw new Error(cleanError(error));
@@ -2002,8 +2072,9 @@ export async function deleteRetur(data: any) {
   assertAdmin(me);
   const db = await sql();
   try {
+    const [retur] = await db.query<{ r: Record<string, unknown> }>(`select to_jsonb(r) as r from returs r where r.id = $1`, [String(data.id ?? "")]);
     await db.query(`select shop_delete_retur($1)`, [String(data.id ?? "")]);
-    await audit(me, `Hapus retur ${data.id}`);
+    await audit(me, `Hapus retur ${data.id}${rinci(retur ? [`dari nota ${teksJejak(retur.r.parent_invoice)}`, `tanggal ${tglJejak(retur.r.tanggal)}`] : [])}`);
     return { ok: true };
   } catch (error) {
     throw new Error(cleanError(error));
@@ -2022,8 +2093,12 @@ export async function removeInvoice(data: any) {
         const [snap] = await db.query<{ s: unknown }>(`select shop_snapshot_invoice($1) as s`, [data.nomor]);
         stashId = await stashDeleted(me, "nota", String(data.nomor), String(data.nomor), snap?.s);
       }
+      const lama = await potretNota(db, String(data.nomor));
       await db.query(`select shop_delete_invoice($1)`, [data.nomor]);
-      const auditId = await audit(me, `Hapus nota ${data.nomor}`);
+      const isi = lama.head
+        ? [`tanggal ${tglJejak(lama.head.tanggal)}`, `pelanggan ${teksJejak(lama.head.tujuan)}`, `total ${rpJejak(lama.head.total)}`, ...lama.lines.map((l) => `barang ${teksJejak(l.nama)} ${l.qty} ${l.satuan} @${rpJejak(l.harga)}`)]
+        : [];
+      const auditId = await audit(me, `Hapus nota ${data.nomor}${rinci(isi)}`);
       await linkStash(stashId, auditId);
       return { ok: true };
     } catch (error) {
@@ -2327,13 +2402,17 @@ export async function deleteSupplierReceipt(data: any) {
   if (!Number.isInteger(id) || id <= 0) throw new Error('Penerimaan tidak ditemukan.');
   await assertFakturBelumDiretur(db, id);
   const info = await fakturInfo(db, id);
+  const lama = await potretFaktur(db, id);
   try {
     const [row] = await db.query<{ shop_delete_supplier_receipt: unknown }>(
       `select shop_delete_supplier_receipt($1::bigint) as shop_delete_supplier_receipt`,
       [id],
     );
     const result = row?.shop_delete_supplier_receipt as { invoiceNo?: string };
-    await audit(me, `Hapus barang masuk pemasok ${result?.invoiceNo ?? id}`);
+    const isi = lama.head
+      ? [`pemasok ${teksJejak(lama.head.pemasok)}`, `tanggal penerimaan ${tglJejak(lama.head.diterima)}`, `total ${rpJejak(lama.head.total_nilai)}`, ...lama.lines.map((l) => `barang ${teksJejak(l.nama)} ${l.qty} ${l.satuan} @${rpJejak(l.harga)}`)]
+      : [];
+    await audit(me, `Hapus barang masuk pemasok ${result?.invoiceNo ?? id}${rinci(isi)}`);
     await notifyFakturBerubah(db, me, id, info, 'dihapus');
     return { ok: true, id };
   } catch (error) {
@@ -2534,13 +2613,17 @@ export async function deleteSupplierReturn(data: any) {
   const db = await sql();
   const id = Number(data.id);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Retur tidak ditemukan.');
+  const [lama] = await db.query<Record<string, unknown>>(
+    `select p.nama as pemasok, r.returned_at, r.notes from supplier_returns r join partners p on p.id = r.supplier_id where r.id = $1`,
+    [id],
+  );
   try {
     const [row] = await db.query<{ shop_delete_supplier_return: unknown }>(
       `select shop_delete_supplier_return($1::jsonb) as shop_delete_supplier_return`,
       [JSON.stringify({ id, actor: me.username, createdBy: me.name })],
     );
     const result = row?.shop_delete_supplier_return as { returNo?: string };
-    await audit(me, `Hapus retur ke pemasok ${result?.returNo ?? id}`);
+    await audit(me, `Hapus retur ke pemasok ${result?.returNo ?? id}${rinci(lama ? [`pemasok ${teksJejak(lama.pemasok)}`, `tanggal ${tglJejak(lama.returned_at)}`, `catatan ${teksJejak(lama.notes) || "-"}`] : [])}`);
     return { ok: true, id };
   } catch (error) {
     throw new Error(cleanError(error));

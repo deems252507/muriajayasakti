@@ -139,12 +139,31 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
+// "nama "A" → "B"" atau "stok toko 10 → 8" dipecah jadi: label, isi lama, isi baru.
+function pecahPerubahan(text: string) {
+  const i = text.indexOf(" → ");
+  if (i < 0) return null;
+  const kiri = text.slice(0, i);
+  const baru = text.slice(i + 3);
+  const m =
+    kiri.match(/^(.*?) (?:"(.*)"|(\(kosong\)))$/) ??
+    kiri.match(/^(.*) (Rp-?[\d.,]+|-?\d+(?:\.\d+)?%|-?\d+(?: (?!→)[A-Za-z]+)?|aktif|nonaktif)$/);
+  if (!m) return null;
+  const bersih = (v: string) => v.replace(/^"(.*)"$/, "$1");
+  return { label: m[1], lama: m[2] ?? m[3] ?? "", baru: bersih(baru) };
+}
+
 function Change({ text }: { text: string }) {
-  const [from, to] = text.split(" → ");
-  if (to === undefined) return <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs">{text}</span>;
+  const p = pecahPerubahan(text);
+  if (!p) return <span className="block px-3 py-1.5 text-[13px] break-words">{text}</span>;
   return (
-    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs">
-      <span className="text-muted">{from}</span> <span className="text-muted">→</span> <b>{to}</b>
+    <span className="grid gap-x-3 gap-y-1 px-3 py-1.5 text-[13px] sm:grid-cols-[9rem_1fr]">
+      <span className="font-bold text-slate-700 first-letter:uppercase">{p.label}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-1.5 break-words">
+        <span className="rounded bg-red-50 px-1.5 text-red-700 line-through">{p.lama}</span>
+        <span aria-label="menjadi" className="text-muted">→</span>
+        <b className="rounded bg-emerald-50 px-1.5 text-emerald-800">{p.baru}</b>
+      </span>
     </span>
   );
 }
@@ -358,8 +377,9 @@ function JejakPage() {
                           ) : null}
                         </span>
                         {it.first.changes.length ? (
-                          <span className="mt-1 flex flex-wrap gap-1.5">
-                            {it.first.changes.map((c) => <Change key={c} text={c} />)}
+                          <span className="mt-1.5 block divide-y divide-line rounded-lg border border-line bg-white">
+                            {(isOpen ? it.first.changes : it.first.changes.slice(0, 5)).map((c, n) => <Change key={n} text={c} />)}
+                            {!isOpen && it.first.changes.length > 5 ? <span className="block px-3 py-1.5 text-xs font-bold text-blue-700">+{it.first.changes.length - 5} rincian lain, klik untuk melihat semua</span> : null}
                           </span>
                         ) : null}
                         <span className="mt-1 block text-xs text-muted">
