@@ -298,6 +298,7 @@ function PemasokPage() {
   const [supplierIds, setSupplierIds] = usePersistedState<number[]>("pemasok:supplierIds", []);
   const [start, setStart] = usePersistedState("pemasok:start", "");
   const [end, setEnd] = usePersistedState("pemasok:end", "");
+  const [basis, setBasis] = usePersistedState<"terima" | "faktur">("pemasok:basis", "terima");
   const [page, setPage] = usePersistedState("pemasok:page", 1);
   const [total, setTotal] = useState(0);
   const [perPage, setPerPage] = useState(15);
@@ -340,7 +341,7 @@ function PemasokPage() {
   const readOnly = me.role === "Owner";
 
   function load(nextPage = page) {
-    void listSupplierReceipts({ data: { q, supplierIds, start, end, page: nextPage } })
+    void listSupplierReceipts({ data: { q, supplierIds, start, end, basis, page: nextPage } })
       .then((res) => { setRows(res.items as SupplierReceipt[]); setTotal(res.total); setPerPage(res.perPage); setLoaded(true); })
       .catch((error: Error) => toast.error(error.message));
   }
@@ -349,7 +350,7 @@ function PemasokPage() {
     void listPartners().then((all) => setSuppliers(all.filter((row) => row.tipe === "Supplier"))).catch((error: Error) => toast.error(error.message));
   }, []);
 
-  useEffect(() => { if (persistReady) load(page); }, [persistReady, q, supplierIds, start, end, page]);
+  useEffect(() => { if (persistReady) load(page); }, [persistReady, q, supplierIds, start, end, basis, page]);
   // Dibuka dari Alokasi Faktur: ambil faktur itu lalu buka form ubah (hanya Admin), kemudian bersihkan ?edit dari alamat.
   useEffect(() => {
     if (!editParam) return;
@@ -444,6 +445,7 @@ function PemasokPage() {
 
   const [statusDaftar, setStatusDaftar] = usePersistedState<"semua" | "draf" | "tersimpan">("pemasok:status", "semua");
   const cari = q.trim().toLowerCase();
+  const tglDraf = (isi: { receivedAt: string; tanggalFaktur?: string }) => (basis === "faktur" ? isi.tanggalFaktur ?? "" : isi.receivedAt);
   const barisDraf = (statusDaftar === "tersimpan" || (statusDaftar === "semua" && page > 1) ? [] : drafList).map(({ id, isi, oleh }) => {
     const baris = isi.items as Draft[];
     return {
@@ -455,7 +457,7 @@ function PemasokPage() {
     };
   }).filter((d) => (!cari || [d.nomor, d.isi.invoiceNo, d.pemasok, ...d.baris.map((x) => x.product.nama)].join(" ").toLowerCase().includes(cari))
     && (!supplierIds.length || supplierIds.includes(Number(d.isi.supplierId)))
-    && (!start || d.isi.receivedAt >= start) && (!end || d.isi.receivedAt <= end));
+    && (!start || tglDraf(d.isi) >= start) && (!end || (!!tglDraf(d.isi) && tglDraf(d.isi) <= end)));
   const barisSimpan = statusDaftar === "draf" ? [] : rows;
   const cetakFakturDraf = (d: (typeof barisDraf)[number]) => {
     const isi = d.isi;
@@ -689,15 +691,19 @@ function PemasokPage() {
           </select>
           <SearchInput onClear={() => { setPage(1); setQ(""); }} wrapClassName="min-w-[13rem] flex-[1.4_1_13rem]" className={`${inputClass}`} placeholder="Cari invoice, supplier, atau barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
           <div className="min-w-[11rem] flex-1"><SupplierFilter suppliers={suppliers} value={supplierIds} onChange={(ids) => { setPage(1); setSupplierIds(ids); }} /></div>
-          <input className={inputClass} type="date" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
-          <input className={inputClass} type="date" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
+          <select className={inputClass} aria-label="Cari menurut tanggal" value={basis} onChange={(e) => { setPage(1); setBasis(e.target.value as typeof basis); }}>
+            <option value="terima">Menurut: Tanggal Penerimaan</option>
+            <option value="faktur">Menurut: Tanggal Faktur</option>
+          </select>
+          <input className={inputClass} aria-label="Dari tanggal" type="date" value={start} onChange={(e) => { setPage(1); setStart(e.target.value); }} />
+          <input className={inputClass} aria-label="Sampai tanggal" type="date" value={end} onChange={(e) => { setPage(1); setEnd(e.target.value); }} />
           <ExpandGroup align="start" className="flex-nowrap">
-            <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setStatusDaftar("semua"); setPage(1); }} />
+            <ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setSupplierIds([]); setStart(""); setEnd(""); setBasis("terima"); setStatusDaftar("semua"); setPage(1); }} />
             </ExpandGroup>
           <ExpandGroup align="start" className="flex-nowrap">
             <ExpandButton size="md" label="Cetak PDF" icon={<Printer />} onClick={() => {
-              void listSupplierReceipts({ data: { q, supplierIds, start, end, page: 1, all: true } }).then((res) => {
-                try { printSupplierReceiptReport(res.items as SupplierReceipt[], { start, end }); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }
+              void listSupplierReceipts({ data: { q, supplierIds, start, end, basis, page: 1, all: true } }).then((res) => {
+                try { printSupplierReceiptReport(res.items as SupplierReceipt[], { start, end, basis }); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }
               }).catch((error: Error) => toast.error(error.message));
             }} />
             </ExpandGroup>

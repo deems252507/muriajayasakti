@@ -895,7 +895,7 @@ export function printSupplierReceiptReport(rows: Array<{
   totalQty: number;
   totalValue: number;
   items: Array<{ nama: string; partNumber?: string; kodePajak?: string; kategori?: string; qty: number; satuan: string; qtyDasar: number; hargaBeli: number }>;
-}>, info?: { start?: string; end?: string }) {
+}>, info?: { start?: string; end?: string; basis?: "terima" | "faktur" }) {
   if (!rows.length) throw new Error("Tidak ada data barang masuk pemasok untuk dicetak.");
   const money = (value: unknown) => `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
   const period = `${info?.start || "Awal"} s/d ${info?.end || "Sekarang"}`;
@@ -909,7 +909,7 @@ export function printSupplierReceiptReport(rows: Array<{
   }).join("");
   openModernPrint(
     "Laporan Barang Masuk Pemasok",
-    `<div class="doc-title"><div><h2>Laporan Barang Masuk Pemasok</h2><p>Periode penerimaan: ${esc(period)}</p></div></div>
+    `<div class="doc-title"><div><h2>Laporan Barang Masuk Pemasok</h2><p>Periode ${info?.basis === "faktur" ? "tanggal faktur" : "penerimaan"}: ${esc(period)}</p></div></div>
     <div class="stats">
       <div><span>Total Invoice</span><b>${rows.length}</b></div>
       <div><span>Total Qty Dasar</span><b>${totalQty.toLocaleString("id-ID")}</b></div>

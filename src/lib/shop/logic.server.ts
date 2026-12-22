@@ -2295,13 +2295,15 @@ export async function listSupplierReceipts(data: any) {
     params.push(supplierIds);
     where.push(`r.supplier_id = any($${params.length}::bigint[])`);
   }
+  // Rentang tanggal: menurut Tanggal Penerimaan (bawaan) atau Tanggal Faktur di nota pemasok.
+  const menurutFaktur = data.basis === 'faktur';
   if (data.start) {
     params.push(String(data.start));
-    where.push(`r.received_at >= ($${params.length}::date::timestamp at time zone 'Asia/Makassar')`);
+    where.push(menurutFaktur ? `r.tanggal_faktur >= $${params.length}::date` : `r.received_at >= ($${params.length}::date::timestamp at time zone 'Asia/Makassar')`);
   }
   if (data.end) {
     params.push(String(data.end));
-    where.push(`r.received_at < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
+    where.push(menurutFaktur ? `r.tanggal_faktur <= $${params.length}::date` : `r.received_at < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
   }
   if (data.q) {
     const kataSql = kataClause(String(data.q), params, (n) => `(r.invoice_no ilike $${n} or p.nama ilike $${n} or exists (select 1 from supplier_receipt_lines lq join products pq on pq.id = lq.product_id where lq.receipt_id = r.id and (pq.nama ilike $${n} or pq.part_number ilike $${n})))`);
