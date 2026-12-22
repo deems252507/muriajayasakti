@@ -23,7 +23,7 @@ async function menunggu(): Promise<Menunggu[]> {
      order by i.sort, i.id`);
 }
 
-export async function cari(input: { q: string; kategori: string }) {
+export async function cari(input: { q: string; kategori: string[] }) {
   await priceListUser();
   const db = await getSql();
   const kategori = await db.query<{ k: string }>(`select distinct btrim(kategori) as k from products where btrim(kategori) <> '' order by 1`);
@@ -33,8 +33,8 @@ export async function cari(input: { q: string; kategori: string }) {
        exists(select 1 from price_list_item i where i.product_id = p.id) as sudah
      from products p
      where ($1 = '' or strpos(lower(p.nama || ' ' || p.part_number || ' ' || p.merek), $1) > 0)
-       and ($2 = '' or lower(btrim(p.kategori)) = lower($2))
-     order by lower(p.nama) limit 200`, [input.q.trim().toLowerCase(), input.kategori]);
+       and (cardinality($2::text[]) = 0 or lower(btrim(p.kategori)) = any($2::text[]))
+     order by lower(p.nama) limit 200`, [input.q.trim().toLowerCase(), input.kategori.map((k) => k.trim().toLowerCase())]);
   return { rows, kategori: kategori.map((r) => r.k) };
 }
 
@@ -94,6 +94,9 @@ export async function save(a: PriceAction) {
   } else if (a.type === "deleteItem") {
     const rows = await db.query<{ name: string }>(`delete from price_list_item where id=$1 returning name`, [a.id]);
     log = `Daftar Harga: hapus item ${rows[0]?.name ?? a.id}`;
+  } else if (a.type === "deleteItems") {
+    const rows = await db.query<{ name: string }>(`delete from price_list_item where id = any($1::int[]) returning name`, [a.ids]);
+    log = `Daftar Harga: hapus ${rows.length} item: ${rows.map((r) => r.name).join(", ").slice(0, 300)}`;
   } else if (a.type === "deleteCategory") {
     const used = await db.query(`select 1 from price_list_item where category_id=$1 limit 1`, [a.id]);
     if (used.length) throw new Error("Kategori masih berisi barang. Hapus atau pindahkan barangnya dulu.");
