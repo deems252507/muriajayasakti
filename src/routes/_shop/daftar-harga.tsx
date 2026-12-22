@@ -87,7 +87,7 @@ function DaftarHargaPage() {
         </div>
         {aktif ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <p className="mr-auto text-sm text-muted">Persen dus/satuan: {teksPersen(aktif.markupPct)}%. Tambahan eceran: {teksPersen(aktif.unitPct)}%.</p>
+            <p className="mr-auto text-sm text-muted">Persen dus (atau pcs): {teksPersen(aktif.markupPct)}%. Persen satuan: {teksPersen(aktif.unitPct)}%.</p>
             <button type="button" className={btn} aria-label="Geser kategori ke depan" disabled={busy || catIndex <= 0} onClick={() => pindah("category", catIds, aktif.id, catIndex - 1)}><ArrowUp className="size-4 -rotate-90" /></button>
             <button type="button" className={btn} aria-label="Geser kategori ke belakang" disabled={busy || catIndex >= catIds.length - 1} onClick={() => pindah("category", catIds, aktif.id, catIndex + 1)}><ArrowDown className="size-4 -rotate-90" /></button>
             <button type="button" className={btn} onClick={() => { setItem(null); setCat(aktif); }}><Pencil className="size-4" /> Ubah persen</button>
@@ -161,8 +161,8 @@ function CategoryForm({ awal, busy, onSave, onDelete, onClose }: { awal: PriceCa
     <Panel>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Nama kategori"><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="Aki" /></Field>
-        <Field label="Persen dus / satuan"><input className={inputClass} inputMode="decimal" value={m} onChange={(e) => setM(e.target.value)} /></Field>
-        <Field label="Tambahan eceran dari dus"><input className={inputClass} inputMode="decimal" value={u} onChange={(e) => setU(e.target.value)} /></Field>
+        <Field label="Persen dus (atau pcs)"><input className={inputClass} inputMode="decimal" value={m} onChange={(e) => setM(e.target.value)} /></Field>
+        <Field label="Persen satuan"><input className={inputClass} inputMode="decimal" value={u} onChange={(e) => setU(e.target.value)} /></Field>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <PrimaryButton disabled={busy} onClick={() => onSave({ id: awal.id, name, markupPct: angkaPersen(m) ?? 0, unitPct: angkaPersen(u) ?? 0 })}>Simpan kategori</PrimaryButton>
@@ -204,8 +204,8 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
         <Field label="Dijual"><select className={inputClass} value={f.jenis} onChange={(e) => set("jenis", e.target.value)}><option value="satuan">Satuan saja</option><option value="keduanya">Satuan dan dus</option><option value="dus">Dus / wadah saja</option></select></Field>
         {f.jenis === "keduanya" ? <Field label="Isi per dus"><input className={inputClass} inputMode="numeric" value={f.isi} onChange={(e) => set("isi", e.target.value)} /></Field> : null}
         {money("base", f.jenis === "satuan" ? "Harga dasar per buah" : "Harga dasar per dus")}
-        <Field label="Persen khusus barang ini"><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.m} onChange={(e) => set("m", e.target.value)} /></Field>
-        {f.jenis === "keduanya" ? <Field label="Tambahan eceran khusus"><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.u} onChange={(e) => set("u", e.target.value)} /></Field> : null}
+        <Field label={f.jenis === "satuan" ? "Persen satuan" : "Persen dus"}><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.m} onChange={(e) => set("m", e.target.value)} /></Field>
+        {f.jenis === "keduanya" ? <Field label="Persen satuan"><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.u} onChange={(e) => set("u", e.target.value)} /></Field> : null}
         {f.jenis !== "dus" ? money("mu", "Harga satuan manual", "Kosong = otomatis") : null}
         {f.jenis !== "satuan" ? money("mp", "Harga dus manual", "Kosong = otomatis") : null}
       </div>
