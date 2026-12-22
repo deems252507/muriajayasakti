@@ -157,13 +157,29 @@ function Change({ text }: { text: string }) {
   const p = pecahPerubahan(text);
   if (!p) return <span className="block px-3 py-1.5 text-[13px] break-words">{text}</span>;
   return (
-    <span className="grid gap-x-3 gap-y-1 px-3 py-1.5 text-[13px] sm:grid-cols-[9rem_1fr]">
+    <span className={`${KOLOM} gap-y-1 px-3 py-1.5 text-[13px]`}>
       <span className="font-bold text-slate-700 first-letter:uppercase">{p.label}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-1.5 break-words">
-        <span className="rounded bg-red-50 px-1.5 text-red-700 line-through">{p.lama}</span>
-        <span aria-label="menjadi" className="text-muted">→</span>
-        <b className="rounded bg-emerald-50 px-1.5 text-emerald-800">{p.baru}</b>
+      <span className="flex min-w-0 gap-2">
+        <span className="w-14 shrink-0 py-1 text-xs text-muted sm:sr-only">Sebelum</span>
+        <span className="min-w-0 flex-1 rounded-md bg-slate-100 px-2 py-1 text-slate-700 [overflow-wrap:anywhere]">{p.lama}</span>
       </span>
+      <span className="flex min-w-0 gap-2">
+        <span className="w-14 shrink-0 py-1 text-xs text-muted sm:sr-only">Sesudah</span>
+        <b className="min-w-0 flex-1 rounded-md bg-emerald-50 px-2 py-1 text-emerald-800 [overflow-wrap:anywhere]">{p.baru}</b>
+      </span>
+    </span>
+  );
+}
+
+// Judul kolom cukup sekali per kartu; di HP labelnya menempel di tiap nilai.
+const KOLOM = "grid gap-x-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]";
+
+function JudulKolom() {
+  return (
+    <span aria-hidden="true" className={"hidden gap-x-3 px-3 py-1 text-xs font-bold text-muted sm:grid sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]"}>
+      <span />
+      <span className="px-2">Sebelum</span>
+      <span className="px-2">Sesudah</span>
     </span>
   );
 }
@@ -378,6 +394,7 @@ function JejakPage() {
                         </span>
                         {it.first.changes.length ? (
                           <span className="mt-1.5 block divide-y divide-line rounded-lg border border-line bg-white">
+                            {it.first.changes.some((c) => pecahPerubahan(c)) ? <JudulKolom /> : null}
                             {(isOpen ? it.first.changes : it.first.changes.slice(0, 5)).map((c, n) => <Change key={n} text={c} />)}
                             {!isOpen && it.first.changes.length > 5 ? <span className="block px-3 py-1.5 text-xs font-bold text-blue-700">+{it.first.changes.length - 5} rincian lain, klik untuk melihat semua</span> : null}
                           </span>
