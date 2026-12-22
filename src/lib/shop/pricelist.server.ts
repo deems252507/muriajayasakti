@@ -130,7 +130,7 @@ export async function save(a: PriceAction) {
       if (a.approve && now.linkMode === "modal") {
         await db.query(`update price_list_item set base_price=$1, base_unit=null, manual_unit=null, manual_pack=null where id=$2`, [uang(now.unit * Math.max(now.perPack, 1)), now.id]);
       } else if (a.approve) {
-        await db.query(`update price_list_item set manual_unit=$1, manual_pack=$2 where id=$3`, [uang(now.unit), now.perPack ? uang(now.pack || null) : null, now.id]);
+        await db.query(`update price_list_item set manual_unit=$1, manual_pack=coalesce($2::int, manual_pack) where id=$3`, [uang(now.unit), now.perPack ? uang(now.pack || null) : null, now.id]);
       }
       await db.query(`update price_list_item set seen_unit=$1, seen_pack=$2 where id=$3`, [now.unit, now.pack, now.id]);
       await priceListAudit(me, `Daftar Harga: ${a.approve ? "setujui" : "tolak"} harga ${now.name} (${now.oldUnit} -> ${now.unit})`);
