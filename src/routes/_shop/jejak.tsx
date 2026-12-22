@@ -8,7 +8,9 @@ import { inputClass, Panel } from "@/components/shop/shell";
 import { PageBar, usePaged } from "@/components/shop/page-bar";
 import { toast } from "sonner";
 import { confirmDialog } from "@/lib/confirm";
-import { listAudit, restoreDeleted } from "@/lib/shop/api";
+import { getAuditProducts, listAudit, restoreDeleted } from "@/lib/shop/api";
+import { ProductDetailModal } from "@/components/shop/product-detail";
+import type { Product } from "@/lib/shop/types";
 
 export const Route = createFileRoute("/_shop/jejak")({ component: JejakPage });
 
@@ -201,6 +203,23 @@ function JejakPage() {
   const [all, setAll] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState<string>("");
+  const [detail, setDetail] = useState<Product | null>(null);
+  const [pilihan, setPilihan] = useState<Product[]>([]);
+  const [mencari, setMencari] = useState("");
+
+  async function lihatBarang(id: string) {
+    setMencari(id);
+    try {
+      const items = (await getAuditProducts({ data: { auditId: Number(id) } })) as Product[];
+      if (items.length === 1) setDetail(items[0]);
+      else if (items.length > 1) setPilihan(items);
+      else toast.error("Barang tidak ditemukan. Mungkin sudah dihapus atau namanya sudah diubah lagi.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal mengambil data barang.");
+    } finally {
+      setMencari("");
+    }
+  }
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q), 300);
@@ -421,6 +440,18 @@ function JejakPage() {
                             <dd>{it.all.map((x) => timeOnly(x.ts)).join(", ")}</dd>
                           </>
                         ) : null}
+                        {/^(Ubah barang (?!masuk )|Tambah barang (?!ke ))/.test(it.first.action) ? (
+                          <dd className="col-span-2 mt-1">
+                            <button
+                              type="button"
+                              disabled={mencari === id}
+                              onClick={() => void lihatBarang(id)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+                            >
+                              <Package size={14} /> {mencari === id ? "Mengambil..." : "Lihat barang"}
+                            </button>
+                          </dd>
+                        ) : null}
                         {it.all.some((x) => x.trash_id) ? (
                           <>
                             <dt className="text-muted">Pemulihan</dt>
@@ -456,6 +487,21 @@ function JejakPage() {
 
         {filtered.length > 0 ? <PageBar page={paged.page} total={paged.total} perPage={paged.perPage} unit="aktivitas" onPage={paged.setPage} /> : null}
       </div>
+
+      {pilihan.length ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" onClick={() => setPilihan([])}>
+          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl bg-panel p-4" onClick={(e) => e.stopPropagation()}>
+            <p className="mb-2 text-sm font-extrabold">Ada {pilihan.length} barang dengan nama ini, pilih salah satu</p>
+            {pilihan.map((p) => (
+              <button key={p.id} type="button" onClick={() => { setPilihan([]); setDetail(p); }} className="mb-2 block w-full rounded-xl border border-line px-3 py-2 text-left hover:bg-slate-50">
+                <b className="block text-sm">{p.nama}</b>
+                <span className="block text-xs text-slate-600">{p.partNumber || "-"} · {p.merek || "-"} · stok {p.stok} {p.satuan}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {detail ? <ProductDetailModal item={detail} onClose={() => setDetail(null)} showHargaBeli={me.role === "Admin"} /> : null}
     </Panel>
   );
 }

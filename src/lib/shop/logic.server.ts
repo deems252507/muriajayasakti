@@ -323,11 +323,11 @@ function assertNotOwner(me: Staff) {
   if (me.role === "Owner") throw new Error("Owner hanya dapat melihat laporan, tidak dapat menyimpan atau menghapus.");
 }
 
-async function audit(me: Staff, action: string): Promise<number | null> {
+async function audit(me: Staff, action: string, productId: number | null = null): Promise<number | null> {
   const db = await sql();
   const rows = await db.query<{ id: number }>(
-    `insert into audit_log (username, name, action) values ($1, $2, $3) returning id`,
-    [me.username, me.name, action],
+    `insert into audit_log (username, name, action, product_id) values ($1, $2, $3, $4) returning id`,
+    [me.username, me.name, action, productId],
   );
   return rows?.[0]?.id ?? null;
 }
@@ -1248,15 +1248,15 @@ export async function saveProduct(data: any) {
         catatUbah(changes, "kode pajak", before.kode_pajak, kodePajak);
         catatUbah(changes, "keterangan", before.keterangan, data.keterangan);
       }
-      await audit(me, `Ubah barang ${data.nama.trim()}${changes.length ? ` — ${changes.join("; ")}` : ""}`);
+      await audit(me, `Ubah barang ${data.nama.trim()}${changes.length ? ` — ${changes.join("; ")}` : ""}`, Number(data.id));
       return { ok: true };
     }
     const kode = await nextKode(db);
-    await db.query(
+    const [baru] = await db.query<{ id: number }>(
       `insert into products (
          kode, part_number, part_numbers_alt, nama, kategori, merek, satuan, stok_min, stok,
          harga_beli, harga_jual, satuan_alt, isi_satuan_alt, harga_jual_alt, pajak_status, kode_pajak, keterangan
-       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning id`,
       [
         kode,
         data.partNumber ?? "",
@@ -1277,7 +1277,7 @@ export async function saveProduct(data: any) {
         data.keterangan ?? "",
       ],
     );
-    await audit(me, `Tambah barang ${kode} ${data.nama.trim()}`);
+    await audit(me, `Tambah barang ${kode} ${data.nama.trim()}`, baru ? Number(baru.id) : null);
     return { ok: true, kode };
   }
 
@@ -7918,4 +7918,41 @@ export async function saveLoginBg(data: { laptop: string | null; hp: string | nu
   );
   await audit(me, laptop || hp ? "Ganti foto latar login (laptop/HP)" : "Kembalikan foto latar login bawaan");
   return { ok: true };
+}
+
+/**
+ * Data barang saat ini untuk satu baris Riwayat Aktivitas (hanya dipanggil saat "Lihat barang" ditekan).
+ * Riwayat baru memakai product_id; riwayat lama dicocokkan lewat kode (Tambah) atau nama (Ubah).
+ */
+export async function getAuditProducts(data: { auditId: number }) {
+  const me = await requireStaff();
+  if (me.role === "Kasir") throw new Error("Kasir tidak dapat membuka jejak aktivitas.");
+  const db = await sql();
+  const [log] = await db.query<{ action: string; product_id: number | null }>(
+    `select action, product_id from audit_log where id = $1`,
+    [data.auditId],
+  );
+  if (!log) return [];
+  const select = `select products.*, (select g.stok from gudang_items g where g.product_id = products.id) as stok_gudang from products`;
+  let where = "";
+  let param: unknown = null;
+  if (log.product_id) {
+    where = "id = $1";
+    param = log.product_id;
+  } else {
+    const tambah = log.action.match(/^Tambah barang (\S+) /);
+    const ubah = log.action.match(/^Ubah barang (.+?)(?: — |$)/);
+    if (tambah) {
+      where = "kode = $1";
+      param = tambah[1];
+    } else if (ubah) {
+      where = "lower(btrim(nama)) = lower(btrim($1))";
+      param = ubah[1];
+    } else return [];
+  }
+  const rows = await db.query(`${select} where ${where} order by lower(merek), lower(part_number) limit 20`, [param]);
+  return rows.map((row) => {
+    const item = mapProduct(row as Record<string, unknown>);
+    return me.role === "Staf" ? { ...item, hargaBeli: 0 } : item;
+  });
 }

@@ -673,6 +673,13 @@ export const listAudit = createServerFn({ method: "GET" })
     return run(data);
   });
 
+export const getAuditProducts = createServerFn({ method: "GET" })
+  .validator((input: { auditId: number }) => ({ auditId: Number(input?.auditId) }))
+  .handler(async ({ data }) => {
+    const { getAuditProducts: run } = await import("./logic.server");
+    return run(data);
+  });
+
 export const listStaff = createServerFn({ method: "GET" })
   .handler(async () => {
     const { listStaff: run } = await import("./logic.server");
