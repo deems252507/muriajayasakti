@@ -10,6 +10,7 @@ export type Staff = {
   mustChange?: boolean;
   /** Hanya Admin tertentu (Admin 1) yang boleh menambah dan mengatur akun lain. */
   canManageStaff?: boolean;
+  canPriceList?: boolean;
   /** Boleh menambah barang/stok gudang dan mengambil barang dari gudang (Admin selalu; Kasir/Staf bila dipilih Admin). */
   canGudang?: boolean;
   /** Catatan Admin 1 saat akses akun dihentikan (hanya terisi di daftar akun Admin 1). */

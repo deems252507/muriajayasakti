@@ -356,10 +356,28 @@ async function linkStash(id: number | null, auditId: number | null) {
   await db.query(`update deleted_records set audit_id = $2 where id = $1`, [id, auditId]).catch(() => undefined);
 }
 
+/** Daftar Harga: Admin 1 selalu boleh, Admin lain hanya bila diizinkan Admin 1. */
+async function bolehDaftarHarga(me: Staff) {
+  if (me.role !== "Admin") return false;
+  if (me.canManageStaff) return true;
+  const db = await sql();
+  return (await db.query(`select 1 from price_list_access where username = $1`, [me.username])).length > 0;
+}
+
+export async function priceListUser() {
+  const me = await requireStaff();
+  if (!(await bolehDaftarHarga(me))) throw new Error("Anda belum diberi izin Daftar Harga oleh Admin 1.");
+  return me;
+}
+
+export async function priceListAudit(me: Staff, action: string) {
+  await audit(me, action);
+}
+
 export async function getMe() {
   // Satu-satunya pemanggil yang membawa foto: dipakai tampilan (avatar, dialog profil, Pengaturan).
   const me = await readStaff(true);
-  if (me) return me;
+  if (me) return { ...me, canPriceList: await bolehDaftarHarga(me) };
   // Akun yang sedang dihentikan Admin 1 tetap dikenali (hanya untuk tampilan) supaya layarnya tidak dilempar ke halaman login,
   // melainkan tetap di tempat dan tertutup kotak keterangan. Fungsi server lain tetap menolaknya (readStaff hanya menerima akun Aktif).
   const token = getCookie(COOKIE);

@@ -17,6 +17,9 @@ export const Route = createFileRoute("/_shop")({
       const allowed = ["/barang", "/gudang", "/chat", "/pengaturan", ...(me.canGudang ? ["/alokasi"] : [])];
       if (!allowed.includes(path)) throw redirect({ to: "/barang" });
     }
+    if (location.pathname.replace(/\/+$/, "") === "/daftar-harga" && !("canPriceList" in me && me.canPriceList)) {
+      throw redirect({ to: "/dashboard" });
+    }
     // Pengaturan sistem dan password hanya untuk Admin 1. Staf, Admin lain, dan Owner hanya mendapat halaman Nama dan Foto Akun. Kasir tidak.
     if (me.role === "Kasir" && (location.pathname.replace(/\/+$/, "") || "/") === "/pengaturan") {
       throw redirect({ to: me.role === "Kasir" ? "/kasir" : "/dashboard" });

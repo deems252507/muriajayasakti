@@ -1,0 +1,220 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { ArrowDown, ArrowUp, Pencil, Plus, Printer, Trash2 } from "lucide-react";
+import { inputClass, Panel, Field, PrimaryButton } from "@/components/shop/shell";
+import { loadPriceList, savePriceList, type PriceAction } from "@/lib/shop/pricelist";
+import { hitungHarga, type PriceCategory, type PriceItem } from "@/lib/shop/pricelist-calc";
+import { openPrint } from "@/lib/shop/print";
+import { digits, grouped, rupiah } from "@/lib/shop/format";
+
+export const Route = createFileRoute("/_shop/daftar-harga")({ component: DaftarHargaPage });
+
+type Data = Awaited<ReturnType<typeof loadPriceList>>;
+const btn = "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-line px-3 text-sm font-bold disabled:opacity-30";
+const harga = (v: number | null) => (v === null ? "-" : rupiah(v));
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const angkaPersen = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
+const teksPersen = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
+const teksUang = (v: number | null) => (v === null ? "" : grouped(v));
+const uang = (s: string) => (s.trim() === "" ? null : digits(s));
+
+/** Kolom harga yang tampil mengikuti isi kategori: barang pcs saja tidak memunculkan kolom dus. */
+function kolom(items: PriceItem[]) {
+  const adaDus = items.some((i) => i.perPack > 0);
+  return { adaDus, adaSatuan: !adaDus || items.some((i) => i.perPack !== 1) };
+}
+
+function cetak(cats: PriceCategory[], items: PriceItem[]) {
+  const inner = cats.map((cat) => {
+    const isiKategori = items.filter((i) => i.categoryId === cat.id);
+    const { adaSatuan, adaDus } = kolom(isiKategori);
+    const rows = isiKategori.map((i, n) => {
+      const h = hitungHarga(i, cat);
+      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="r">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="r">${harga(h.pack)}</td>` : ""}</tr>`;
+    });
+    if (!rows.length) return "";
+    return `<h3>DAFTAR HARGA ${esc(cat.name.toUpperCase())}</h3><table><thead><tr><th class="c">No</th><th>Nama item</th><th class="c">Kemasan</th>${adaSatuan ? `<th class="r">${adaDus ? "Harga satuan" : "Harga"}</th>` : ""}${adaDus ? `<th class="r">Harga per dus</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+  }).join("");
+  if (!inner) return void toast.error("Belum ada barang untuk dicetak.");
+  openPrint(cats.length === 1 ? `Daftar Harga ${cats[0].name}` : "Daftar Harga", `<style>table td{padding:4px 9px}</style>${inner}`);
+}
+
+function DaftarHargaPage() {
+  const [data, setData] = useState<Data | null>(null);
+  const [gagal, setGagal] = useState("");
+  const [catId, setCatId] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [item, setItem] = useState<PriceItem | null>(null);
+  const [cat, setCat] = useState<PriceCategory | null>(null);
+  const [drag, setDrag] = useState(0);
+
+  const muat = () => loadPriceList().then((d) => { setData(d); setGagal(""); }).catch((e: Error) => setGagal(e.message));
+  useEffect(() => { void muat(); }, []);
+
+  async function kirim(a: PriceAction) {
+    setBusy(true);
+    try { await savePriceList({ data: a }); await muat(); return true; }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Gagal menyimpan."); return false; }
+    finally { setBusy(false); }
+  }
+
+  if (!data) return <Panel>{gagal || "Memuat daftar harga..."}</Panel>;
+  const aktif = data.categories.find((c) => c.id === catId) ?? data.categories[0];
+  const list = aktif ? data.items.filter((i) => i.categoryId === aktif.id) : [];
+  const { adaSatuan, adaDus } = kolom(list);
+  const catIndex = data.categories.findIndex((c) => c.id === aktif?.id);
+
+  function pindah(table: "item" | "category", ids: number[], id: number, ke: number) {
+    const from = ids.indexOf(id);
+    const to = Math.max(0, Math.min(ids.length - 1, ke));
+    if (from < 0 || from === to) return;
+    const next = [...ids];
+    next.splice(to, 0, ...next.splice(from, 1));
+    void kirim({ type: "order", table, ids: next });
+  }
+  const itemIds = list.map((i) => i.id);
+  const catIds = data.categories.map((c) => c.id);
+
+  return (
+    <div className="space-y-4">
+      <Panel>
+        <div className="flex flex-wrap items-center gap-2">
+          {data.categories.map((c) => (
+            <button key={c.id} type="button" className={`${btn} ${c.id === aktif?.id ? "bg-slate-900 text-white" : ""}`} onClick={() => { setCatId(c.id); setItem(null); setCat(null); }}>{c.name}</button>
+          ))}
+          <button type="button" className={btn} onClick={() => { setItem(null); setCat({ id: 0, name: "", markupPct: 1, unitPct: 3 }); }}><Plus className="size-4" /> Kategori</button>
+        </div>
+        {aktif ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <p className="mr-auto text-sm text-muted">Persen dus/satuan: {teksPersen(aktif.markupPct)}%. Tambahan eceran: {teksPersen(aktif.unitPct)}%.</p>
+            <button type="button" className={btn} aria-label="Geser kategori ke depan" disabled={busy || catIndex <= 0} onClick={() => pindah("category", catIds, aktif.id, catIndex - 1)}><ArrowUp className="size-4 -rotate-90" /></button>
+            <button type="button" className={btn} aria-label="Geser kategori ke belakang" disabled={busy || catIndex >= catIds.length - 1} onClick={() => pindah("category", catIds, aktif.id, catIndex + 1)}><ArrowDown className="size-4 -rotate-90" /></button>
+            <button type="button" className={btn} onClick={() => { setItem(null); setCat(aktif); }}><Pencil className="size-4" /> Ubah persen</button>
+            <button type="button" className={btn} onClick={() => cetak([aktif], data.items)}><Printer className="size-4" /> Cetak {aktif.name}</button>
+            <button type="button" className={btn} onClick={() => cetak(data.categories, data.items)}><Printer className="size-4" /> Cetak semua</button>
+            <button type="button" className={`${btn} bg-slate-900 text-white`} onClick={() => { setCat(null); setItem({ id: 0, categoryId: aktif.id, name: "", packaging: "", perPack: 0, basePrice: 0, markupPct: null, unitPct: null, manualUnit: null, manualPack: null }); }}><Plus className="size-4" /> Tambah barang</button>
+          </div>
+        ) : null}
+      </Panel>
+
+      {cat ? <CategoryForm key={cat.id} awal={cat} busy={busy} onClose={() => setCat(null)}
+        onSave={async (c) => { if (await kirim({ type: "category", category: c })) setCat(null); }}
+        onDelete={async () => { if (window.confirm(`Hapus kategori ${cat.name}?`) && (await kirim({ type: "deleteCategory", id: cat.id }))) setCat(null); }} /> : null}
+      {item && aktif ? <ItemForm key={item.id} awal={item} categories={data.categories} busy={busy} onClose={() => setItem(null)}
+        onSave={async (i) => { if (await kirim({ type: "item", item: i })) setItem(null); }} /> : null}
+
+      <Panel>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead><tr className="border-b border-line text-left"><th className="p-2">No</th><th className="p-2">Nama item</th><th className="p-2">Kemasan</th>{adaSatuan ? <th className="p-2 text-right">{adaDus ? "Harga satuan" : "Harga"}</th> : null}{adaDus ? <th className="p-2 text-right">Harga per dus</th> : null}<th className="p-2 text-right">Harga dasar</th><th className="p-2">Urutan dan ubah</th></tr></thead>
+            <tbody>
+              {aktif && list.map((i, n) => {
+                const h = hitungHarga(i, aktif);
+                return (
+                  <tr key={i.id} draggable={!busy} onDragStart={() => setDrag(i.id)} onDragOver={(e) => e.preventDefault()} onDrop={() => pindah("item", itemIds, drag, n)} className="border-b border-line">
+                    <td className="p-2"><input key={`${i.id}-${n}`} className="h-9 w-14 rounded-lg border border-line text-center" inputMode="numeric" aria-label={`Nomor urut ${i.name}`} defaultValue={n + 1} disabled={busy}
+                      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                      onBlur={(e) => { const ke = digits(e.target.value); if (ke) pindah("item", itemIds, i.id, ke - 1); e.target.value = String(n + 1); }} /></td>
+                    <td className="p-2 font-bold">{i.name}</td>
+                    <td className="p-2">{i.packaging}</td>
+                    {adaSatuan ? <td className="p-2 text-right">{harga(h.unit)}{i.manualUnit !== null && h.unit !== null ? <span className="block text-[11px] text-amber-700">manual</span> : null}</td> : null}
+                    {adaDus ? <td className="p-2 text-right">{harga(h.pack)}{i.manualPack !== null && h.pack !== null ? <span className="block text-[11px] text-amber-700">manual</span> : null}</td> : null}
+                    <td className="p-2 text-right text-muted">{i.basePrice ? rupiah(i.basePrice) : "-"}</td>
+                    <td className="p-2"><div className="flex gap-1">
+                      <button type="button" className={btn} aria-label={`Naikkan ${i.name}`} disabled={busy || n === 0} onClick={() => pindah("item", itemIds, i.id, n - 1)}><ArrowUp className="size-4" /></button>
+                      <button type="button" className={btn} aria-label={`Turunkan ${i.name}`} disabled={busy || n === list.length - 1} onClick={() => pindah("item", itemIds, i.id, n + 1)}><ArrowDown className="size-4" /></button>
+                      <button type="button" className={btn} aria-label={`Ubah ${i.name}`} onClick={() => { setCat(null); setItem(i); window.scrollTo({ top: 0 }); }}><Pencil className="size-4" /></button>
+                      <button type="button" className={btn} aria-label={`Hapus ${i.name}`} disabled={busy} onClick={() => { if (window.confirm(`Hapus ${i.name}?`)) void kirim({ type: "deleteItem", id: i.id }); }}><Trash2 className="size-4" /></button>
+                    </div></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {!list.length ? <p className="p-4 text-center text-sm text-muted">Belum ada barang. Tekan Tambah barang untuk mengisi.</p> : null}
+      </Panel>
+
+      {data.isAdmin1 ? (
+        <Panel>
+          <h2 className="font-bold">Izin untuk admin lain</h2>
+          <p className="text-sm text-muted">Admin yang dicentang bisa membuka, mengubah, dan mencetak Daftar Harga.</p>
+          {data.admins.map((a) => (
+            <label key={a.username} className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5" checked={a.allowed} disabled={busy} onChange={(e) => void kirim({ type: "access", username: a.username, allowed: e.target.checked })} />
+              {a.name} ({a.username})
+            </label>
+          ))}
+          {!data.admins.length ? <p className="mt-2 text-sm">Belum ada akun Admin lain.</p> : null}
+        </Panel>
+      ) : null}
+    </div>
+  );
+}
+
+function CategoryForm({ awal, busy, onSave, onDelete, onClose }: { awal: PriceCategory; busy: boolean; onSave: (c: PriceCategory) => void; onDelete: () => void; onClose: () => void }) {
+  const [name, setName] = useState(awal.name);
+  const [m, setM] = useState(teksPersen(awal.markupPct));
+  const [u, setU] = useState(teksPersen(awal.unitPct));
+  return (
+    <Panel>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Nama kategori"><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="Aki" /></Field>
+        <Field label="Persen dus / satuan"><input className={inputClass} inputMode="decimal" value={m} onChange={(e) => setM(e.target.value)} /></Field>
+        <Field label="Tambahan eceran dari dus"><input className={inputClass} inputMode="decimal" value={u} onChange={(e) => setU(e.target.value)} /></Field>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <PrimaryButton disabled={busy} onClick={() => onSave({ id: awal.id, name, markupPct: angkaPersen(m) ?? 0, unitPct: angkaPersen(u) ?? 0 })}>Simpan kategori</PrimaryButton>
+        <button type="button" className={btn} onClick={onClose}>Batal</button>
+        {awal.id ? <button type="button" className={btn} disabled={busy} onClick={onDelete}><Trash2 className="size-4" /> Hapus kategori</button> : null}
+      </div>
+    </Panel>
+  );
+}
+
+function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem; categories: PriceCategory[]; busy: boolean; onSave: (i: PriceItem) => void; onClose: () => void }) {
+  const [f, setF] = useState({
+    categoryId: awal.categoryId, name: awal.name, packaging: awal.packaging,
+    jenis: awal.perPack === 0 ? "satuan" : awal.perPack === 1 ? "dus" : "keduanya",
+    isi: awal.perPack > 1 ? String(awal.perPack) : "", base: awal.basePrice ? grouped(awal.basePrice) : "",
+    m: teksPersen(awal.markupPct), u: teksPersen(awal.unitPct), mu: teksUang(awal.manualUnit), mp: teksUang(awal.manualPack),
+  });
+  const set = (k: keyof typeof f, v: string | number) => setF((p) => ({ ...p, [k]: v }));
+  const hasil: PriceItem = {
+    id: awal.id, categoryId: f.categoryId, name: f.name, packaging: f.packaging,
+    perPack: f.jenis === "satuan" ? 0 : f.jenis === "dus" ? 1 : digits(f.isi),
+    basePrice: digits(f.base), markupPct: angkaPersen(f.m), unitPct: angkaPersen(f.u), manualUnit: uang(f.mu), manualPack: uang(f.mp),
+  };
+  const isiSalah = f.jenis === "keduanya" && digits(f.isi) < 2;
+  const h = hitungHarga(hasil, categories.find((c) => c.id === f.categoryId) ?? categories[0]);
+  const money = (k: "base" | "mu" | "mp", label: string, hint = "") => (
+    <Field label={label}><input className={inputClass} inputMode="numeric" placeholder={hint} value={f[k]} onChange={(e) => set(k, e.target.value ? grouped(digits(e.target.value)) : "")} /></Field>
+  );
+  return (
+    <Panel>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Nama item"><input className={inputClass} value={f.name} onChange={(e) => set("name", e.target.value)} /></Field>
+        <Field label="Kemasan"><input className={inputClass} value={f.packaging} placeholder="6X1L" onChange={(e) => {
+          const v = e.target.value;
+          const isi = /^\s*(\d+)\s*x/i.exec(v)?.[1];
+          setF((p) => ({ ...p, packaging: v, ...(isi && Number(isi) > 1 ? { isi, jenis: "keduanya" } : {}) }));
+        }} /></Field>
+        <Field label="Kategori"><select className={inputClass} value={f.categoryId} onChange={(e) => set("categoryId", Number(e.target.value))}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        <Field label="Dijual"><select className={inputClass} value={f.jenis} onChange={(e) => set("jenis", e.target.value)}><option value="satuan">Satuan saja</option><option value="keduanya">Satuan dan dus</option><option value="dus">Dus / wadah saja</option></select></Field>
+        {f.jenis === "keduanya" ? <Field label="Isi per dus"><input className={inputClass} inputMode="numeric" value={f.isi} onChange={(e) => set("isi", e.target.value)} /></Field> : null}
+        {money("base", f.jenis === "satuan" ? "Harga dasar per buah" : "Harga dasar per dus")}
+        <Field label="Persen khusus barang ini"><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.m} onChange={(e) => set("m", e.target.value)} /></Field>
+        {f.jenis === "keduanya" ? <Field label="Tambahan eceran khusus"><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.u} onChange={(e) => set("u", e.target.value)} /></Field> : null}
+        {f.jenis !== "dus" ? money("mu", "Harga satuan manual", "Kosong = otomatis") : null}
+        {f.jenis !== "satuan" ? money("mp", "Harga dus manual", "Kosong = otomatis") : null}
+      </div>
+      <p className="mt-3 font-bold">Satuan: {harga(h.unit)}. Per dus: {harga(h.pack)}.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <PrimaryButton disabled={busy || isiSalah || !f.name.trim()} onClick={() => onSave(hasil)}>Simpan barang</PrimaryButton>
+        <button type="button" className={btn} onClick={() => setF((p) => ({ ...p, mu: "", mp: "" }))}>Hitung otomatis</button>
+        <button type="button" className={btn} onClick={onClose}>Batal</button>
+      </div>
+    </Panel>
+  );
+}

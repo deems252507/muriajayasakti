@@ -68,6 +68,7 @@ const ADMIN = [
       { to: "/barang", label: "Daftar Sparepart", icon: Package },
       { to: "/gudang", label: "Stok Gudang", icon: Warehouse },
       { to: "/opname", label: "Stok Opname", icon: ClipboardCheck },
+      { to: "/daftar-harga", label: "Daftar Harga", icon: ClipboardList },
     ],
   },
   {
@@ -613,12 +614,13 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   // Pengaturan hanya terlihat oleh Admin 1 (Admin yang dicentang kelola akun).
   // Staf, Admin lain, dan Owner juga melihat Pengaturan, tetapi isinya hanya Nama dan Foto Akun. Kasir tidak.
   const groups = (me.canManageStaff || me.role !== "Kasir" ? baseGroups : baseGroups.map((group) => ({ ...group, items: group.items.filter((item) => item.to !== "/pengaturan") }))) as unknown as typeof baseGroups;
+  const visibleGroups = (me.canPriceList ? groups : groups.map((group) => ({ ...group, items: group.items.filter((item) => (item.to as string) !== "/daftar-harga") }))) as unknown as typeof baseGroups;
   const [quickOpen, setQuickOpen] = useState(false);
   useCloseDropdownsOutside();
-  useQuickKeys((to) => { void navRef.current({ to } as never); }, groups.flatMap((group) => group.items.map((item) => item.to as string)), () => setQuickOpen((v) => !v));
+  useQuickKeys((to) => { void navRef.current({ to } as never); }, visibleGroups.flatMap((group) => group.items.map((item) => item.to as string)), () => setQuickOpen((v) => !v));
   const navPath = PATH_ALIAS[path] ?? path;
-  const current = path === "/retur-pemasok" ? "Pembelian · Retur" : path === "/pemasok" ? "Pembelian · Faktur" : groups.flatMap((group) => [...group.items]).find((item) => navPath === item.to)?.label ?? brand;
-  const currentEntry = groups
+  const current = path === "/retur-pemasok" ? "Pembelian · Retur" : path === "/pemasok" ? "Pembelian · Faktur" : visibleGroups.flatMap((group) => [...group.items]).find((item) => navPath === item.to)?.label ?? brand;
+  const currentEntry = visibleGroups
     .flatMap((group) => (group.items as readonly { to: string; label: string; icon: unknown }[]).map((item) => ({ ...item, group: group.label })))
     .find((item) => navPath === item.to);
   const noPageHeader = ["/dashboard", "/chat", "/kasir"].includes(navPath);
@@ -671,7 +673,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
               className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 ${mini ? "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""}`}
               aria-label="Menu utama"
             >
-              {groups.map((group) => {
+              {visibleGroups.map((group) => {
                 const single = group.items.length === 1;
                 const hasActive = group.items.some((item) => navPath === item.to);
                 // Lipatan grup hanya berlaku di sidebar penuh. Di mode mini semua ikon tampil, status lipatan tidak diubah.
@@ -787,7 +789,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
               </button>
               <ProfileMenu
                 me={me}
-                canProfile={groups.some((group) => group.items.some((item) => item.to === "/pengaturan"))}
+                canProfile={visibleGroups.some((group) => group.items.some((item) => item.to === "/pengaturan"))}
                 canSettings={Boolean(me.canManageStaff)}
                 onLogout={() => setAskLogout(true)}
               />

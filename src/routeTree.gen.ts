@@ -16,6 +16,7 @@ import { Route as ShopBarangRouteImport } from './routes/_shop/barang'
 import { Route as ShopBarangTidakLakuRouteImport } from './routes/_shop/barang-tidak-laku'
 import { Route as ShopBonRouteImport } from './routes/_shop/bon'
 import { Route as ShopChatRouteImport } from './routes/_shop/chat'
+import { Route as ShopDaftarHargaRouteImport } from './routes/_shop/daftar-harga'
 import { Route as ShopDashboardRouteImport } from './routes/_shop/dashboard'
 import { Route as ShopGudangRouteImport } from './routes/_shop/gudang'
 import { Route as ShopJejakRouteImport } from './routes/_shop/jejak'
@@ -71,6 +72,11 @@ const ShopBonRoute = ShopBonRouteImport.update({
 const ShopChatRoute = ShopChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopDaftarHargaRoute = ShopDaftarHargaRouteImport.update({
+  id: '/daftar-harga',
+  path: '/daftar-harga',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopDashboardRoute = ShopDashboardRouteImport.update({
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/bon': typeof ShopBonRoute
   '/chat': typeof ShopChatRoute
+  '/daftar-harga': typeof ShopDaftarHargaRoute
   '/dashboard': typeof ShopDashboardRoute
   '/gudang': typeof ShopGudangRoute
   '/jejak': typeof ShopJejakRoute
@@ -221,6 +228,7 @@ export interface FileRoutesByTo {
   '/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/bon': typeof ShopBonRoute
   '/chat': typeof ShopChatRoute
+  '/daftar-harga': typeof ShopDaftarHargaRoute
   '/dashboard': typeof ShopDashboardRoute
   '/gudang': typeof ShopGudangRoute
   '/jejak': typeof ShopJejakRoute
@@ -253,6 +261,7 @@ export interface FileRoutesById {
   '/_shop/barang-tidak-laku': typeof ShopBarangTidakLakuRoute
   '/_shop/bon': typeof ShopBonRoute
   '/_shop/chat': typeof ShopChatRoute
+  '/_shop/daftar-harga': typeof ShopDaftarHargaRoute
   '/_shop/dashboard': typeof ShopDashboardRoute
   '/_shop/gudang': typeof ShopGudangRoute
   '/_shop/jejak': typeof ShopJejakRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/barang-tidak-laku'
     | '/bon'
     | '/chat'
+    | '/daftar-harga'
     | '/dashboard'
     | '/gudang'
     | '/jejak'
@@ -315,6 +325,7 @@ export interface FileRouteTypes {
     | '/barang-tidak-laku'
     | '/bon'
     | '/chat'
+    | '/daftar-harga'
     | '/dashboard'
     | '/gudang'
     | '/jejak'
@@ -346,6 +357,7 @@ export interface FileRouteTypes {
     | '/_shop/barang-tidak-laku'
     | '/_shop/bon'
     | '/_shop/chat'
+    | '/_shop/daftar-harga'
     | '/_shop/dashboard'
     | '/_shop/gudang'
     | '/_shop/jejak'
@@ -428,6 +440,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ShopChatRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/daftar-harga': {
+      id: '/_shop/daftar-harga'
+      path: '/daftar-harga'
+      fullPath: '/daftar-harga'
+      preLoaderRoute: typeof ShopDaftarHargaRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/dashboard': {
@@ -593,6 +612,7 @@ interface ShopRouteChildren {
   ShopBarangTidakLakuRoute: typeof ShopBarangTidakLakuRoute
   ShopBonRoute: typeof ShopBonRoute
   ShopChatRoute: typeof ShopChatRoute
+  ShopDaftarHargaRoute: typeof ShopDaftarHargaRoute
   ShopDashboardRoute: typeof ShopDashboardRoute
   ShopGudangRoute: typeof ShopGudangRoute
   ShopJejakRoute: typeof ShopJejakRoute
@@ -619,6 +639,7 @@ const ShopRouteChildren: ShopRouteChildren = {
   ShopBarangTidakLakuRoute: ShopBarangTidakLakuRoute,
   ShopBonRoute: ShopBonRoute,
   ShopChatRoute: ShopChatRoute,
+  ShopDaftarHargaRoute: ShopDaftarHargaRoute,
   ShopDashboardRoute: ShopDashboardRoute,
   ShopGudangRoute: ShopGudangRoute,
   ShopJejakRoute: ShopJejakRoute,
