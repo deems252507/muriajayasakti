@@ -75,9 +75,9 @@ function classify(row: Row): Item {
   if (/^(Admin|Owner|Kasir|Staf) masuk$/.test(raw)) { cat = "akses"; title = "Masuk ke aplikasi"; isLogin = true; }
   else if (/^Login gagal/.test(raw)) cat = "akses";
   else if (/pemasok/i.test(raw)) cat = "pemasok";
-  else if (/^(Nota|Retur|Pelunasan|Ubah nota|Edit struk|Edit bon|Hapus retur|Hapus nota|Pulihkan nota)/.test(raw)) cat = "transaksi";
+  else if (/^(Nota|Retur|Pelunasan|Ubah nota|Edit struk|Edit bon|Hapus retur|Hapus nota|Pulihkan nota|Pulihkan retur)/.test(raw)) cat = "transaksi";
   else if (/^(Ubah barang|Tambah barang|Hapus barang|Pulihkan barang|Impor CSV)/.test(raw)) cat = "barang";
-  else if (/^(Buka |Tutup shift|Hapus arsip shift|Kas keluar|Kas masuk|Hapus kas)/.test(raw)) cat = "kas";
+  else if (/^(Buka |Tutup shift|Hapus arsip shift|Kas keluar|Kas masuk|Hapus kas|Pulihkan kas|Pulihkan arsip shift)/.test(raw)) cat = "kas";
 
   const check = /^(Hapus|Edit |Ubah nota|Login gagal)/.test(raw) || changes.some((c) => /^harga/.test(c));
   return { ...row, cat, title, changes, check, isLogin, day: dayKey(new Date(row.ts)) };
@@ -186,6 +186,17 @@ function JudulKolom() {
   );
 }
 
+const PULIH: Record<string, { nama: string; pesan: string }> = {
+  barang: { nama: "barang", pesan: "Barang akan dikembalikan ke Daftar Sparepart beserta riwayat harganya." },
+  nota: { nama: "nota", pesan: "Nota akan dikembalikan beserta isinya, dan stok barang disesuaikan lagi seperti sebelum dihapus." },
+  faktur: { nama: "barang masuk", pesan: "Faktur barang masuk akan dikembalikan, dan stok toko serta gudang ditambah lagi seperti sebelum dihapus." },
+  retur: { nama: "retur penjualan", pesan: "Retur akan dikembalikan. Stok, nota asal, dan nota tukar disesuaikan lagi seperti sebelum dihapus." },
+  retur_pemasok: { nama: "retur ke pemasok", pesan: "Retur akan dikembalikan dan stok dikurangi lagi. Ditolak kalau stoknya tidak cukup." },
+  kas: { nama: "transaksi kas", pesan: "Transaksi kas akan dikembalikan ke shift asalnya." },
+  shift: { nama: "arsip shift", pesan: "Arsip shift dikembalikan beserta kas masuk/keluarnya." },
+  mitra: { nama: "pelanggan/supplier", pesan: "Data pelanggan/supplier akan dikembalikan." },
+};
+
 function JejakPage() {
   const me = Route.useRouteContext().me;
   const canRestore = me.role === "Admin" && Boolean(me.canManageStaff);
@@ -240,16 +251,13 @@ function JejakPage() {
 
   async function pulihkan(row: Row) {
     if (!row.trash_id) return;
-    const isBarang = row.trash_kind === "barang";
-    const ok = await confirmDialog(
-      row.trash_kind === "faktur" ? "Faktur barang masuk akan dikembalikan, dan stok toko serta gudang ditambah lagi seperti sebelum dihapus." : isBarang ? "Barang akan dikembalikan ke Daftar Sparepart beserta riwayat harganya." : "Nota akan dikembalikan beserta isinya, dan stok barang disesuaikan lagi seperti sebelum dihapus.",
-      { title: row.trash_kind === "faktur" ? "Pulihkan barang masuk?" : isBarang ? "Pulihkan barang?" : "Pulihkan nota?" },
-    );
+    const info = PULIH[row.trash_kind ?? "nota"] ?? PULIH.nota;
+    const ok = await confirmDialog(info.pesan, { title: `Pulihkan ${info.nama}?` });
     if (!ok) return;
     setRestoring(row.trash_id);
     try {
       const res = await restoreDeleted({ data: { id: row.trash_id } });
-      toast.success(row.trash_kind === "faktur" ? "Barang masuk berhasil dipulihkan" : isBarang ? "Barang berhasil dipulihkan" : "Nota berhasil dipulihkan", { description: res.label || res.ref });
+      toast.success(`Berhasil dipulihkan: ${info.nama}`, { description: res.label || res.ref });
       setReloadKey((k) => k + 1);
     } catch (e) {
       toast.error((e as Error).message);

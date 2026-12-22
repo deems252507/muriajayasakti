@@ -1471,8 +1471,8 @@ export async function deletePartner(data: any) {
     assertAdmin(me);
     const db = await sql();
     const [lama] = await db.query<Record<string, unknown>>(`select * from partners where id = $1`, [data.id]);
-    await db.query(`delete from partners where id = $1`, [data.id]);
-    if (lama) await audit(me, `Hapus ${String(lama.tipe).toLowerCase()} ${lama.nama}${rinci([`telepon ${teksJejak(lama.telp) || "-"}`, `alamat ${teksJejak(lama.alamat) || "-"}`])}`);
+    const [simpan] = await db.query<{ r: { stashId: number; returNo?: string } }>(`select shop_hapus_simpan($1, $2, $3, $4) as r`, ["mitra", String(data.id), me.username, me.name]);
+    if (lama) await linkStash(simpan.r.stashId, await audit(me, `Hapus ${String(lama.tipe).toLowerCase()} ${lama.nama}${rinci([`telepon ${teksJejak(lama.telp) || "-"}`, `alamat ${teksJejak(lama.alamat) || "-"}`])}`));
     return { ok: true };
   }
 
@@ -1827,14 +1827,11 @@ export async function deleteClosedShift(data: any) {
   if (!shift) throw new Error("Shift tidak ditemukan.");
   if (shift.status === "AKTIF") throw new Error("Shift masih aktif. Tutup dulu, baru bisa dihapus.");
 
-  // Hapus semua transaksi kas (masuk & keluar) milik shift ini
-  // supaya tidak nyangkut di Laporan Kas Harian
-  await db.query(`delete from cash_moves where shift_id = $1`, [data.id]);
+  // Arsip shift beserta kas masuk/keluarnya dihapus setelah disalin (supaya bisa dipulihkan).
+  const [simpan] = await db.query<{ r: { stashId: number; returNo?: string } }>(`select shop_hapus_simpan($1, $2, $3, $4) as r`, ["shift", String(data.id), me.username, me.name]);
 
-  // Baru hapus arsip shift
-  await db.query(`delete from shifts where id = $1`, [data.id]);
-
-  await audit(me, `Hapus arsip shift ${data.id} beserta kas masuk/keluarnya${rinci([`kasir ${teksJejak(shift.cashier_name)}`, `${teksJejak(shift.shift)} ${tglJejak(shift.start_time)}`, `kas awal ${rpJejak(shift.kas_awal)}`, `kas akhir ${rpJejak(shift.kas_akhir)}`])}`);
+  const auditId = await audit(me, `Hapus arsip shift ${data.id} beserta kas masuk/keluarnya${rinci([`kasir ${teksJejak(shift.cashier_name)}`, `${teksJejak(shift.shift)} ${tglJejak(shift.start_time)}`, `kas awal ${rpJejak(shift.kas_awal)}`, `kas akhir ${rpJejak(shift.kas_akhir)}`])}`);
+  await linkStash(simpan.r.stashId, auditId);
   return { ok: true };
 }
 
@@ -1873,8 +1870,9 @@ export async function deleteCashMove(data: any) {
     const db = await sql();
     const [move] = await db.query<{ jenis: string; jumlah: number; keterangan: string }>(`select jenis, jumlah, keterangan from cash_moves where id = $1`, [data.id]);
     if (!move) throw new Error("Transaksi kas tidak ditemukan.");
-    await db.query(`delete from cash_moves where id = $1`, [data.id]);
-    await audit(me, `Hapus kas ${move.jenis} Rp ${Number(move.jumlah).toLocaleString("id-ID")} · ${move.keterangan}`);
+    const [simpan] = await db.query<{ r: { stashId: number; returNo?: string } }>(`select shop_hapus_simpan($1, $2, $3, $4) as r`, ["kas", String(data.id), me.username, me.name]);
+    const auditId = await audit(me, `Hapus kas ${move.jenis} Rp ${Number(move.jumlah).toLocaleString("id-ID")} · ${move.keterangan}`);
+    await linkStash(simpan.r.stashId, auditId);
     return { ok: true };
   }
 
@@ -2073,8 +2071,9 @@ export async function deleteRetur(data: any) {
   const db = await sql();
   try {
     const [retur] = await db.query<{ r: Record<string, unknown> }>(`select to_jsonb(r) as r from returs r where r.id = $1`, [String(data.id ?? "")]);
-    await db.query(`select shop_delete_retur($1)`, [String(data.id ?? "")]);
-    await audit(me, `Hapus retur ${data.id}${rinci(retur ? [`dari nota ${teksJejak(retur.r.parent_invoice)}`, `tanggal ${tglJejak(retur.r.tanggal)}`] : [])}`);
+    const [simpan] = await db.query<{ r: { stashId: number; returNo?: string } }>(`select shop_hapus_simpan($1, $2, $3, $4) as r`, ["retur", String(data.id ?? ""), me.username, me.name]);
+    const auditId = await audit(me, `Hapus retur ${data.id}${rinci(retur ? [`dari nota ${teksJejak(retur.r.parent_invoice)}`, `tanggal ${tglJejak(retur.r.tanggal)}`] : [])}`);
+    await linkStash(simpan.r.stashId, auditId);
     return { ok: true };
   } catch (error) {
     throw new Error(cleanError(error));
@@ -2113,13 +2112,14 @@ export async function restoreDeleted(data: any) {
     const db = await sql();
     try {
       const [target] = await db.query<{ kind: string }>(`select kind from deleted_records where id = $1`, [Number(data.id)]);
-      const pulihkan = target?.kind === "faktur" ? "shop_restore_faktur" : "shop_restore_deleted";
+      const pulihkan = target?.kind === "faktur" ? "shop_restore_faktur" : target?.kind === "barang" || target?.kind === "nota" ? "shop_restore_deleted" : "shop_pulihkan";
       const [row] = await db.query<{ r: { kind: string; ref: string; label: string } }>(
         `select ${pulihkan}($1::bigint, $2) as r`,
         [Number(data.id), me.username],
       );
       const r = row?.r;
-      await audit(me, r?.kind === "barang" ? `Pulihkan barang ${r.ref} ${r.label}` : r?.kind === "faktur" ? `Pulihkan barang masuk pemasok ${r.ref}` : `Pulihkan nota ${r?.ref ?? data.id}`);
+      const sebutan: Record<string, string> = { faktur: "barang masuk pemasok", retur: "retur", retur_pemasok: "retur ke pemasok", kas: "kas", shift: "arsip shift", mitra: "mitra", nota: "nota" };
+      await audit(me, r?.kind === "barang" ? `Pulihkan barang ${r.ref} ${r.label}` : `Pulihkan ${sebutan[r?.kind ?? "nota"] ?? "data"} ${r?.ref ?? data.id}`);
       return { ok: true, kind: r?.kind ?? "", ref: r?.ref ?? "", label: r?.label ?? "" };
     } catch (error) {
       throw new Error(cleanError(error));
@@ -2622,12 +2622,10 @@ export async function deleteSupplierReturn(data: any) {
     [id],
   );
   try {
-    const [row] = await db.query<{ shop_delete_supplier_return: unknown }>(
-      `select shop_delete_supplier_return($1::jsonb) as shop_delete_supplier_return`,
-      [JSON.stringify({ id, actor: me.username, createdBy: me.name })],
-    );
-    const result = row?.shop_delete_supplier_return as { returNo?: string };
-    await audit(me, `Hapus retur ke pemasok ${result?.returNo ?? id}${rinci(lama ? [`pemasok ${teksJejak(lama.pemasok)}`, `tanggal ${tglJejak(lama.returned_at)}`, `catatan ${teksJejak(lama.notes) || "-"}`] : [])}`);
+    const [simpan] = await db.query<{ r: { stashId: number; returNo?: string } }>(`select shop_hapus_simpan($1, $2, $3, $4) as r`, ["retur_pemasok", String(id), me.username, me.name]);
+    const result = simpan.r;
+    const auditId = await audit(me, `Hapus retur ke pemasok ${result?.returNo ?? id}${rinci(lama ? [`pemasok ${teksJejak(lama.pemasok)}`, `tanggal ${tglJejak(lama.returned_at)}`, `catatan ${teksJejak(lama.notes) || "-"}`] : [])}`);
+    await linkStash(simpan.r.stashId, auditId);
     return { ok: true, id };
   } catch (error) {
     throw new Error(cleanError(error));
