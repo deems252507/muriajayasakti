@@ -97,8 +97,8 @@ function DaftarHargaPage() {
             <button type="button" className={btn} onClick={() => { setItem(null); setCat(aktif); }}><Pencil className="size-4" /> Ubah persen</button>
             <button type="button" className={btn} onClick={() => cetak([aktif], data.items)}><Printer className="size-4" /> Cetak {aktif.name}</button>
             <button type="button" className={btn} onClick={() => cetak(data.categories, data.items)}><Printer className="size-4" /> Cetak semua</button>
-            <button type="button" className={`${btn} bg-slate-900 text-white`} onClick={() => { setCat(null); setItem({ id: 0, categoryId: aktif.id, name: "", packaging: "", perPack: 0, basePrice: 0, markupPct: null, unitPct: null, manualUnit: null, manualPack: null }); }}><Plus className="size-4" /> Tambah barang</button>
-            <button type="button" className={btn} onClick={() => setAmbil((v) => !v)}>Ambil dari Daftar Sparepart</button>
+            <button type="button" className={`${btn} bg-slate-900 text-white`} onClick={() => { setAmbil(false); setCat(null); setItem({ id: 0, categoryId: aktif.id, name: "", packaging: "", perPack: 0, basePrice: 0, markupPct: null, unitPct: null, manualUnit: null, manualPack: null }); }}><Plus className="size-4" /> Tambah barang</button>
+            <button type="button" className={btn} onClick={() => { setItem(null); setCat(null); setAmbil((v) => !v); }}>Ambil dari Daftar Sparepart</button>
           </div>
         ) : null}
       </Panel>
@@ -147,7 +147,7 @@ function DaftarHargaPage() {
                     <td className="p-2">{i.packaging}</td>
                     {adaSatuan ? <td className="p-2 text-right">{harga(h.unit)}{i.manualUnit !== null && h.unit !== null ? <span className="block text-[11px] text-amber-700">manual</span> : null}</td> : null}
                     {adaDus ? <td className="p-2 text-right">{harga(h.pack)}{i.manualPack !== null && h.pack !== null ? <span className="block text-[11px] text-amber-700">manual</span> : null}</td> : null}
-                    <td className="p-2 text-right text-muted">{i.basePrice ? rupiah(i.basePrice) : "-"}</td>
+                    <td className="p-2 text-right text-muted">{i.basePrice ? rupiah(i.basePrice) : "-"}{i.baseUnit ? <span className="block text-[11px]">{rupiah(i.baseUnit)} / pcs</span> : null}</td>
                     <td className="p-2"><div className="flex gap-1">
                       <button type="button" className={btn} aria-label={`Naikkan ${i.name}`} disabled={busy || n === 0} onClick={() => pindah("item", itemIds, i.id, n - 1)}><ArrowUp className="size-4" /></button>
                       <button type="button" className={btn} aria-label={`Turunkan ${i.name}`} disabled={busy || n === list.length - 1} onClick={() => pindah("item", itemIds, i.id, n + 1)}><ArrowDown className="size-4" /></button>
@@ -215,15 +215,14 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
   });
   const set = (k: keyof typeof f, v: string | number) => setF((p) => ({ ...p, [k]: v }));
   const manual = f.cara === "manual";
-  // Harga modal boleh diketik per pcs; yang disimpan tetap per dus (per pcs x isi).
-  const [modalPcs, setModalPcs] = useState(false);
-  const perPcs = modalPcs && f.jenis === "keduanya";
+  const [modalPcs, setModalPcs] = useState(awal.baseUnit ? grouped(awal.baseUnit) : "");
   const adaSatuan = f.jenis !== "dus";
   const adaDus = f.jenis !== "satuan";
   const hasil: PriceItem = {
     id: awal.id, categoryId: f.categoryId, name: f.name, packaging: f.packaging,
     perPack: f.jenis === "satuan" ? 0 : f.jenis === "dus" ? 1 : digits(f.isi),
-    basePrice: manual ? 0 : digits(f.base) * (perPcs ? digits(f.isi) : 1),
+    basePrice: manual ? 0 : digits(f.base),
+    baseUnit: !manual && f.jenis === "keduanya" ? uang(modalPcs) : null,
     markupPct: manual ? null : angkaPersen(f.m), unitPct: manual ? null : angkaPersen(f.u),
     manualUnit: manual && adaSatuan ? uang(f.mu) : null, manualPack: manual && adaDus ? uang(f.mp) : null,
   };
@@ -232,7 +231,7 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
     : f.jenis === "keduanya" && !manual && digits(f.isi) < 2 ? "Isi per dus belum diisi."
     : !manual && (persenSalah(f.m) || persenSalah(f.u)) ? PESAN_PERSEN
     : manual && ((adaSatuan && h.unit === null && f.jenis !== "keduanya") || (adaDus && h.pack === null && f.jenis !== "keduanya") || (h.unit === null && h.pack === null)) ? "Harga belum diisi."
-    : !manual && !digits(f.base) ? "Harga modal belum diisi."
+    : !manual && !hasil.basePrice && !hasil.baseUnit ? "Harga modal belum diisi."
     : "";
 
   function pilihCara(cara: string) {
@@ -260,7 +259,7 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
           <button key={v} type="button" aria-pressed={f.cara === v} className={`${btn} ${f.cara === v ? "bg-slate-900 text-white" : ""}`} onClick={() => pilihCara(v)}>{label}</button>
         ))}
       </div>
-      <p className="mt-2 text-sm text-muted">{manual ? "Harga yang kamu ketik dipakai apa adanya, tanpa persen dan tanpa pembulatan." : "Isi harga modal, harga jual dihitung sendiri. Kotak persen boleh kosong."}</p>
+      <p className="mt-2 text-sm text-muted">{manual ? "Harga yang kamu ketik dipakai apa adanya, tanpa persen dan tanpa pembulatan." : "Isi harga modal, harga jual dihitung sendiri. Untuk pcs dan dus, isi salah satu modal atau dua-duanya. Kotak persen boleh kosong."}</p>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         {manual ? (
@@ -271,16 +270,8 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
         ) : (
           <>
             {f.jenis === "keduanya" ? <Field label="Isi per dus"><input className={inputClass} inputMode="numeric" value={f.isi} onChange={(e) => set("isi", e.target.value)} /></Field> : null}
-            {f.jenis === "keduanya" ? (
-              <Field label="Harga modal diisi"><select className={inputClass} value={modalPcs ? "pcs" : "dus"} onChange={(e) => {
-                const pcs = e.target.value === "pcs";
-                const isi = digits(f.isi);
-                // Angka yang sudah diketik ikut dikonversi supaya harga modalnya tetap sama.
-                if (f.base && isi > 1) set("base", grouped(pcs ? Math.round(digits(f.base) / isi) : digits(f.base) * isi));
-                setModalPcs(pcs);
-              }}><option value="dus">Per dus</option><option value="pcs">Per pcs</option></select></Field>
-            ) : null}
-            {money("base", adaDus && !perPcs ? "Harga modal per dus" : "Harga modal per pcs")}
+            {f.jenis === "keduanya" ? <Field label="Harga modal per pcs"><input className={inputClass} inputMode="numeric" value={modalPcs} placeholder="Boleh kosong" onChange={(e) => setModalPcs(e.target.value ? grouped(digits(e.target.value)) : "")} /></Field> : null}
+            {money("base", adaDus ? "Harga modal per dus" : "Harga modal per pcs")}
             <Field label={adaDus ? "Persen dus" : "Persen"}><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.m} onChange={(e) => set("m", e.target.value)} /></Field>
             {f.jenis === "keduanya" ? <Field label="Persen satuan"><input className={inputClass} inputMode="decimal" placeholder="Ikut kategori" value={f.u} onChange={(e) => set("u", e.target.value)} /></Field> : null}
           </>
@@ -299,22 +290,29 @@ function ItemForm({ awal, categories, busy, onSave, onClose }: { awal: PriceItem
 
 function AmbilSparepart({ kategori, busy, onAmbil, onClose }: { kategori: string; busy: boolean; onAmbil: (ids: number[], mode: "jual" | "modal") => void; onClose: () => void }) {
   const [q, setQ] = useState("");
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof searchSparepart>>>([]);
+  const [hasil, setHasil] = useState<Awaited<ReturnType<typeof searchSparepart>>>({ rows: [], kategori: [] });
+  // null = belum dipilih: ikut kategori sparepart yang namanya sama dengan kategori daftar harga.
+  const [jenis, setJenis] = useState<string | null>(null);
+  const cocok = hasil.kategori.find((k) => k.toLowerCase() === kategori.trim().toLowerCase()) ?? "";
+  const dipakai = jenis ?? cocok;
+  const rows = hasil.rows;
   const [pilih, setPilih] = useState<number[]>([]);
   const [mode, setMode] = useState<"jual" | "modal">("jual");
   useEffect(() => {
     let batal = false;
     const t = setTimeout(() => {
-      searchSparepart({ data: q }).then((r) => { if (!batal) setRows(r); }).catch((e: Error) => toast.error(e.message));
+      searchSparepart({ data: { q, kategori: dipakai } }).then((r) => { if (!batal) setHasil(r); }).catch((e: Error) => toast.error(e.message));
     }, 300);
     return () => { batal = true; clearTimeout(t); };
-  }, [q]);
+  }, [q, dipakai]);
   return (
     <Panel>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Kategori sparepart"><select className={inputClass} value={dipakai} onChange={(e) => setJenis(e.target.value)}><option value="">Semua kategori</option>{hasil.kategori.map((k) => <option key={k} value={k}>{k}</option>)}</select></Field>
         <Field label="Cari sparepart"><input className={inputClass} value={q} placeholder="Nama, part number, atau merek" onChange={(e) => setQ(e.target.value)} /></Field>
         <Field label="Harga yang diambil"><select className={inputClass} value={mode} onChange={(e) => setMode(e.target.value === "modal" ? "modal" : "jual")}><option value="jual">Harga jual, apa adanya</option><option value="modal">Harga beli, ditambah persen kategori</option></select></Field>
       </div>
+      <button type="button" className={`${btn} mt-3`} disabled={!rows.some((r) => !r.sudah)} onClick={() => setPilih((p) => [...new Set([...p, ...rows.filter((r) => !r.sudah).map((r) => r.id)])])}>Centang semua yang tampil</button>
       <div className="mt-3 max-h-72 overflow-y-auto">
         {rows.map((r) => (
           <label key={r.id} className="flex items-center gap-3 border-b border-line py-2 text-sm">
@@ -325,7 +323,7 @@ function AmbilSparepart({ kategori, busy, onAmbil, onClose }: { kategori: string
         ))}
         {!rows.length ? <p className="py-3 text-sm text-muted">Tidak ada barang yang cocok.</p> : null}
       </div>
-      <p className="mt-2 text-xs text-muted">Tampil paling banyak 50 barang. Ketik di kotak cari untuk menemukan yang lain.</p>
+      <p className="mt-2 text-xs text-muted">Tampil paling banyak 200 barang. Ketik di kotak cari untuk menemukan yang lain.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <PrimaryButton disabled={busy || !pilih.length} onClick={() => onAmbil(pilih, mode)}>Masukkan {pilih.length} barang ke {kategori}</PrimaryButton>
         <button type="button" className={btn} onClick={onClose}>Batal</button>

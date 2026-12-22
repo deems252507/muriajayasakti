@@ -23,16 +23,19 @@ async function menunggu(): Promise<Menunggu[]> {
      order by i.sort, i.id`);
 }
 
-export async function cari(q: string) {
+export async function cari(input: { q: string; kategori: string }) {
   await priceListUser();
   const db = await getSql();
-  return db.query<{ id: number; nama: string; partNumber: string; merek: string; satuan: string; hargaJual: number; hargaBeli: number; sudah: boolean }>(
+  const kategori = await db.query<{ k: string }>(`select distinct btrim(kategori) as k from products where btrim(kategori) <> '' order by 1`);
+  const rows = await db.query<{ id: number; nama: string; partNumber: string; merek: string; satuan: string; hargaJual: number; hargaBeli: number; sudah: boolean }>(
     `select p.id::int as id, p.nama, p.part_number as "partNumber", p.merek, p.satuan,
        p.harga_jual::float8 as "hargaJual", p.harga_beli::float8 as "hargaBeli",
        exists(select 1 from price_list_item i where i.product_id = p.id) as sudah
      from products p
-     where $1 = '' or strpos(lower(p.nama || ' ' || p.part_number || ' ' || p.merek || ' ' || p.kategori), $1) > 0
-     order by lower(p.nama) limit 50`, [q.trim().toLowerCase()]);
+     where ($1 = '' or strpos(lower(p.nama || ' ' || p.part_number || ' ' || p.merek), $1) > 0)
+       and ($2 = '' or lower(btrim(p.kategori)) = lower($2))
+     order by lower(p.nama) limit 200`, [input.q.trim().toLowerCase(), input.kategori]);
+  return { rows, kategori: kategori.map((r) => r.k) };
 }
 
 export async function load() {
@@ -42,7 +45,7 @@ export async function load() {
     `select id, name, markup_pct::float8 as "markupPct", unit_pct::float8 as "unitPct" from price_list_category order by sort, id`);
   const items = await db.query<PriceItem>(
     `select id, category_id as "categoryId", name, packaging, per_pack as "perPack", base_price as "basePrice",
-       markup_pct::float8 as "markupPct", unit_pct::float8 as "unitPct", manual_unit as "manualUnit", manual_pack as "manualPack"
+       markup_pct::float8 as "markupPct", unit_pct::float8 as "unitPct", base_unit as "baseUnit", manual_unit as "manualUnit", manual_pack as "manualPack"
      from price_list_item order by sort, id`);
   const isAdmin1 = Boolean(me.canManageStaff);
   const admins = isAdmin1
@@ -83,10 +86,10 @@ export async function save(a: PriceAction) {
     if (!i.name.trim()) throw new Error("Nama item wajib diisi.");
     if (!Number.isInteger(i.perPack) || i.perPack < 0 || i.perPack > 10000) throw new Error("Isi per dus tidak valid.");
     const p = [i.categoryId, i.name.trim(), i.packaging.trim(), i.perPack, uang(i.basePrice),
-      i.markupPct === null ? null : persen(i.markupPct), i.unitPct === null ? null : persen(i.unitPct), uang(i.manualUnit), uang(i.manualPack)];
-    if (i.id) await db.query(`update price_list_item set category_id=$1, name=$2, packaging=$3, per_pack=$4, base_price=$5, markup_pct=$6, unit_pct=$7, manual_unit=$8, manual_pack=$9 where id=$10`, [...p, i.id]);
-    else await db.query(`insert into price_list_item (category_id,name,packaging,per_pack,base_price,markup_pct,unit_pct,manual_unit,manual_pack,sort)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,(select coalesce(max(sort),0)+1 from price_list_item))`, p);
+      i.markupPct === null ? null : persen(i.markupPct), i.unitPct === null ? null : persen(i.unitPct), uang(i.manualUnit), uang(i.manualPack), uang(i.baseUnit ?? null)];
+    if (i.id) await db.query(`update price_list_item set category_id=$1, name=$2, packaging=$3, per_pack=$4, base_price=$5, markup_pct=$6, unit_pct=$7, manual_unit=$8, manual_pack=$9, base_unit=$10 where id=$11`, [...p, i.id]);
+    else await db.query(`insert into price_list_item (category_id,name,packaging,per_pack,base_price,markup_pct,unit_pct,manual_unit,manual_pack,base_unit,sort)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,(select coalesce(max(sort),0)+1 from price_list_item))`, p);
     log = `Daftar Harga: simpan item ${i.name.trim()}`;
   } else if (a.type === "deleteItem") {
     const rows = await db.query<{ name: string }>(`delete from price_list_item where id=$1 returning name`, [a.id]);
@@ -125,7 +128,7 @@ export async function save(a: PriceAction) {
       if (!now) continue;
       if (now.unit !== lihat.unit || now.pack !== lihat.pack) throw new Error("Harga sparepart berubah lagi. Periksa angka terbaru, lalu setujui ulang.");
       if (a.approve && now.linkMode === "modal") {
-        await db.query(`update price_list_item set base_price=$1, manual_unit=null, manual_pack=null where id=$2`, [uang(now.unit * Math.max(now.perPack, 1)), now.id]);
+        await db.query(`update price_list_item set base_price=$1, base_unit=null, manual_unit=null, manual_pack=null where id=$2`, [uang(now.unit * Math.max(now.perPack, 1)), now.id]);
       } else if (a.approve) {
         await db.query(`update price_list_item set manual_unit=$1, manual_pack=$2 where id=$3`, [uang(now.unit), now.perPack ? uang(now.pack || null) : null, now.id]);
       }

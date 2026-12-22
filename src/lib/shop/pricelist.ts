@@ -11,7 +11,7 @@ export type PriceAction =
   | { type: "decide"; approve: boolean; rows: { id: number; unit: number; pack: number }[] };
 
 export const searchSparepart = createServerFn({ method: "POST" })
-  .validator((q: string) => String(q ?? ""))
+  .validator((input: { q: string; kategori: string }) => ({ q: String(input?.q ?? ""), kategori: String(input?.kategori ?? "") }))
   .handler(async ({ data }) => {
     const { cari } = await import("./pricelist.server");
     return cari(data);
