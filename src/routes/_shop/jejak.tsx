@@ -384,19 +384,19 @@ function JejakPage() {
         {groups.map((g) => (
           <section key={g.key} className="mb-4">
             <h3 className="sticky top-0 z-10 bg-white/95 py-1.5 text-xs font-extrabold text-muted backdrop-blur">{dayLabel(g.key)}</h3>
-            <ul>
+            <ul className="mt-1 space-y-3">
               {g.items.map((it) => {
                 const id = String(it.first.id);
                 const isOpen = open === id;
                 const meta = CATS[it.first.cat];
                 const Icon = meta.icon;
                 return (
-                  <li key={id} className={`border-t border-line ${it.first.check ? "bg-red-50/40" : ""}`}>
+                  <li key={id} className={`overflow-hidden rounded-xl border border-l-4 shadow-md shadow-slate-900/5 ${it.first.check ? "border-red-300 border-l-red-600 bg-red-50/40" : "border-slate-300 border-l-slate-800 bg-white"}`}>
                     <button
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpen(isOpen ? "" : id)}
-                      className="flex w-full items-start gap-3 px-1 py-2.5 text-left hover:bg-slate-50"
+                      className="flex w-full items-start gap-3 px-3 py-3 text-left hover:bg-slate-50"
                     >
                       <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${meta.badge}`} title={meta.label}>
                         <Icon size={16} />
@@ -429,7 +429,7 @@ function JejakPage() {
                     </button>
 
                     {isOpen ? (
-                      <dl className="mx-1 mb-3 ml-12 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 rounded-2xl border border-slate-200/70 bg-slate-50 p-4 text-xs">
+                      <dl className="mx-3 mb-3 sm:ml-14 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 rounded-2xl border border-slate-200/70 bg-slate-50 p-4 text-xs">
                         <dt className="text-muted">Waktu</dt>
                         <dd>{fullTime(it.first.ts)} <span className="text-muted">({agoLabel(it.first.ts)})</span></dd>
                         <dt className="text-muted">Pengguna</dt>
