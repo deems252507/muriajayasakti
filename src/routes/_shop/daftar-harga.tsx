@@ -30,19 +30,36 @@ function kolom(items: PriceItem[]) {
   return { adaDus, adaSatuan: !adaDus || items.some((i) => i.perPack !== 1) };
 }
 
+/** Gaya cetak seperti lembar Excel toko: huruf besar tebal, bergaris penuh, hampir selebar kertas. */
+const GAYA_CETAK = `
+  @page { margin: 8mm; }
+  body { font-family: "Times New Roman", Times, serif; color: #000; }
+  .top { padding-bottom: 6px; }
+  .top img { width: 44px; height: 44px; }
+  h3 { margin: 12px 0 6px; padding: 0; border: 0; text-align: center; font-size: 22px; color: #000; break-after: avoid; }
+  table { margin: 0 auto; width: calc(100% - 4px); border-collapse: collapse; }
+  table th, table th:first-child, table th:last-child { border: 1px solid #000; border-radius: 0; background: #4472c4; color: #fff; text-align: center; vertical-align: middle; font-size: 14px; letter-spacing: 0; padding: 6px; }
+  table td { border: 1px solid #000; padding: 5px 7px; font-size: 16px; font-weight: 700; line-height: 1.3; vertical-align: middle; }
+  table tbody tr:nth-child(odd) td { background: #d9e1f2; }
+  table tbody tr:nth-child(even) td { background: #fff; }
+  th.c, td.c { width: 1%; white-space: nowrap; }
+  th.h, td.h { width: 17%; white-space: nowrap; }
+  .foot { margin-top: 10px; }
+`;
+
 function cetak(cats: PriceCategory[], items: PriceItem[]) {
   const inner = cats.map((cat) => {
     const isiKategori = items.filter((i) => i.categoryId === cat.id);
     const { adaSatuan, adaDus } = kolom(isiKategori);
     const rows = isiKategori.map((i, n) => {
       const h = hitungHarga(i, cat);
-      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="r">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="r">${harga(h.pack)}</td>` : ""}</tr>`;
+      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="c h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="c h">${harga(h.pack)}</td>` : ""}</tr>`;
     });
     if (!rows.length) return "";
-    return `<h3>DAFTAR HARGA ${esc(cat.name.toUpperCase())}</h3><table><thead><tr><th class="c">No</th><th>Nama item</th><th class="c">Kemasan</th>${adaSatuan ? `<th class="r">${adaDus ? "Harga satuan" : "Harga"}</th>` : ""}${adaDus ? `<th class="r">Harga per dus</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+    return `<h3>DAFTAR HARGA ${esc(cat.name.toUpperCase())}</h3><table><thead><tr><th class="c">No</th><th>Nama item</th><th class="c">Kemasan</th>${adaSatuan ? `<th class="h">${adaDus ? "Harga satuan" : "Harga"}</th>` : ""}${adaDus ? `<th class="h">Harga per dus</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
   }).join("");
   if (!inner) return void toast.error("Belum ada barang untuk dicetak.");
-  openPrint(cats.length === 1 ? `Daftar Harga ${cats[0].name}` : "Daftar Harga", `<style>table td{padding:4px 9px}</style>${inner}`);
+  openPrint(cats.length === 1 ? `Daftar Harga ${cats[0].name}` : "Daftar Harga", `<style>${GAYA_CETAK}</style>${inner}`);
 }
 
 function DaftarHargaPage() {
