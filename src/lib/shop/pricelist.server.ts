@@ -1,6 +1,6 @@
 import { getSql } from "@/lib/db";
 import { priceListUser, priceListAudit } from "@/lib/shop/logic.server";
-import type { PriceCategory, PriceItem } from "./pricelist-calc";
+import { pakaiPersen, type PriceCategory, type PriceItem } from "./pricelist-calc";
 import type { PriceAction } from "./pricelist";
 
 /** Harga sumber dari sparepart: unit = per pcs, pack = per dus (null bila tidak punya satuan besar). */
@@ -44,9 +44,10 @@ export async function load() {
   const categories = await db.query<PriceCategory>(
     `select id, name, markup_pct::float8 as "markupPct", unit_pct::float8 as "unitPct" from price_list_category order by sort, id`);
   const items = await db.query<PriceItem>(
-    `select id, category_id as "categoryId", name, packaging, per_pack as "perPack", base_price as "basePrice",
-       markup_pct::float8 as "markupPct", unit_pct::float8 as "unitPct", base_unit as "baseUnit", manual_unit as "manualUnit", manual_pack as "manualPack"
-     from price_list_item order by sort, id`);
+    `select i.id, i.category_id as "categoryId", i.name, i.packaging, i.per_pack as "perPack", i.base_price as "basePrice",
+       i.markup_pct::float8 as "markupPct", i.unit_pct::float8 as "unitPct", i.base_unit as "baseUnit", i.manual_unit as "manualUnit", i.manual_pack as "manualPack",
+       coalesce(p.harga_beli, 0)::float8 as beli, i.awal is not null as "bisaKembali"
+     from price_list_item i left join products p on p.id = i.product_id order by i.sort, i.id`);
   const isAdmin1 = Boolean(me.canManageStaff);
   const admins = isAdmin1
     ? await db.query<{ username: string; name: string; allowed: boolean }>(
@@ -97,6 +98,38 @@ export async function save(a: PriceAction) {
   } else if (a.type === "deleteItems") {
     const rows = await db.query<{ name: string }>(`delete from price_list_item where id = any($1::int[]) returning name`, [a.ids]);
     log = `Daftar Harga: hapus ${rows.length} item: ${rows.map((r) => r.name).join(", ").slice(0, 300)}`;
+  } else if (a.type === "applyPct") {
+    const rows = await db.query<PriceItem>(
+      `select i.id, i.per_pack as "perPack", i.base_price as "basePrice", i.base_unit as "baseUnit", coalesce(p.harga_beli, 0)::float8 as beli
+       from price_list_item i left join products p on p.id = i.product_id where i.id = any($1::int[])`, [a.ids]);
+    let n = 0;
+    for (const row of rows) {
+      const next = pakaiPersen(row);
+      if (!next) continue;
+      const beli = Number(row.beli) > 0 ? Math.round(Number(row.beli)) : null;
+      // awal hanya diisi sekali, jadi "harga awal" tetap yang sebelum persen pertama.
+      await db.query(
+        `update price_list_item set
+           awal = coalesce(awal, jsonb_build_object('base_price', base_price, 'base_unit', base_unit, 'markup_pct', markup_pct, 'unit_pct', unit_pct,
+             'manual_unit', manual_unit, 'manual_pack', manual_pack, 'link_mode', link_mode, 'seen_unit', seen_unit, 'seen_pack', seen_pack)),
+           base_price = $1, base_unit = $2, markup_pct = null, unit_pct = null, manual_unit = null, manual_pack = null,
+           link_mode = case when $3::bigint is null then link_mode else 'modal' end,
+           seen_unit = coalesce($3::bigint, seen_unit),
+           seen_pack = case when $3::bigint is null then seen_pack else 0 end
+         where id = $4`, [uang(next.basePrice), uang(next.baseUnit ?? null), beli, row.id]);
+      n++;
+    }
+    log = `Daftar Harga: pakai persen kategori pada ${n} barang`;
+  } else if (a.type === "restorePct") {
+    const rows = await db.query(
+      `update price_list_item set
+         base_price = (awal->>'base_price')::int, base_unit = (awal->>'base_unit')::int,
+         markup_pct = (awal->>'markup_pct')::numeric, unit_pct = (awal->>'unit_pct')::numeric,
+         manual_unit = (awal->>'manual_unit')::int, manual_pack = (awal->>'manual_pack')::int,
+         link_mode = awal->>'link_mode', seen_unit = (awal->>'seen_unit')::bigint, seen_pack = (awal->>'seen_pack')::bigint,
+         awal = null
+       where id = any($1::int[]) and awal is not null returning id`, [a.ids]);
+    log = `Daftar Harga: kembalikan harga awal ${rows.length} barang`;
   } else if (a.type === "deleteCategory") {
     const used = await db.query(`select 1 from price_list_item where category_id=$1 limit 1`, [a.id]);
     if (used.length) throw new Error("Kategori masih berisi barang. Hapus atau pindahkan barangnya dulu.");

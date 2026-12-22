@@ -6,6 +6,7 @@ export type PriceAction =
   | { type: "item"; item: PriceItem }
   | { type: "deleteItem" | "deleteCategory"; id: number }
   | { type: "deleteItems"; ids: number[] }
+  | { type: "applyPct" | "restorePct"; ids: number[] }
   | { type: "order"; table: "category" | "item"; ids: number[] }
   | { type: "access"; username: string; allowed: boolean }
   | { type: "import"; productIds: number[]; categoryId: number; mode: "jual" | "modal" }

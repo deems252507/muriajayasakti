@@ -2,6 +2,8 @@ export type PriceCategory = { id: number; name: string; markupPct: number; unitP
 export type PriceItem = {
   id: number; categoryId: number; name: string; packaging: string; perPack: number; basePrice: number;
   markupPct: number | null; unitPct: number | null; baseUnit?: number | null; manualUnit: number | null; manualPack: number | null;
+  /** Harga beli sparepart yang tersambung (0 = tidak ada). */
+  beli?: number; bisaKembali?: boolean;
 };
 
 /** num/den dibulatkan ke ribuan (500 ke atas naik). BigInt supaya pas di angka ,500. */
@@ -33,4 +35,13 @@ export function hitungHarga(item: PriceItem, cat: PriceCategory) {
     }
   }
   return { unit: isi === 1 ? null : (item.manualUnit ?? unit), pack: isi === 0 ? null : (item.manualPack ?? pack) };
+}
+
+/** Item sesudah mengikuti persen kategori (modal dari harga beli sparepart). null = tidak ada harga modal. */
+export function pakaiPersen(item: PriceItem): PriceItem | null {
+  const beli = item.beli ?? 0;
+  const basePrice = beli > 0 ? Math.round(beli * Math.max(item.perPack, 1)) : item.basePrice;
+  const baseUnit = beli > 0 ? null : (item.baseUnit ?? null);
+  if (!(basePrice > 0 || (item.perPack > 1 && (baseUnit ?? 0) > 0))) return null;
+  return { ...item, basePrice, baseUnit, markupPct: null, unitPct: null, manualUnit: null, manualPack: null };
 }
