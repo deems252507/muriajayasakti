@@ -1090,6 +1090,54 @@ async function nextKode(db: Awaited<ReturnType<typeof sql>>) {
   return `SP-${String(Number(row?.n ?? 0) + 1).padStart(4, "0")}`;
 }
 
+/* ---------- rincian perubahan untuk Riwayat Aktivitas ("isi lama → isi baru") ---------- */
+const rpJejak = (n: unknown) => `Rp${Number(n || 0).toLocaleString("id-ID")}`;
+// "; " dipakai sebagai pemisah antar perubahan, jadi tidak boleh muncul di dalam isi.
+const teksJejak = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").replace(/;/g, ",").trim();
+function catatUbah(changes: string[], label: string, lama: unknown, baru: unknown) {
+  const a = teksJejak(lama);
+  const b = teksJejak(baru);
+  if (a !== b) changes.push(`${label} ${a ? `"${a}"` : "(kosong)"} → ${b ? `"${b}"` : "(kosong)"}`);
+}
+
+async function potretFaktur(db: Awaited<ReturnType<typeof sql>>, id: number) {
+  const [head] = await db.query<Record<string, unknown>>(
+    `select r.invoice_no, p.nama as pemasok, (r.received_at at time zone 'Asia/Makassar')::date::text as diterima,
+            r.tanggal_faktur::text as tanggal_faktur, r.notes, r.total_nilai
+     from supplier_receipts r join partners p on p.id = r.supplier_id where r.id = $1`,
+    [id],
+  );
+  const lines = await db.query<{ nama: string; satuan: string; qty: number; harga: number }>(
+    `select pr.nama, l.satuan, sum(l.qty)::int as qty, max(l.harga_beli) as harga
+     from supplier_receipt_lines l join products pr on pr.id = l.product_id
+     where l.receipt_id = $1 group by l.product_id, pr.nama, l.satuan order by min(l.id)`,
+    [id],
+  );
+  return { head, lines };
+}
+
+function bedaFaktur(lama: Awaited<ReturnType<typeof potretFaktur>>, baru: Awaited<ReturnType<typeof potretFaktur>>) {
+  const changes: string[] = [];
+  if (!lama.head || !baru.head) return changes;
+  const kolom: Array<[string, string]> = [["invoice_no", "no. invoice"], ["pemasok", "pemasok"], ["tanggal_faktur", "tanggal faktur"], ["diterima", "tanggal penerimaan"], ["notes", "catatan"]];
+  for (const [key, label] of kolom) catatUbah(changes, label, lama.head[key], baru.head[key]);
+  const kunci = (l: { nama: string; satuan: string }) => `${l.nama}|${l.satuan}`;
+  const sisa = new Map(lama.lines.map((l) => [kunci(l), l]));
+  for (const l of baru.lines) {
+    const dulu = sisa.get(kunci(l));
+    sisa.delete(kunci(l));
+    const nama = teksJejak(l.nama);
+    if (!dulu) changes.push(`tambah barang ${nama} ${l.qty} ${l.satuan} @${rpJejak(l.harga)}`);
+    else {
+      if (Number(dulu.qty) !== Number(l.qty)) changes.push(`qty ${nama} ${dulu.qty} ${l.satuan} → ${l.qty} ${l.satuan}`);
+      if (Number(dulu.harga) !== Number(l.harga)) changes.push(`harga ${nama} ${rpJejak(dulu.harga)} → ${rpJejak(l.harga)}`);
+    }
+  }
+  for (const l of sisa.values()) changes.push(`hapus barang ${teksJejak(l.nama)} ${l.qty} ${l.satuan}`);
+  if (Number(lama.head.total_nilai) !== Number(baru.head.total_nilai)) changes.push(`total nilai ${rpJejak(lama.head.total_nilai)} → ${rpJejak(baru.head.total_nilai)}`);
+  return changes;
+}
+
 export async function saveProduct(data: any) {
     const me = await requireStaff();
     assertAdmin(me);
@@ -1106,8 +1154,8 @@ export async function saveProduct(data: any) {
       // Kalau tidak diubah, stok dibiarkan supaya penjualan kasir yang terjadi saat form terbuka tidak tertimpa.
       const stokDiubah = data.stokAsal != null && (Number(data.stok) || 0) !== (Number(data.stokAsal) || 0);
       const before = (
-        await db.query<{ nama: string; stok: number; harga_beli: number; harga_jual: number; harga_jual_alt: number }>(
-          `select nama, stok, harga_beli, harga_jual, harga_jual_alt from products where id=$1`,
+        await db.query<Record<string, unknown>>(
+          `select * from products where id=$1`,
           [data.id],
         )
       )[0];
@@ -1139,14 +1187,25 @@ export async function saveProduct(data: any) {
           Number(data.stok) || 0,
         ],
       );
-      const rp = (n: unknown) => `Rp${Number(n || 0).toLocaleString("id-ID")}`;
+      const rp = rpJejak;
       const changes: string[] = [];
       if (before) {
+        catatUbah(changes, "nama", before.nama, data.nama);
+        catatUbah(changes, "part number", before.part_number, data.partNumber);
+        catatUbah(changes, "part number lain", before.part_numbers_alt, data.partNumbersAlt);
+        catatUbah(changes, "kategori", before.kategori, data.kategori || "SPAREPART");
+        catatUbah(changes, "merek", before.merek, data.merek);
+        catatUbah(changes, "satuan", before.satuan, data.satuan || "Pcs");
         if (Number(before.harga_jual) !== (Number(data.hargaJual) || 0)) changes.push(`harga jual ${rp(before.harga_jual)} → ${rp(data.hargaJual)}`);
         if (Number(before.harga_beli) !== (Number(data.hargaBeli) || 0)) changes.push(`harga beli ${rp(before.harga_beli)} → ${rp(data.hargaBeli)}`);
         if (Number(before.harga_jual_alt) !== hargaJualAlt) changes.push(`harga jual dus ${rp(before.harga_jual_alt)} → ${rp(hargaJualAlt)}`);
         if (stokDiubah && Number(before.stok) !== (Number(data.stok) || 0)) changes.push(`stok toko ${Number(before.stok)} → ${Number(data.stok) || 0}`);
-        if (String(before.nama).trim() !== data.nama.trim()) changes.push(`nama "${before.nama}" → "${data.nama.trim()}"`);
+        catatUbah(changes, "stok minimum", Number(before.stok_min) || 0, Number(data.stokMin) || 0);
+        catatUbah(changes, "satuan dus", before.satuan_alt, satuanAlt);
+        catatUbah(changes, "isi per dus", Number(before.isi_satuan_alt) || 0, isiSatuanAlt);
+        catatUbah(changes, "status pajak", before.pajak_status, pajak);
+        catatUbah(changes, "kode pajak", before.kode_pajak, kodePajak);
+        catatUbah(changes, "keterangan", before.keterangan, data.keterangan);
       }
       await audit(me, `Ubah barang ${data.nama.trim()}${changes.length ? ` — ${changes.join("; ")}` : ""}`);
       return { ok: true };
@@ -2215,6 +2274,7 @@ export async function updateSupplierReceipt(data: any) {
   if (!items.length) throw new Error('Minimal satu barang harus dimasukkan.');
   await assertFakturBelumDiretur(db, id);
   const info = await fakturInfo(db, id);
+  const sebelum = await potretFaktur(db, id);
   try {
     const [row] = await db.query<{ shop_update_supplier_receipt: unknown }>(
       `select shop_update_supplier_receipt($1::jsonb) as shop_update_supplier_receipt`,
@@ -2232,7 +2292,8 @@ export async function updateSupplierReceipt(data: any) {
     const result = row?.shop_update_supplier_receipt as { invoiceNo?: string };
     const noFaktur = String(result?.invoiceNo ?? invoiceNo);
     const tujuanLabel = tujuan === 'toko' ? ', tujuan: semua ke toko' : tujuan === 'gudang_semua' ? ', tujuan: semua ke gudang' : tujuan === 'gudang_sekarang' ? ', tujuan: ada ke gudang, diatur Admin' : tujuan === 'gudang_staf' ? ', tujuan: ada ke gudang, diserahkan ke staf' : '';
-    await audit(me, `Ubah barang masuk pemasok ${noFaktur}${tujuanLabel}`);
+    const rincian = bedaFaktur(sebelum, await potretFaktur(db, id));
+    await audit(me, `Ubah barang masuk pemasok ${noFaktur}${tujuanLabel}${rincian.length ? ` — ${rincian.join("; ")}` : ""}`);
     await notifyFakturBerubah(db, me, id, info, 'diubah');
     try {
       if (tujuan === 'toko') {
