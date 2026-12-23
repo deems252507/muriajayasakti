@@ -262,23 +262,25 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
   }
   const money = (value: unknown) => `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
   let body = "";
-  let no = 1;
+  let noNota = 0;
+  // a, b, ... z, aa, ab, ... untuk barang di dalam satu nota
+  const huruf = (i: number): string => (i < 26 ? "" : huruf(Math.floor(i / 26) - 1)) + String.fromCharCode(97 + (i % 26));
   let dpp = 0;
   let ppn = 0;
   let bruto = 0;
   for (const [nomor, items] of groups) {
     const first = items[0];
     const status = String(first.status_bayar) === "Bon" ? "BON" : "CASH";
-    body += `<tr class="invoice-head"><td colspan="9">NOTA ${esc(nomor)}<span style="margin-left:12px">${esc(first.tanggal ? new Date(String(first.tanggal)).toLocaleString("id-ID") : "")}</span><span style="margin-left:12px">${esc(first.pelanggan || "Umum")}</span><span class="${status === "CASH" ? "cash" : "bon"}" style="margin-left:12px">${status}</span></td></tr>`;
+    body += `<tr class="invoice-head"><td class="center">${++noNota}</td><td colspan="8">NOTA ${esc(nomor)}<span style="margin-left:12px">${esc(first.tanggal ? new Date(String(first.tanggal)).toLocaleString("id-ID") : "")}</span><span style="margin-left:12px">${esc(first.pelanggan || "Umum")}</span><span class="${status === "CASH" ? "cash" : "bon"}" style="margin-left:12px">${status}</span></td></tr>`;
     let gdpp = 0;
     let gppn = 0;
     let gbruto = 0;
-    for (const item of items) {
+    for (const [index, item] of items.entries()) {
       const total = Number(item.harga_satuan) * Number(item.jumlah);
       gdpp += Number(item.dpp);
       gppn += Number(item.nilai_pajak);
       gbruto += total;
-      body += `<tr><td class="center">${no++}</td><td>${esc(item.nama)}${rinci(item, ["PN", "Kode Pajak"])}</td><td>${esc(item.part_number || "-")}</td><td class="center">${esc(item.kode_pajak || "-")}</td><td class="center">${esc(item.jumlah)} ${esc(item.satuan || "")}</td><td class="right">${money(item.dpp)}</td><td class="center">${esc(item.persentase)}%</td><td class="right">${money(item.nilai_pajak)}</td><td class="right bold">${money(total)}</td></tr>`;
+      body += `<tr><td class="center">${huruf(index)}</td><td>${esc(item.nama)}${rinci(item, ["PN", "Kode Pajak"])}</td><td>${esc(item.part_number || "-")}</td><td class="center">${esc(item.kode_pajak || "-")}</td><td class="center">${esc(item.jumlah)} ${esc(item.satuan || "")}</td><td class="right">${money(item.dpp)}</td><td class="center">${esc(item.persentase)}%</td><td class="right">${money(item.nilai_pajak)}</td><td class="right bold">${money(total)}</td></tr>`;
     }
     dpp += gdpp;
     ppn += gppn;
