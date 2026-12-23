@@ -100,7 +100,7 @@ function kopResmi(logo: string) {
 }
 
 function kakiResmi(judul: string) {
-  return `<footer class="kaki"><p>${ikon('<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>')}<span>${judul === "Riwayat Transaksi" ? "Laporan ini dibuat dari data transaksi yang tersimpan di sistem." : "Harga dapat berubah sewaktu-waktu sesuai kebijakan perusahaan."}</span></p>
+  return `<footer class="kaki"><p>${ikon('<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>')}<span>${judul === "Riwayat Transaksi" || judul.startsWith("STOK ") ? "Laporan ini dibuat dari data yang tersimpan di sistem." : "Harga dapat berubah sewaktu-waktu sesuai kebijakan perusahaan."}</span></p>
     <p>${ikon('<path d="M12 21C5 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-2 7-9 12z"/>')}<span>Terima kasih telah mempercayakan kebutuhan sparepart Anda kepada kami.</span></p>
     <div><b>${esc(shop.nama)}</b><i>Mitra terpercaya untuk kebutuhan otomotif Anda</i></div></footer>`;
 }
@@ -774,7 +774,7 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   const cell = (key: string, item: (typeof items)[number], index: number): string => {
     switch (key) {
       case "no": return `<td class="center no">${index + 1}</td>`;
-      case "nama": return `<td><b>${esc(item.nama)}</b><span class="sub">${esc(item.merek || "-")}</span></td>`;
+      case "nama": return `<td><b>${esc(item.nama)}</b>${rinci(item, [...(keys.includes("kodePajak") ? ["Kode Pajak"] : []), ...(keys.includes("partNumber") ? ["PN", "PN Alt"] : []), ...(keys.includes("merek") ? ["Merek"] : [])])}</td>`;
       case "kategori": return `<td>${esc(item.kategori || "-")}</td>`;
       case "merek": return `<td>${esc(item.merek || "-")}</td>`;
       case "partNumber": return `<td>${esc(item.partNumber || "-")}${item.partNumbersAlt ? `<span class="sub">Alt: ${esc(item.partNumbersAlt)}</span>` : ""}</td>`;
@@ -820,10 +820,12 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   }
   openPrint(
     judul,
-    `<style>table { font-size: 11px; } td, th { overflow-wrap: break-word; } th.no, td.no { width: 34px; white-space: nowrap; }</style>
-    <div class="doc-title"><div><h2>${esc(judul)}</h2><p>${merekText ? `Merek: ${esc(merekText)} · ` : ""}Kategori: ${esc(kategori)} · Tanggal cetak: ${esc(tanggal)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p></div></div>
+    `<style>table { font-size: 11px; border-collapse: collapse; } td, th { overflow-wrap: break-word; } th.no, td.no { width: 34px; white-space: nowrap; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; } table td { border: 1px solid #a9c4e8; padding: 5px 8px; font-weight: 600; } tfoot { display: table-row-group; } tfoot td { background: #0b2a66; }</style>
+    <div class="judul"><h2>LAPORAN STOK AKHIR</h2><span>Per ${esc(tanggal)}</span></div>
+    <p style="margin:0 0 4px;font-weight:700">${merekText ? `Merek: ${esc(merekText)} · ` : ""}Kategori: ${esc(kategori)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p>
     <table><thead>${thead}</thead><tbody>${rows}</tbody>${tfoot}</table>`,
     cols.length > 8,
+    true,
   );
 }
 
