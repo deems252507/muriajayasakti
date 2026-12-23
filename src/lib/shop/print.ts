@@ -820,9 +820,9 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   }
   openPrint(
     judul,
-    `<style>table { font-size: 11px; border-collapse: collapse; } td, th { overflow-wrap: break-word; } th.no, td.no { width: 34px; white-space: nowrap; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; } table td { border: 1px solid #a9c4e8; padding: 5px 8px; font-weight: 600; } tfoot { display: table-row-group; } tfoot td { background: #0b2a66; }</style>
-    <div class="judul"><h2>LAPORAN STOK AKHIR</h2><span>Per ${esc(tanggal)}</span></div>
-    <p style="margin:0 0 4px;font-weight:700">${merekText ? `Merek: ${esc(merekText)} · ` : ""}Kategori: ${esc(kategori)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p>
+    `<style>table { font-size: 14px; border-collapse: collapse; } table th { font-size: 11.5px; } td span, td .sub { font-size: 11.5px !important; font-weight: 700; color: #111827 !important; } td.mono { font-size: 13px; } tr.grp td { font-size: 15px; font-weight: 800; } td, th { overflow-wrap: break-word; } th.no, td.no { width: 34px; white-space: nowrap; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; } table td { border: 1px solid #a9c4e8; padding: 5px 8px; font-weight: 600; } tfoot { display: table-row-group; } tfoot td { background: #0b2a66; }</style>
+    <div class="judul"><h2>LAPORAN STOK AKHIR${judulBagian === "Semua Kategori" ? "" : ` - ${esc(judulBagian.toUpperCase())}`}</h2><span>Per ${esc(tanggal)}</span></div>
+    <p style="margin:0 0 4px;font-weight:700;font-size:13px">${merekText ? `Merek: ${esc(merekText)} · ` : ""}Kategori: ${esc(kategori)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p>
     <table><thead>${thead}</thead><tbody>${rows}</tbody>${tfoot}</table>`,
     cols.length > 8,
     true,
