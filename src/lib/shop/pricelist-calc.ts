@@ -4,7 +4,14 @@ export type PriceItem = {
   markupPct: number | null; unitPct: number | null; baseUnit?: number | null; manualUnit: number | null; manualPack: number | null;
   /** Harga beli sparepart yang tersambung (0 = tidak ada). */
   beli?: number; bisaKembali?: boolean;
+  partNumber?: string | null; partNumbersAlt?: string | null; merek?: string | null; kodePajak?: string | null;
 };
+
+/** Keterangan sparepart yang tersambung: kode pajak, part number, part number alt, merek. */
+export function rincian(i: PriceItem) {
+  return [["Kode Pajak", i.kodePajak], ["PN", i.partNumber], ["PN Alt", i.partNumbersAlt], ["Merek", i.merek]]
+    .filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ");
+}
 
 /** num/den dibulatkan ke ribuan (500 ke atas naik). BigInt supaya pas di angka ,500. */
 function ribuan(num: bigint, den: bigint) {

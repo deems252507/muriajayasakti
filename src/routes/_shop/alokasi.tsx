@@ -385,6 +385,9 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
       nama: l.nama,
       kode: l.kodePajak,
       partNumber: l.partNumber,
+      partNumbersAlt: l.partNumbersAlt,
+      merek: l.merek,
+      kodePajak: l.kodePajak,
       qtyText: `${l.keGudang} ${l.satuan}${l.faktor > 1 ? ` (${l.keGudang * l.faktor} ${l.satuanDasar})` : ""}`,
     }));
     try {
@@ -409,6 +412,9 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
       nama: l.nama,
       kode: l.kodePajak,
       partNumber: l.partNumber,
+      partNumbersAlt: l.partNumbersAlt,
+      merek: l.merek,
+      kodePajak: l.kodePajak,
       qtyFaktur: `${l.qty} ${l.satuan}`,
       diterima: `${l.qty - l.selisih} ${l.satuan}`,
       selisih: `${l.selisih} ${l.satuan}`,

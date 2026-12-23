@@ -467,7 +467,7 @@ function RiwayatTab({ hid, onClearHid }: { hid?: number; onClearHid: () => void 
         referensi: dariAlokasi ? log.catatan : undefined,
         catatan: dariAlokasi ? "" : log.catatan,
         petugas: log.olehNama || log.oleh,
-        items: [{ nama: log.nama, kode: log.kode, partNumber: log.partNumber, qtyText: fmtItem(Math.abs(log.jumlah), log) }],
+        items: [{ nama: log.nama, kode: log.kode, partNumber: log.partNumber, partNumbersAlt: log.partNumbersAlt, merek: log.merek, kodePajak: log.kodePajak, qtyText: fmtItem(Math.abs(log.jumlah), log) }],
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal mencetak");

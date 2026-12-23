@@ -1944,6 +1944,8 @@ export async function returNota(data: any): Promise<any> {
       ]);
       const hasil = row?.shop_retur as { id?: string; duplikat?: boolean };
       if (!hasil?.duplikat) await audit(me, `Retur ${hasil?.id ?? ""}`);
+      // Retur sudah tersimpan: kalau keterangan barang gagal diambil, nota tetap dicetak apa adanya.
+      if (hasil) await lengkapiRetur([hasil]).catch(() => undefined);
       return hasil;
     } catch (error) {
       throw new Error(cleanError(error));
@@ -2083,6 +2085,24 @@ export async function editManual(data: any) {
   }
 }
 
+/** Tambahkan kode pajak, part number, part number alt, dan merek ke barang di data retur (lewat baris nota / barang). */
+async function lengkapiRetur<T>(rows: T[]): Promise<T[]> {
+  const semua = (rows as Array<Record<string, any>>).flatMap((r) => [r?.items, r?.exchange_items, r?.exchangeItems].flatMap((x) => (Array.isArray(x) ? x : [])));
+  if (!semua.length) return rows;
+  const db = await sql();
+  const info = await db.query<Record<string, unknown>>(
+    `select l.id as line_id, p.id as product_id, p.kode_pajak, p.part_number, p.part_numbers_alt, p.merek
+       from products p left join invoice_lines l on l.product_id = p.id and l.id = any($1::bigint[])
+      where l.id is not null or p.id = any($2::bigint[])`,
+    [semua.map((i) => Number(i.lineId) || 0), semua.map((i) => Number(i.productId) || 0)]);
+  for (const i of semua) {
+    const p = info.find((x) => (Number(i.lineId) && Number(x.line_id) === Number(i.lineId)) || (Number(i.productId) && Number(x.product_id) === Number(i.productId)));
+    if (!p) continue;
+    for (const k of ["kode_pajak", "part_number", "part_numbers_alt", "merek"]) if (!i[k]) i[k] = p[k];
+  }
+  return rows;
+}
+
 export async function deleteRetur(data: any) {
   const me = await requireStaff();
   assertAdmin(me);
@@ -2166,6 +2186,7 @@ export async function findRetur(data: any) {
     [inv.retur_id || "", parent, inv.total || 0],
   );
   if (!row) return null;
+  await lengkapiRetur([row]);
   return {
     id: String(row.id ?? ""),
     parent_invoice: String(row.parent_invoice ?? ""),
@@ -3020,7 +3041,10 @@ export async function listSalesNotes(data: any) {
     ? await db.query<Record<string, unknown>>(
         `select l.invoice_id, l.jenis, l.jumlah, l.satuan, l.harga_satuan,
                 coalesce(nullif(l.custom_item, ''), p.nama, 'Barang') as nama,
-                coalesce(p.part_number, '') as part_number
+                coalesce(p.part_number, '') as part_number,
+                coalesce(nullif(l.part_numbers_alt, ''), p.part_numbers_alt, '') as pn_alt,
+                coalesce(nullif(l.merek, ''), p.merek, '') as merek,
+                coalesce(p.kode_pajak, '') as kode_pajak
          from invoice_lines l left join products p on p.id = l.product_id
          where l.invoice_id = any($1::bigint[]) order by l.id`,
         [ids],
@@ -3029,7 +3053,7 @@ export async function listSalesNotes(data: any) {
   const byInv = new Map<number, Array<Record<string, unknown>>>();
   for (const l of lines) {
     const key = Number(l.invoice_id);
-    byInv.set(key, [...(byInv.get(key) ?? []), { jenis: String(l.jenis ?? ""), jumlah: Number(l.jumlah ?? 0), satuan: String(l.satuan ?? ""), harga_satuan: Number(l.harga_satuan ?? 0), nama: String(l.nama ?? ""), part_number: String(l.part_number ?? "") }]);
+    byInv.set(key, [...(byInv.get(key) ?? []), { jenis: String(l.jenis ?? ""), jumlah: Number(l.jumlah ?? 0), satuan: String(l.satuan ?? ""), harga_satuan: Number(l.harga_satuan ?? 0), nama: String(l.nama ?? ""), part_number: String(l.part_number ?? ""), pn_alt: String(l.pn_alt ?? ""), merek: String(l.merek ?? ""), kode_pajak: String(l.kode_pajak ?? "") }]);
   }
   return notes.map((n) => ({
     nomor: String(n.nomor ?? ""),
@@ -3181,6 +3205,9 @@ export async function listBon(data: any): Promise<any> {
            select json_agg(json_build_object(
              'nama', coalesce(nullif(l.custom_item, ''), p.nama, 'Barang'),
              'kode_pajak', coalesce(p.kode_pajak, ''),
+             'part_number', coalesce(p.part_number, ''),
+             'pn_alt', coalesce(nullif(l.part_numbers_alt, ''), p.part_numbers_alt, ''),
+             'merek', coalesce(nullif(l.merek, ''), p.merek, ''),
              'qty', l.jumlah,
              'satuan', l.satuan,
              'harga', l.harga_satuan
@@ -3226,7 +3253,8 @@ export async function listTax(data: any): Promise<any> {
       );
     }
     const rows = await db.query(
-      `select * from tax_lines where ${where.join(" and ")} order by tanggal desc limit 5000`,
+      `select *, (select coalesce(nullif(il.part_numbers_alt, ''), pr.part_numbers_alt, '') from invoice_lines il left join products pr on pr.id = il.product_id where il.id = tax_lines.line_id) as pn_alt
+       from tax_lines where ${where.join(" and ")} order by tanggal desc limit 5000`,
       params,
     );
     return rows;
@@ -3253,7 +3281,7 @@ export async function shiftLedger(data: any): Promise<any> {
          order by tanggal desc`,
         [shift.id, shift.cashierName, shift.start, shift.end],
       );
-      const returs = await db.query(`select * from returs where shift_id = $1 order by tanggal desc`, [shift.id]);
+      const returs = await lengkapiRetur(await db.query(`select * from returs where shift_id = $1 order by tanggal desc`, [shift.id]));
       return { drawer: Number(drawer?.n ?? 0), invoices, moves, returs, shift };
     }
     const params: unknown[] = [];
@@ -3268,7 +3296,7 @@ export async function shiftLedger(data: any): Promise<any> {
     }
     const invoices = await db.query(`select * from invoices where source = 'Kasir' and ${filter} order by tanggal desc limit 5000`, params);
     const moves = await db.query(`select * from cash_moves where ${filter} order by tanggal desc limit 5000`, params);
-    const returs = await db.query(`select * from returs where ${filter} order by tanggal desc limit 5000`, params);
+    const returs = await lengkapiRetur(await db.query(`select * from returs where ${filter} order by tanggal desc limit 5000`, params));
     return { drawer: null, invoices, moves, returs, shift: null };
   }
 
@@ -6698,6 +6726,7 @@ export async function gudangLogs(data: { q?: unknown; tipe?: unknown; belumDicek
     `select l.id, l.product_id, l.tipe, l.jumlah, l.qty_input, l.satuan_input, l.catatan, l.oleh, l.oleh_nama, l.tanggal,
             l.dicek, l.dicek_nama, l.dicek_pada, l.diubah_nama, l.diubah_pada,
             coalesce(p.kode, '') as kode, coalesce(p.nama, '(barang dihapus)') as nama, coalesce(p.part_number, '') as part_number,
+            p.part_numbers_alt, p.merek, p.kode_pajak,
             coalesce(p.satuan, 'Pcs') as satuan, coalesce(p.satuan_alt, '') as satuan_alt, coalesce(p.isi_satuan_alt, 0) as isi_satuan_alt,
             exists (select 1 from gudang_items g where g.product_id = l.product_id) as item_ada
      from gudang_log l left join products p on p.id = l.product_id
@@ -6712,7 +6741,8 @@ export async function gudangLogs(data: { q?: unknown; tipe?: unknown; belumDicek
     productId: Number(row.product_id),
     kode: String(row.kode ?? ""),
     nama: String(row.nama ?? ""),
-    partNumber: String(row.part_number ?? ""),
+    partNumbersAlt: String(row.part_numbers_alt ?? ""), merek: String(row.merek ?? ""), kodePajak: String(row.kode_pajak ?? ""),
+      partNumber: String(row.part_number ?? ""),
     satuan: String(row.satuan ?? "Pcs"),
     satuanAlt: String(row.satuan_alt ?? ""),
     isiSatuanAlt: Number(row.isi_satuan_alt ?? 0),

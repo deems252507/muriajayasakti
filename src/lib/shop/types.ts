@@ -372,6 +372,9 @@ export type GudangItem = {
 };
 
 export type GudangLog = {
+  partNumbersAlt?: string;
+  merek?: string;
+  kodePajak?: string;
   id: number;
   productId: number;
   kode: string;

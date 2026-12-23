@@ -6,7 +6,7 @@ import { confirmDialog } from "@/lib/confirm";
 import { MultiFilter } from "@/components/shop/multi-filter";
 import { inputClass, Panel, Field, PrimaryButton } from "@/components/shop/shell";
 import { loadPriceList, savePriceList, searchSparepart, type PriceAction } from "@/lib/shop/pricelist";
-import { hitungHarga, pakaiPersen, type PriceCategory, type PriceItem } from "@/lib/shop/pricelist-calc";
+import { hitungHarga, pakaiPersen, type PriceCategory, type PriceItem, rincian } from "@/lib/shop/pricelist-calc";
 import { openPrint } from "@/lib/shop/print";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 
@@ -49,7 +49,7 @@ function cetak(cats: PriceCategory[], items: PriceItem[]) {
     const { adaSatuan, adaDus } = kolom(isiKategori);
     const rows = isiKategori.map((i, n) => {
       const h = hitungHarga(i, cat);
-      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="h">${harga(h.pack)}</td>` : ""}</tr>`;
+      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}${rincian(i) ? `<div style="font-size:9px;font-weight:600">${esc(rincian(i))}</div>` : ""}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="h">${harga(h.pack)}</td>` : ""}</tr>`;
     });
     if (!rows.length) return "";
     return `<div class="judul"><h2>DAFTAR HARGA ${esc(cat.name.toUpperCase())}</h2><span>Berlaku per ${tanggal}</span></div><table><thead><tr><th class="c">No</th><th>Nama item</th><th class="c">Kemasan</th>${adaSatuan ? `<th class="h">${adaDus ? "Harga satuan" : "Harga"}</th>` : ""}${adaDus ? `<th class="h">Harga per dus</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
@@ -223,7 +223,7 @@ function DaftarHargaPage() {
                     <td className="p-2"><input key={`${i.id}-${n}`} className="h-9 w-14 rounded-lg border border-line text-center" inputMode="numeric" aria-label={`Nomor urut ${i.name}`} defaultValue={n + 1} disabled={busy}
                       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
                       onBlur={(e) => { const ke = digits(e.target.value); if (ke) pindah("item", itemIds, i.id, ke - 1); e.target.value = String(n + 1); }} /></td>
-                    <td className="p-2 font-bold">{i.name}</td>
+                    <td className="p-2 font-bold">{i.name}{rincian(i) ? <div className="text-xs font-semibold text-muted">{rincian(i)}</div> : null}</td>
                     <td className="p-2">{i.packaging}</td>
                     {adaSatuan ? <td className="p-2 text-right">{harga(h.unit)}{i.manualUnit !== null && h.unit !== null ? <span className="block text-[11px] text-amber-700">manual</span> : null}</td> : null}
                     {adaDus ? <td className="p-2 text-right">{harga(h.pack)}{i.manualPack !== null && h.pack !== null ? <span className="block text-[11px] text-amber-700">manual</span> : null}</td> : null}

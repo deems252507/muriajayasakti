@@ -46,7 +46,8 @@ export async function load() {
   const items = await db.query<PriceItem>(
     `select i.id, i.category_id as "categoryId", i.name, i.packaging, i.per_pack as "perPack", i.base_price as "basePrice",
        i.markup_pct::float8 as "markupPct", i.unit_pct::float8 as "unitPct", i.base_unit as "baseUnit", i.manual_unit as "manualUnit", i.manual_pack as "manualPack",
-       coalesce(p.harga_beli, 0)::float8 as beli, i.awal is not null as "bisaKembali"
+       coalesce(p.harga_beli, 0)::float8 as beli, i.awal is not null as "bisaKembali",
+       p.part_number as "partNumber", p.part_numbers_alt as "partNumbersAlt", p.merek, p.kode_pajak as "kodePajak"
      from price_list_item i left join products p on p.id = i.product_id order by i.sort, i.id`);
   const isAdmin1 = Boolean(me.canManageStaff);
   const admins = isAdmin1
