@@ -100,6 +100,8 @@ function kopResmi(logo: string) {
 }
 
 function kakiResmi(judul: string) {
+  // Laporan internal tidak memakai penutup untuk pelanggan.
+  if (/^(Laporan Kas|Laporan Pajak|Nota Pajak)/.test(judul)) return "";
   return `<footer class="kaki"><p>${ikon('<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>')}<span>${judul === "Riwayat Transaksi" || judul.startsWith("STOK ") ? "Laporan ini dibuat dari data yang tersimpan di sistem." : "Harga dapat berubah sewaktu-waktu sesuai kebijakan perusahaan."}</span></p>
     <p>${ikon('<path d="M12 21C5 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-2 7-9 12z"/>')}<span>Terima kasih telah mempercayakan kebutuhan sparepart Anda kepada kami.</span></p>
     <div><b>${esc(shop.nama)}</b><i>Mitra terpercaya untuk kebutuhan otomotif Anda</i></div></footer>`;
@@ -285,7 +287,8 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
   }
   openPrint(
     onlyNomor ? `Nota Pajak ${onlyNomor}` : "Laporan Pajak Internal",
-    `<div class="doc-title"><div><h2>LAPORAN PAJAK INTERNAL</h2><p>Periode: ${esc(start || "-")} s/d ${esc(end || "-")}</p></div></div>
+    `<style>table { font-size: 12px; border-collapse: collapse; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; font-size: 10.5px; } table td { border: 1px solid #a9c4e8; padding: 5px 7px; font-weight: 600; } .stats b { font-size: 17px; }</style>
+    <div class="judul"><h2>LAPORAN PAJAK INTERNAL</h2><span>Periode: ${esc(start || "-")} s/d ${esc(end || "-")}</span></div>
     <div class="stats">
       <div><span>TOTAL NOTA</span><b>${groups.size}</b></div>
       <div><span>TOTAL DPP</span><b>${money(dpp)}</b></div>
@@ -294,6 +297,7 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
     </div>
     <table><thead><tr><th>No</th><th>Barang</th><th>Part Number</th><th>Kode Pajak</th><th>Qty</th><th>DPP</th><th>PPN</th><th>Nilai PPN</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
     <p class="foot">DPP + Nilai PPN = Total Barang</p>`,
+    true,
     true,
   );
 }
@@ -717,7 +721,8 @@ export function printCashDaily(input: {
   }).join("") || kosong(5, "Tidak ada retur barang");
   openPrint(
     "Laporan Kas Harian",
-    `<div class="doc-title"><div><h2>LAPORAN KAS HARIAN</h2><p>Periode: ${esc(input.start)} s/d ${esc(input.end)}</p></div></div>
+    `<style>table { font-size: 12px; border-collapse: collapse; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; font-size: 10.5px; } table td { border: 1px solid #a9c4e8; padding: 5px 7px; font-weight: 600; } .stats b { font-size: 17px; }</style>
+    <div class="judul"><h2>LAPORAN KAS HARIAN</h2><span>Periode: ${esc(input.start)} s/d ${esc(input.end)}</span></div>
     <div class="stats">
       <div><span>Total Penjualan</span><b>${money(input.invoices.reduce((sum, row) => sum + Number(row.total || 0), 0))}</b><small>Semua nota kasir</small></div>
       <div><span>Uang Masuk Laci</span><b>${money(uangMasuk)}</b><small>Penjualan Cash + Tambahan</small></div>
@@ -736,6 +741,7 @@ export function printCashDaily(input: {
     <table><thead><tr><th>No</th><th>Waktu</th><th>Kasir</th><th>Keterangan</th><th class="right">Jumlah</th></tr></thead><tbody>${keluarHtml}</tbody></table>
     <h3>5. Rincian Retur & Tukar Barang</h3>
     <table><thead><tr><th>No</th><th>Waktu</th><th>No Retur</th><th>Pelanggan</th><th class="right">Selisih</th></tr></thead><tbody>${returHtml}</tbody></table>`,
+    true,
     true,
   );
 }
