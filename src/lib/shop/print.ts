@@ -99,11 +99,31 @@ function kopResmi(logo: string) {
   </header>`;
 }
 
+// a, b, ... z, aa, ab, ... untuk barang di dalam satu nota
+const huruf = (i: number): string => (i < 26 ? "" : huruf(Math.floor(i / 26) - 1)) + String.fromCharCode(97 + (i % 26));
+
+/** "2026-12-21" menjadi "21 Des 2026". Teks lain dikembalikan apa adanya. */
+const tglSingkat = (iso: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(iso)
+    ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })
+    : iso;
+
+function tglPeriode(start: string, end: string, awal = "Awal", akhir = "Sekarang") {
+  if (start && start === end) return tglSingkat(start);
+  // Bulan dan tahun sama: cukup "1–21 Des 2026".
+  if (start && end && start < end && start.slice(0, 7) === end.slice(0, 7)) return `${Number(start.slice(8))}–${tglSingkat(end)}`;
+  return `${start ? tglSingkat(start) : awal} s/d ${end ? tglSingkat(end) : akhir}`;
+}
+
+/** Tabel bergaris biru yang sama di semua kertas A4 desain baru. */
+const GAYA_TABEL = `<style>table, table.grid { font-size: 12px; border-collapse: collapse; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; font-size: 10.5px; } table td { border: 1px solid #a9c4e8; padding: 5px 7px; font-weight: 600; } .mini th, .mini th:first-child, .mini th:last-child { background: #0b2a66; color: #fff; }</style>`;
+
 function kakiResmi(judul: string) {
-  // Laporan internal tidak memakai penutup untuk pelanggan.
-  if (/^(Laporan Kas|Laporan Pajak|Nota Pajak)/.test(judul)) return "";
-  return `<footer class="kaki"><p>${ikon('<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>')}<span>${judul === "Riwayat Transaksi" || judul.startsWith("STOK ") ? "Laporan ini dibuat dari data yang tersimpan di sistem." : "Harga dapat berubah sewaktu-waktu sesuai kebijakan perusahaan."}</span></p>
-    <p>${ikon('<path d="M12 21C5 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-2 7-9 12z"/>')}<span>Terima kasih telah mempercayakan kebutuhan sparepart Anda kepada kami.</span></p>
+  // Ucapan terima kasih hanya untuk dokumen yang dilihat pelanggan atau pemasok.
+  const retur = judul.startsWith("Retur Pembelian");
+  if (!retur && judul !== "Laporan Piutang") return "";
+  return `<footer class="kaki"><p>${ikon('<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>')}<span>${retur ? "Mohon retur ini diperiksa dan diproses." : "Mohon pembayaran disesuaikan dengan nota di atas."}</span></p>
+    <p>${ikon('<path d="M12 21C5 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-2 7-9 12z"/>')}<span>${retur ? "Terima kasih atas kerja samanya." : "Terima kasih telah mempercayakan kebutuhan sparepart Anda kepada kami."}</span></p>
     <div><b>${esc(shop.nama)}</b><i>Mitra terpercaya untuk kebutuhan otomotif Anda</i></div></footer>`;
 }
 
@@ -263,8 +283,6 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
   const money = (value: unknown) => `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
   let body = "";
   let noNota = 0;
-  // a, b, ... z, aa, ab, ... untuk barang di dalam satu nota
-  const huruf = (i: number): string => (i < 26 ? "" : huruf(Math.floor(i / 26) - 1)) + String.fromCharCode(97 + (i % 26));
   let dpp = 0;
   let ppn = 0;
   let bruto = 0;
@@ -290,7 +308,7 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
   openPrint(
     onlyNomor ? `Nota Pajak ${onlyNomor}` : "Laporan Pajak Internal",
     `<style>table { font-size: 12px; border-collapse: collapse; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; font-size: 10.5px; } table td { border: 1px solid #a9c4e8; padding: 5px 7px; font-weight: 600; } .stats b { font-size: 17px; }</style>
-    <div class="judul"><h2>LAPORAN PAJAK INTERNAL</h2><span>Periode: ${esc(start || "-")} s/d ${esc(end || "-")}</span></div>
+    <div class="judul"><h2>LAPORAN PAJAK INTERNAL</h2><span>Periode: ${esc(tglPeriode(start, end, "-", "-"))}</span></div>
     <div class="stats">
       <div><span>TOTAL NOTA</span><b>${groups.size}</b></div>
       <div><span>TOTAL DPP</span><b>${money(dpp)}</b></div>
@@ -724,7 +742,7 @@ export function printCashDaily(input: {
   openPrint(
     "Laporan Kas Harian",
     `<style>table { font-size: 12px; border-collapse: collapse; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; font-size: 10.5px; } table td { border: 1px solid #a9c4e8; padding: 5px 7px; font-weight: 600; } .stats b { font-size: 17px; }</style>
-    <div class="judul"><h2>LAPORAN KAS HARIAN</h2><span>Periode: ${esc(input.start)} s/d ${esc(input.end)}</span></div>
+    <div class="judul"><h2>LAPORAN KAS HARIAN</h2><span>Periode: ${esc(tglPeriode(input.start, input.end))}</span></div>
     <div class="stats">
       <div><span>Total Penjualan</span><b>${money(input.invoices.reduce((sum, row) => sum + Number(row.total || 0), 0))}</b><small>Semua nota kasir</small></div>
       <div><span>Uang Masuk Laci</span><b>${money(uangMasuk)}</b><small>Penjualan Cash + Tambahan</small></div>
@@ -884,6 +902,7 @@ export function printDebtReport(rows: Array<Record<string, unknown>>, start: str
   let sisa = 0;
   let lunas = 0;
   let cards = "";
+  let noNota = 0;
   for (const [name, invoices] of groups) {
     const piutang = invoices.filter((inv) => inv.status_bayar === "Bon").reduce((sum, inv) => sum + Number(inv.total), 0);
     const sudah = invoices.filter((inv) => inv.status_bayar === "Lunas").reduce((sum, inv) => sum + Number(inv.total), 0);
@@ -891,21 +910,24 @@ export function printDebtReport(rows: Array<Record<string, unknown>>, start: str
     lunas += sudah;
     const notes = invoices.map((inv) => {
       const items = asList(inv.items);
-      const itemRows = items.map((item) => `<tr><td><b>${esc(item.nama)}</b>${rinci(item)}</td><td class="center">${esc(item.qty)} ${esc(item.satuan || "")}</td><td class="right">${money(item.harga)}</td><td class="right bold">${money(Number(item.harga) * Number(item.qty))}</td></tr>`).join("");
+      const itemRows = items.map((item, index) => `<tr><td class="center">${huruf(index)}</td><td><b>${esc(item.nama)}</b>${rinci(item)}</td><td class="center">${esc(item.qty)} ${esc(item.satuan || "")}</td><td class="right">${money(item.harga)}</td><td class="right bold">${money(Number(item.harga) * Number(item.qty))}</td></tr>`).join("");
       const lunasInfo = inv.status_bayar === "Lunas" && inv.tanggal_lunas ? `<br><span class="pos">Lunas: ${esc(whenText(inv.tanggal_lunas))}</span>` : "";
       const ket = inv.keterangan ? `<br><b>Keterangan:</b> ${esc(inv.keterangan)}` : "";
-      return `<div class="nota"><div class="nota-head"><div><b>Inv:</b> ${esc(inv.nomor)}<br><b>${String(inv.source) === "Manual" ? "Dibuat Admin" : "Kasir"}:</b> ${esc(inv.kasir || "-")}<br><b>Tgl Bon:</b> ${esc(whenText(inv.tanggal))}${lunasInfo}${ket}</div><div class="right"><b class="${inv.status_bayar === "Lunas" ? "pos" : "neg"}">${esc(String(inv.status_bayar || "").toUpperCase())}</b><br><b style="font-size:12px">Total: ${money(inv.total)}</b></div></div><table class="mini"><thead><tr><th>Nama Barang</th><th class="center">Qty</th><th class="right">Harga</th><th class="right">Subtotal</th></tr></thead><tbody>${itemRows || `<tr><td colspan="4" class="center">Tidak ada barang</td></tr>`}</tbody></table></div>`;
+      return `<div class="nota"><div class="nota-head"><div><b>${++noNota}. Inv:</b> ${esc(inv.nomor)}<br><b>${String(inv.source) === "Manual" ? "Dibuat Admin" : "Kasir"}:</b> ${esc(inv.kasir || "-")}<br><b>Tgl Bon:</b> ${esc(whenText(inv.tanggal))}${lunasInfo}${ket}</div><div class="right"><b class="${inv.status_bayar === "Lunas" ? "pos" : "neg"}">${esc(String(inv.status_bayar || "").toUpperCase())}</b><br><b style="font-size:12px">Total: ${money(inv.total)}</b></div></div><table class="mini"><thead><tr><th class="center" style="width:30px">No</th><th>Nama Barang</th><th class="center">Qty</th><th class="right">Harga</th><th class="right">Subtotal</th></tr></thead><tbody>${itemRows || `<tr><td colspan="5" class="center">Tidak ada barang</td></tr>`}</tbody></table></div>`;
     }).join("");
     cards += `<div class="cust"><div class="cust-head"><h3>${esc(name)}</h3><div>Sisa Piutang: <b class="neg" style="font-size:13px">${money(piutang)}</b> <span class="muted">|</span> Histori Lunas: <b class="pos">${money(sudah)}</b></div></div>${notes}</div>`;
   }
   openPrint(
     "Laporan Piutang",
-    `<div class="doc-title"><div><h2>LAPORAN BON / PIUTANG PELANGGAN</h2><p>Periode Bon: ${esc(start || "Awal")} s/d ${esc(end || "Sekarang")} | Status: ${esc(status || "Semua")}</p></div></div>
+    `${GAYA_TABEL}
+    <div class="judul"><h2>LAPORAN BON / PIUTANG</h2><span>Periode: ${esc(tglPeriode(start, end))} · Status: ${esc(status || "Semua")}</span></div>
     <div class="stats">
       <div><span>Total Sisa Piutang</span><b style="color:#dc2626">${money(sisa)}</b></div>
       <div><span>Total Histori Lunas</span><b style="color:#16a34a">${money(lunas)}</b></div>
     </div>
     ${cards}`,
+    false,
+    true,
   );
 }
 
@@ -960,7 +982,7 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
   openPrint(
     "Riwayat Transaksi",
     `<style>.mitra { display: inline-block; margin-left: 12px; padding: 1px 9px; border-radius: 4px; background: #f5b50a; color: #000; font-size: 13.5px; font-weight: 900; text-transform: uppercase; } tr.invoice-head { break-after: avoid; } table td { border: 1px solid #cbd5e1; padding: 5px 8px; font-weight: 600; } table th, table th:first-child, table th:last-child { border-radius: 0; background: #0b2a66; }</style>
-    <div class="judul"><h2>LAPORAN RIWAYAT TRANSAKSI</h2><span>Periode: ${esc(start || "Awal")} s/d ${esc(end || "Sekarang")}</span></div>
+    <div class="judul"><h2>LAPORAN RIWAYAT TRANSAKSI</h2><span>Periode: ${esc(tglPeriode(start, end))}</span></div>
     <div class="stats">
       <div><span>Total Nota</span><b>${groups.size}</b></div>
       <div><span>Total Nilai Barang Keluar</span><b>${money(keluarAll)}</b></div>
@@ -1166,7 +1188,8 @@ export function printSupplierReturn(
   const fakturText = fakturs.map(([no]) => no).join(", ");
   openModernPrint(
     `Retur Pembelian ${row.returNo}`,
-    `<div class="doc-title"><div><h2>Retur Pembelian</h2><p>No. ${esc(row.returNo)}${fakturText ? ` · dari Faktur Pembelian ${esc(fakturText)}` : ""}</p></div></div>
+    `${GAYA_TABEL}
+    <div class="judul"><h2>RETUR PEMBELIAN</h2><span>No. ${esc(row.returNo)}${fakturText ? ` · dari Faktur ${esc(fakturText)}` : ""}</span></div>
     <div class="cards">
       <div class="card"><span class="lbl">Kepada (Pemasok)</span><b class="big">${esc(row.supplierName)}</b>${supplier?.alamat ? `<p>${esc(supplier.alamat)}</p>` : ""}${supplier?.telp ? `<p>Telp: ${esc(supplier.telp)}</p>` : ""}</div>
       <div class="card meta">
@@ -1188,6 +1211,8 @@ export function printSupplierReturn(
       </div>
     </div>
     <div class="sign"><div><p>Dibuat oleh,</p><i></i></div><div><p>Pengantar / pengirim,</p><i></i></div><div><p>Diterima pemasok,</p><i></i></div></div>`,
+    false,
+    true,
   );
 }
 
@@ -1280,7 +1305,8 @@ export function printSuratMutasi(doc: {
   </tr>`).join("");
   openModernPrint(
     `Surat Mutasi ${doc.nomor}`,
-    `<div class="doc-title"><div><h2>Surat Mutasi Barang</h2><p>No. ${esc(doc.nomor)}</p></div></div>
+    `${GAYA_TABEL}
+    <div class="judul"><h2>SURAT MUTASI BARANG</h2><span>No. ${esc(doc.nomor)}</span></div>
     <div class="cards">
       <div class="card"><span class="lbl">Perpindahan barang</span><b class="big">${esc(doc.dari)} &rarr; ${esc(doc.ke)}</b>${doc.referensi ? `<p>${esc(doc.referensi)}</p>` : ""}</div>
       <div class="card meta">
@@ -1294,6 +1320,8 @@ export function printSuratMutasi(doc: {
     </table>
     <div class="bottom"><div class="notes"><span class="lbl">Keterangan</span><p>${esc(doc.catatan || "-")}</p></div></div>
     <div class="sign"><div><p>Yang memindahkan,</p><i></i></div><div><p>Yang menerima,</p><i></i></div><div><p>Mengetahui (Admin),</p><i></i></div></div>`,
+    false,
+    true,
   );
 }
 
