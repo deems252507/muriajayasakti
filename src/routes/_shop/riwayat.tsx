@@ -345,7 +345,7 @@ function RiwayatPage() {
                   <td className={`px-3 py-2 text-xs font-bold ${String(row.jenis) === "MASUK" ? "text-emerald-700" : "text-red-600"}`}>{String(row.jenis)}</td>
                   <td className="num whitespace-nowrap px-3 py-2 text-right"><span className={`inline-block rounded-md px-2 py-0.5 text-sm font-extrabold ${qtyWarna(row.jenis)}`}>{grouped(Number(row.jumlah))} {String(row.satuan)}</span></td>
                   <td className="num whitespace-nowrap px-3 py-2 text-right">{Number(row.harga_satuan) ? rupiah(Number(row.harga_satuan)) : "-"}</td>
-                  <td className="px-3 py-2 text-xs"><MarkWords text={String(row.tujuan || "-")} q={q} /></td>
+                  <td className="px-3 py-2 text-base font-black uppercase text-black"><MarkWords text={String(row.tujuan || "-")} q={q} /></td>
                   {me.role === "Admin" ? (
                     <td className="whitespace-nowrap px-3 py-2">
                       <div className="flex items-start gap-2">
@@ -393,7 +393,7 @@ function RiwayatPage() {
                       <span className="font-bold"><MarkWords text={nomor} q={q} /></span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-sm font-extrabold text-slate-900">{when(String(inv.tanggal))}</td>
-                    <td className="px-3 py-3 text-xs"><MarkWords text={String(inv.tujuan || "-")} q={q} /><div className="text-muted">{src === "Manual" ? "Admin" : "Kasir"}: <MarkWords text={String(inv.kasir || "-")} q={q} /></div>{ketPengguna(inv.keterangan) ? <p className="mt-1 max-w-[220px] rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-800">Ket: <MarkWords text={ketPengguna(inv.keterangan)} q={q} /></p> : null}</td>
+                    <td className="px-3 py-3 text-xs"><div className="text-base font-black uppercase text-black"><MarkWords text={String(inv.tujuan || "-")} q={q} /></div><div className="text-muted">{src === "Manual" ? "Admin" : "Kasir"}: <MarkWords text={String(inv.kasir || "-")} q={q} /></div>{ketPengguna(inv.keterangan) ? <p className="mt-1 max-w-[220px] rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-800">Ket: <MarkWords text={ketPengguna(inv.keterangan)} q={q} /></p> : null}</td>
                     <td className="px-3 py-3">
                       {Number(inv.jumlah_baris) > 0 ? (
                         <>
@@ -445,7 +445,7 @@ function RiwayatPage() {
                     {String(inv.nomor)}
                   </p>
                   <p className="text-xs text-muted"><b className="text-sm font-extrabold text-slate-900">{when(String(inv.tanggal))}</b> · {String(inv.status_bayar)}</p>
-                  <p className="text-xs text-muted">{String(inv.source) === "Manual" ? "Admin" : "Kasir"}: {String(inv.kasir || "-")} · Pelanggan/Supplier: {String(inv.tujuan || "-")}</p>
+                  <p className="text-xs text-muted">{String(inv.source) === "Manual" ? "Admin" : "Kasir"}: {String(inv.kasir || "-")} · Pelanggan/Supplier: <b className="text-base font-black uppercase text-black">{String(inv.tujuan || "-")}</b></p>
                   {ketPengguna(inv.keterangan) ? <p className="mt-1 text-xs font-semibold text-slate-800">Keterangan: <MarkWords text={ketPengguna(inv.keterangan)} q={q} /></p> : null}
                 </div>
                 <div className="flex shrink-0 items-start gap-2">

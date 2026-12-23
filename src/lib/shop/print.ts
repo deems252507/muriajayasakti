@@ -72,9 +72,55 @@ function esc(value: unknown) {
 
 export const CAP_DRAF = `<div style="position:fixed;top:40%;left:0;right:0;text-align:center;transform:rotate(-24deg);font-size:150px;font-weight:900;letter-spacing:12px;color:#000;opacity:.12;pointer-events:none;z-index:99;-webkit-print-color-adjust:exact;print-color-adjust:exact">DRAF</div>`;
 
-export function openPrint(title: string, inner: string, landscape = false) {
-  openModernPrint(title, inner, landscape);
+export function openPrint(title: string, inner: string, landscape = false, resmi = false) {
+  openModernPrint(title, inner, landscape, resmi);
 }
+
+const ikon = (isi: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${isi}</svg>`;
+
+/** Kop bergambar untuk Daftar Harga dan Riwayat Transaksi. Alamat, telepon, dan slogan diambil dari profil toko (database). */
+function kopResmi(logo: string) {
+  const mobil = typeof location !== "undefined" ? `${location.origin}/brand/kop-mobil.webp` : "";
+  return `<header class="kop">
+    <svg class="lengkung" viewBox="0 0 200 110" preserveAspectRatio="none"><path fill="#0b2a66" d="M0 0H190C100 8 30 40 0 105Z"/><path fill="#f5b50a" d="M0 0H130C66 12 24 42 0 80Z"/><path fill="#fff" d="M0 0H105C54 12 20 36 0 66Z"/></svg>
+    ${logo ? `<img class="kop-logo" src="${esc(logo)}" alt="" onerror="this.style.display='none'">` : ""}
+    <div class="kop-teks"><h1>${esc(shop.nama)}</h1>${shop.tagline ? `<p class="slogan">${esc(shop.tagline)}</p>` : ""}
+      ${shop.alamat ? `<p>${ikon('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')}${esc(shop.alamat)}</p>` : ""}
+      ${shop.telepon ? `<p>${ikon('<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>')}${esc(shop.telepon)}</p>` : ""}</div>
+    <img class="kop-mobil" src="${esc(mobil)}" alt="" onerror="this.style.display='none'">
+  </header>`;
+}
+
+function kakiResmi(judul: string) {
+  return `<footer class="kaki"><p>${ikon('<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>')}<span>${judul === "Riwayat Transaksi" ? "Laporan ini dibuat dari data transaksi yang tersimpan di sistem." : "Harga dapat berubah sewaktu-waktu sesuai kebijakan perusahaan."}</span></p>
+    <p>${ikon('<path d="M12 21C5 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-2 7-9 12z"/>')}<span>Terima kasih telah mempercayakan kebutuhan sparepart Anda kepada kami.</span></p>
+    <div><b>${esc(shop.nama)}</b><i>Mitra terpercaya untuk kebutuhan otomotif Anda</i></div></footer>`;
+}
+
+const GAYA_RESMI = `
+  @page { margin: 8mm 8mm 11mm; @bottom-center { content: "Halaman " counter(page) " dari " counter(pages); font: 600 9px "Segoe UI", Arial, sans-serif; color: #0b2a66; } }
+  .lembar { display: flex; flex-direction: column; min-height: calc(100vh - 2px); }
+  .lembar > * { flex-shrink: 0; }
+  .kaki { margin-top: auto !important; }
+  .kop { position: relative; display: flex; align-items: center; height: 34mm; overflow: hidden; }
+  .lengkung { position: absolute; left: 0; top: 0; width: 34mm; height: 22mm; }
+  .kop-logo { position: relative; width: 36mm; height: 27mm; object-fit: contain; margin-left: 4mm; flex: none; }
+  .kop-teks { border-left: 2px solid #0b2a66; padding-left: 5mm; margin-left: 4mm; flex: 1; min-width: 0; }
+  .kop-teks h1 { margin: 0; font-size: 27px; line-height: 1.15; font-weight: 800; color: #0b2a66; }
+  .kop-teks p { margin: 2px 0 0; font-size: 11px; font-weight: 600; color: #111827; }
+  .kop-teks .slogan { font-size: 13px; font-style: italic; border-bottom: 2px solid #f5b50a; padding-bottom: 3px; margin-bottom: 3px; }
+  .kop-teks svg { width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; color: #0b2a66; }
+  .kop-mobil { height: 34mm; max-width: 58mm; object-fit: contain; flex: none; }
+  .judul { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0; padding: 7px 14px; border-radius: 9px; background: #0b2a66; color: #fff; break-after: avoid; }
+  .judul h2 { margin: 0; color: #fff; font-size: 18px; letter-spacing: .03em; }
+  .judul span { border-left: 2px solid #fff; padding-left: 14px; font-size: 11.5px; font-weight: 700; }
+  .kaki { display: flex; align-items: stretch; gap: 10px; margin-top: 8px; border-bottom: 4px solid #f5b50a; break-inside: avoid; }
+  .kaki p { flex: 1; display: flex; align-items: center; gap: 8px; margin: 0; font-size: 9.5px; font-weight: 600; }
+  .kaki svg { width: 22px; height: 22px; flex: none; color: #0b2a66; }
+  .kaki div { background: #0b2a66; color: #fff; padding: 8px 14px; border-radius: 28px 0 0 0; text-align: center; }
+  .kaki b { display: block; font-size: 14px; } .kaki i { font-size: 9px; }
+  .dicetak { margin: 4px 0 0; text-align: right; font-size: 8px; color: #6b7280; }
+`;
 
 /**
  * Lembar cetak berupa iframe tersembunyi di halaman yang sama (bukan jendela baru), jadi tidak kena pemblokir popup.
@@ -101,12 +147,12 @@ function bukaDialogCetak(win: Window, title: string) {
 }
 
 /** Cetak bergaya modern: kop berlogo, tabel header navy, baris bergaris tipis, kotak total. */
-export function openModernPrint(title: string, inner: string, landscape = false) {
+export function openModernPrint(title: string, inner: string, landscape = false, resmi = false) {
   const win = lembarCetak(1100);
   const logo = shop.logo || (typeof location !== "undefined" ? `${location.origin}/brand/logo.png` : "");
   win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
-  @page { size: ${landscape ? "A4 landscape" : "A4"}; margin: 12mm; }
+  @page { ${resmi ? "" : `size: ${landscape ? "A4 landscape" : "A4"}; `}margin: 12mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; color: #1f2937; margin: 0; line-height: 1.4; }
   .top { display: flex; flex-direction: row; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 0 0 12px; border-bottom: 3px solid #0f2a4a; position: relative; }
@@ -179,17 +225,19 @@ export function openModernPrint(title: string, inner: string, landscape = false)
   .sign i { display: block; margin-top: 52px; border-top: 1px solid #111827; }
   .foot { margin-top: 26px; padding-top: 8px; border-top: 1px solid #d1d5db; text-align: center; font-size: 10px; font-weight: 600; color: #374151; }
   @media print { thead { display: table-header-group; } tr { break-inside: avoid; } .sign, .bottom { break-inside: avoid; } }
-</style></head><body>
-  <div class="top">${logo ? `<img src="${esc(logo)}" alt="" onerror="this.style.display='none'">` : ""}<div><h1>${esc(shop.nama)}</h1><p>${esc([shop.alamat, shop.telepon].filter(Boolean).join(" | "))}</p></div></div>
+</style>${resmi ? `<style>${GAYA_RESMI}</style>` : ""}</head><body>
+  ${resmi ? `<div class="lembar">` : ""}
+  ${resmi ? kopResmi(logo) : `<div class="top">${logo ? `<img src="${esc(logo)}" alt="" onerror="this.style.display='none'">` : ""}<div><h1>${esc(shop.nama)}</h1><p>${esc([shop.alamat, shop.telepon].filter(Boolean).join(" | "))}</p></div></div>`}
   ${inner}
-  <div class="foot">Dicetak pada ${esc(new Date().toLocaleString("id-ID", { timeZone: "Asia/Makassar" }))}${printer.name ? ` oleh <b>${esc(printer.name)}</b>${printer.role ? ` (${esc(printer.role)})` : ""}` : ""} · ${esc(shop.nama)}</div>
+  ${resmi ? `${kakiResmi(title)}<p class="dicetak">Dicetak pada ${esc(new Date().toLocaleString("id-ID", { timeZone: "Asia/Makassar" }))}${printer.name ? ` oleh <b>${esc(printer.name)}</b>${printer.role ? ` (${esc(printer.role)})` : ""}` : ""} · ${esc(shop.nama)}</p>` : `<div class="foot">Dicetak pada ${esc(new Date().toLocaleString("id-ID", { timeZone: "Asia/Makassar" }))}${printer.name ? ` oleh <b>${esc(printer.name)}</b>${printer.role ? ` (${esc(printer.role)})` : ""}` : ""} · ${esc(shop.nama)}</div>`}
+  ${resmi ? "</div>" : ""}
 </body></html>`);
   win.document.close();
   // Tunggu logo selesai dimuat (maks. 1,5 detik) sebelum dialog cetak dibuka.
   let done = false;
   const go = () => { if (done) return; done = true; bukaDialogCetak(win, title); };
   win.addEventListener("load", () => setTimeout(go, 250));
-  setTimeout(go, 1500);
+  setTimeout(go, resmi ? 4000 : 1500);
 }
 
 export type TaxLine = Record<string, unknown>;
@@ -881,7 +929,7 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
     }
     const status = isBon ? "BON" : "LUNAS";
     const pembuat = source === "Manual" ? "Admin" : source === "Pemasok" ? "" : "Kasir";
-    body += `<tr class="invoice-head"><td colspan="8">NOTA ${esc(nomor)} · ${esc(source || "-")}<span style="margin-left:12px">${esc(whenText(first.tanggal))}</span><span style="margin-left:12px">${esc(first.tujuan || "Umum")}</span>${pembuat && first.kasir ? `<span style="margin-left:12px">${pembuat}: ${esc(first.kasir)}</span>` : ""}<span style="margin-left:12px">${status}${first.metode_bayar && first.metode_bayar !== "-" ? ` · ${esc(first.metode_bayar)}` : ""}</span>${ketPengguna(first.keterangan) ? `<span style="margin-left:12px">Ket: ${esc(ketPengguna(first.keterangan))}</span>` : ""}</td></tr>`;
+    body += `<tr class="invoice-head"><td colspan="8">NOTA ${esc(nomor)} · ${esc(source || "-")}<span style="margin-left:12px">${esc(whenText(first.tanggal))}</span><b class="mitra">${esc(first.tujuan || "Umum")}</b>${pembuat && first.kasir ? `<span style="margin-left:12px">${pembuat}: ${esc(first.kasir)}</span>` : ""}<span style="margin-left:12px">${status}${first.metode_bayar && first.metode_bayar !== "-" ? ` · ${esc(first.metode_bayar)}` : ""}</span>${ketPengguna(first.keterangan) ? `<span style="margin-left:12px">Ket: ${esc(ketPengguna(first.keterangan))}</span>` : ""}</td></tr>`;
     for (const row of items) {
       const nilai = Number(row.harga_satuan || 0) * Number(row.jumlah || 0);
       const isMasuk = String(row.jenis) === "MASUK";
@@ -893,7 +941,8 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
   }
   openPrint(
     "Riwayat Transaksi",
-    `<div class="doc-title"><div><h2>LAPORAN RIWAYAT TRANSAKSI</h2><p>Periode: ${esc(start || "Awal")} s/d ${esc(end || "Sekarang")}</p></div></div>
+    `<style>.mitra { display: inline-block; margin-left: 12px; padding: 1px 9px; border-radius: 4px; background: #f5b50a; color: #000; font-size: 13.5px; font-weight: 900; text-transform: uppercase; } tr.invoice-head { break-after: avoid; } table td { border: 1px solid #cbd5e1; padding: 5px 8px; font-weight: 600; } table th, table th:first-child, table th:last-child { border-radius: 0; background: #0b2a66; }</style>
+    <div class="judul"><h2>LAPORAN RIWAYAT TRANSAKSI</h2><span>Periode: ${esc(start || "Awal")} s/d ${esc(end || "Sekarang")}</span></div>
     <div class="stats">
       <div><span>Total Nota</span><b>${groups.size}</b></div>
       <div><span>Total Nilai Barang Keluar</span><b>${money(keluarAll)}</b></div>
@@ -905,6 +954,7 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
     </div>
     <table><thead><tr><th>No</th><th>Part Number</th><th>Nama Barang</th><th>Kode Pajak</th><th>Jenis</th><th>Qty</th><th>Harga</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
     <p class="foot">Total nota = jumlah nilai barang Keluar dikurangi diskon. Barang Masuk tidak ikut dihitung.</p>`,
+    true,
     true,
   );
 }
