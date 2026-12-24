@@ -1218,3 +1218,14 @@ td .xgroup, th .xgroup { flex-wrap: nowrap; max-width: none; flex-shrink: 0; }
 @keyframes ab-scroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 @keyframes ab-glitch-big { 0%, 100% { transform: none; } 80% { transform: translateX(-7px) skewX(10deg); } 85% { transform: translateX(6px); } 90% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ab-code pre, .ab-full h2.ab-big { animation: none; } }
+
+/* Lapisan peretas tambahan: hujan kode, log, dan banner. */
+.ab-code pre { color: #39ff7a; text-shadow: 0 0 6px rgba(0, 255, 90, 0.9); animation-duration: 16s; }
+.ab-code pre::first-line { color: #39ff7a; }
+.ab-code canvas { position: absolute; inset: 0; opacity: 0.55; }
+.ab-log { position: absolute; top: 64px; right: 16px; width: min(330px, 70vw); border: 1px solid #00ff66; background: rgba(0, 10, 3, 0.85); padding: 10px 12px; font: 700 12px/1.7 ui-monospace, Consolas, monospace; color: #4dff88; text-align: left; }
+.ab-denied { position: absolute; top: 0; left: 0; right: 0; background: #e0001b; padding: 10px; font: 900 18px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.3em; text-align: center; color: #fff; animation: ab-blink 0.9s steps(1, end) infinite; }
+.ab-hack > .ab-card { z-index: 1; }
+@media (max-width: 900px) { .ab-log { display: none; } }
+@keyframes ab-blink { 50% { background: #3a0007; color: #ff5263; } }
+@media (prefers-reduced-motion: reduce) { .ab-denied { animation: none; } }

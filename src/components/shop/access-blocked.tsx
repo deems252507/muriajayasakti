@@ -122,6 +122,7 @@ export function AccessBlockedOverlay({ note, estimate, name, photo = "" }: { not
   return (
     <div role="alertdialog" aria-modal="true" aria-labelledby="akses-judul" aria-describedby="akses-isi" className={`fixed inset-0 z-[9999] flex overflow-y-auto bg-[#060a12]/90 p-4 backdrop-blur-md ${hacked ? "ab-hack" : ""}`}>
       <div aria-hidden="true" className="ab-aura pointer-events-none fixed inset-0" />
+      {hacked ? <CodeRain /> : null}
       <div className="ab-card relative m-auto w-full max-w-sm overflow-hidden rounded-3xl bg-white/[0.04] p-6 text-center text-white shadow-[0_30px_90px_-25px_rgba(255,40,40,0.45)] ring-1 ring-white/10 backdrop-blur-xl md:max-w-xl md:p-8 lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-10 lg:p-12 lg:text-left">
         <div className="grid place-items-center">
           {hacked
