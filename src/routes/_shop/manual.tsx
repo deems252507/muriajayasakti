@@ -1,3 +1,4 @@
+import { PembayaranFaktur } from "@/components/shop/pembayaran-faktur";
 import { SearchInput } from "@/components/shop/search-input";
 import { useDraf } from "@/components/shop/draf";
 import { createFileRoute } from "@tanstack/react-router";
@@ -465,6 +466,9 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
           {items.some((row) => row.jenis === "KELUAR") ? <p className="num mt-3 text-right text-sm font-bold">Total nilai barang keluar: {rupiah(items.filter((row) => row.jenis === "KELUAR").reduce((sum, row) => sum + row.harga * row.qty, 0))}</p> : null}
           <p className="mt-3 text-xs text-slate-600">Satuan kedua (Dus/Set/Kg, dst.) mengurangi atau menambah stok sebanyak isinya dalam satuan dasar. Harga boleh dikosongkan. Barang Keluar: otomatis dari harga jual dan ikut dihitung ke pajak. Barang Masuk: harga (harga beli) dicatat di nota ini saja, tidak mengubah harga beli di Daftar Sparepart dan tidak masuk omzet. Nota tidak dicetak otomatis.</p>
           {melebihi.length ? <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">Ada barang keluar yang melebihi stok. Kurangi jumlahnya sebelum menyimpan.</p> : null}
+          {faktur ? (
+            <PembayaranFaktur tempo={bon} onTempo={setBon} jatuhTempo={jatuhTempo} onJatuhTempo={setJatuhTempo} tanggal={tanggal} />
+          ) : (
           <label className={`mt-3 flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 ${bon ? "border-amber-500 bg-amber-50" : "border-line bg-white"}`}>
             <input type="checkbox" className="mt-1 h-5 w-5" checked={bon} onChange={(e) => setBon(e.target.checked)} />
             <span className="text-sm">
@@ -472,6 +476,7 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
               <span className="mt-0.5 block text-xs text-slate-600">Nota masuk ke menu Bon / Piutang atas nama pelanggan di atas, dan dilunasi dari sana. Syarat: semua barang Keluar dan nama pelanggan terisi. Harga boleh dikosongkan dulu, bisa diedit nanti di menu Bon / Piutang.</span>
             </span>
           </label>
+          )}
           {bon && bonMasalah.length ? <ul className="mt-2 list-disc rounded-lg bg-amber-50 py-2 pl-7 pr-3 text-sm font-semibold text-amber-800">{bonMasalah.map((m) => <li key={m}>{m}</li>)}</ul> : null}
           {bon && !bonMasalah.length ? <p className="num mt-2 text-right text-sm font-bold text-amber-800">Piutang yang akan dicatat: {rupiah(totalKeluarNilai)}{totalKeluarNilai <= 0 ? " (harga bisa diisi nanti di Bon / Piutang)" : ""}</p> : null}
           {faktur ? (
@@ -480,9 +485,6 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
               <label className="flex items-center justify-between gap-3">Diskon nota (Rp)
                 <input className="h-11 w-40 rounded-lg border border-line bg-white px-2 text-right" inputMode="numeric" value={diskon ? grouped(diskon) : ""} placeholder="0" onChange={(e) => setDiskon(digits(e.target.value))} />
               </label>
-              {bon ? <label className="flex items-center justify-between gap-3">Jatuh tempo
-                <input type="date" className="h-11 rounded-lg border border-line bg-white px-2" value={jatuhTempo} min={tanggal} onChange={(e) => setJatuhTempo(e.target.value)} />
-              </label> : null}
               <label className="flex items-center justify-between gap-3">PPN
                 <select className="h-11 rounded-lg border border-line bg-white px-2 text-sm font-bold" value={ppnMode} onChange={(e) => setPpnMode(e.target.value as "none" | "include" | "exclude")}>
                   <option value="none">Tanpa PPN</option>

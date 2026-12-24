@@ -18,7 +18,7 @@ import { createSupplierReceipt, deleteSupplierReceipt, getPpnSetting, listPartne
 import { BarangFilterBar, useBarangFilter } from "@/components/shop/barang-filter";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { digits, fakturLineNet, grouped, rupiah, todayInput, tglPendek } from "@/lib/shop/format";
-import { printSupplierInvoice, printSupplierReceiptReport, shopBrand } from "@/lib/shop/print";
+import { lihatDulu, printSupplierInvoice, printSupplierReceiptReport, shopBrand } from "@/lib/shop/print";
 import type { Partner, Product, SupplierReceipt } from "@/lib/shop/types";
 import { defaultPpnSetting, diskonDariPersen, diskonDariRp, hitungBaris, hitungNota, ketikDesimal, parseDesimal, rupiahNota, tampilDesimal, type PpnMode, type PpnSetting } from "@/lib/shop/nota";
 
@@ -141,7 +141,7 @@ function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur, onDelet
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
           <h3 className="text-lg font-extrabold">Faktur Pembelian</h3>
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className="h-10 rounded-lg border border-line px-4 text-sm font-medium" onClick={() => { try { printSupplierInvoice(row, supplier); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); } }}>Cetak</button>
+            <button type="button" className="h-10 rounded-lg border border-line px-4 text-sm font-medium" onClick={() => { try { lihatDulu(() => printSupplierInvoice(row, supplier)); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal menampilkan faktur"); } }}>Lihat Cetakan</button>
             {canEdit ? <button type="button" className="h-10 rounded-lg border border-line px-4 text-sm font-medium" onClick={onRetur}>Retur ke Pemasok</button> : null}
             {canEdit ? <button type="button" className="h-10 rounded-lg border border-line px-4 text-sm font-medium" onClick={onEdit}>Ubah</button> : null}
             {canEdit ? <button type="button" className="h-10 rounded-lg border border-red-200 px-4 text-sm font-bold text-red-700" onClick={onDelete}>Hapus</button> : null}

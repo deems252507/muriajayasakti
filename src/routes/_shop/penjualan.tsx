@@ -13,7 +13,7 @@ import { AmbilTransaksi, FakturEditor } from "@/components/shop/faktur-editor";
 import { TransaksiForm } from "./manual";
 import { getInvoice, listInvoices, listPartners, rekeningFaktur, hapusFaktur } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
-import { printSalesInvoice, printSuratJalan } from "@/lib/shop/print";
+import { lihatDulu, printSalesInvoice, printSuratJalan } from "@/lib/shop/print";
 
 export const Route = createFileRoute("/_shop/penjualan")({ component: PenjualanPage });
 
@@ -90,9 +90,9 @@ function PenjualanPage() {
       // Diambil ulang saat mencetak supaya rekening tidak tertinggal kalau daftar di layar belum termuat.
       const daftar = await rekeningFaktur();
       const bank = bankId === "0" ? undefined : (daftar.find((b) => String(b.id) === bankId) ?? daftar[0]);
-      printSalesInvoice(invoice, res.lines as Nota[], buyer, bank);
+      lihatDulu(() => printSalesInvoice(invoice, res.lines as Nota[], buyer, bank));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal mencetak");
+      toast.error(error instanceof Error ? error.message : "Gagal menampilkan faktur");
     }
   }
 
@@ -166,7 +166,7 @@ function PenjualanPage() {
                 <td className="num text-right font-bold">{rupiah(Number(row.total))}</td>
                 <td className="px-3 py-2"><div className="flex items-center justify-end gap-1">
                   <button type="button" className="inline-flex h-10 whitespace-nowrap items-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void cetak(String(row.nomor))}>
-                    <Printer className="size-4" /> Cetak Faktur
+                    <Printer className="size-4" /> Lihat Faktur
                   </button>
                   <button type="button" className="h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void suratJalan(String(row.nomor))}>Surat Jalan</button>
                   {row.ppn_mode ? <>

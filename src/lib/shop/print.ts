@@ -177,9 +177,61 @@ function bukaDialogCetak(win: Window, title: string) {
   setTimeout(() => { document.title = judulAsal; }, 1000);
 }
 
+let modeLihat = false;
+
+/** Jalankan fungsi cetak sebagai pratinjau di layar: dialog cetak baru dibuka kalau tombolnya diklik. */
+export function lihatDulu(cetak: () => void) {
+  modeLihat = true;
+  try { cetak(); } finally { modeLihat = false; }
+}
+
+function lembarLihat(title: string) {
+  document.getElementById("lihat-faktur")?.remove();
+  const latar = document.createElement("div");
+  latar.id = "lihat-faktur";
+  latar.setAttribute("role", "dialog");
+  latar.setAttribute("aria-label", title);
+  latar.style.cssText = "position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#e5e7eb;padding-top:env(safe-area-inset-top,0px);";
+  const bar = document.createElement("div");
+  bar.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;background:#fff;border-bottom:1px solid #d1d5db;";
+  const judul = document.createElement("div");
+  const nama = document.createElement("b");
+  nama.textContent = title;
+  const petunjuk = document.createElement("div");
+  petunjuk.textContent = "Untuk mengunduh, pilih tujuan Save as PDF / Simpan sebagai PDF.";
+  petunjuk.style.cssText = "font-size:12px;color:#4b5563;";
+  judul.append(nama, petunjuk);
+  const tombol = document.createElement("div");
+  tombol.style.cssText = "display:flex;gap:8px;";
+  const cetak = document.createElement("button");
+  cetak.type = "button";
+  cetak.textContent = "Cetak / Unduh PDF";
+  cetak.style.cssText = "height:40px;padding:0 16px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;";
+  const tutup = document.createElement("button");
+  tutup.type = "button";
+  tutup.textContent = "Tutup";
+  tutup.style.cssText = "height:40px;padding:0 16px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#111827;font-weight:700;cursor:pointer;";
+  tombol.append(cetak, tutup);
+  bar.append(judul, tombol);
+  const area = document.createElement("div");
+  area.style.cssText = "flex:1;min-height:0;overflow:auto;padding:16px;";
+  const frame = document.createElement("iframe");
+  frame.title = title;
+  frame.style.cssText = "display:block;margin:0 auto;width:100%;min-width:760px;max-width:860px;height:100%;border:0;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.18);";
+  area.appendChild(frame);
+  latar.append(bar, area);
+  document.body.appendChild(latar);
+  const win = frame.contentWindow;
+  if (!win) throw new Error("Pratinjau tidak bisa dibuat. Muat ulang aplikasi lalu coba lagi.");
+  cetak.onclick = () => bukaDialogCetak(win, title);
+  tutup.onclick = () => latar.remove();
+  return win;
+}
+
 /** Cetak bergaya modern: kop berlogo, tabel header navy, baris bergaris tipis, kotak total. */
 export function openModernPrint(title: string, inner: string, landscape = false, resmi: boolean | "faktur" = false) {
-  const win = lembarCetak(1100);
+  const lihat = modeLihat;
+  const win = lihat ? lembarLihat(title) : lembarCetak(1100);
   const logo = shop.logo || (typeof location !== "undefined" ? `${location.origin}/brand/logo.png` : "");
   win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
@@ -264,6 +316,7 @@ export function openModernPrint(title: string, inner: string, landscape = false,
   ${resmi ? "</div>" : ""}
 </body></html>`);
   win.document.close();
+  if (lihat) return;
   // Tunggu logo selesai dimuat (maks. 1,5 detik) sebelum dialog cetak dibuka.
   let done = false;
   const go = () => { if (done) return; done = true; bukaDialogCetak(win, title); };

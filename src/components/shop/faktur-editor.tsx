@@ -1,3 +1,4 @@
+import { PembayaranFaktur } from "@/components/shop/pembayaran-faktur";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { editorPayload, editorSubtotal, ItemEditor, rowFromLine, type EditorAdd, type EditorRow } from "@/components/shop/item-editor";
@@ -45,7 +46,7 @@ export function AmbilTransaksi({ onClose, onPilih }: { onClose: () => void; onPi
   );
 }
 
-type Form = { tujuan: string; keterangan: string; ppnMode: string; diskon: number; jatuhTempo: string; penerima: string; hormat: string; bon: boolean; rows: EditorRow[]; adds: EditorAdd[] };
+type Form = { tujuan: string; keterangan: string; ppnMode: string; diskon: number; jatuhTempo: string; penerima: string; hormat: string; bon: boolean; dikunci: boolean; tanggal: string; rows: EditorRow[]; adds: EditorAdd[] };
 
 export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string; baru: boolean; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState<Form | null>(null);
@@ -68,6 +69,8 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
         penerima: String(inv.ttd_penerima ?? ""),
         hormat: String(inv.ttd_hormat ?? ""),
         bon: inv.status_bayar === "Bon",
+        dikunci: inv.metode_bayar === "Bon" && inv.status_bayar !== "Bon",
+        tanggal: new Date(String(inv.tanggal)).toLocaleDateString("en-CA", { timeZone: "Asia/Makassar" }),
         rows: (res.lines as Nota[]).map((line) => {
           const row = rowFromLine(line);
           const d = diskonBaris(line);
@@ -83,7 +86,7 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
     if (!form.tujuan.trim()) return toast.error("Isi nama pelanggan dulu.");
     setBusy(true);
     try {
-      const { rows, adds, bon: _bon, ...rest } = form;
+      const { rows, adds, dikunci: _dikunci, tanggal: _tanggal, ...rest } = form;
       const { lines, add } = editorPayload(rows, adds, true);
       await simpanFaktur({ data: { ...rest, nomor, lines, add } });
       toast.success(`Faktur ${nomor} tersimpan`);
@@ -129,9 +132,11 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
                 </select>
               </label>
             </div>
-            {form.bon ? <label className="mt-3 block text-sm">Jatuh tempo
-              <input type="date" className={`${inputClass} mt-1`} value={form.jatuhTempo} onChange={(e) => setForm({ ...form, jatuhTempo: e.target.value })} />
-            </label> : null}
+            {form.dikunci ? (
+              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">Pembayaran: Tempo, sudah dilunasi. Faktur ini dikunci karena kas pelunasan sudah tercatat.</p>
+            ) : (
+              <PembayaranFaktur tempo={form.bon} onTempo={(bon) => setForm({ ...form, bon })} jatuhTempo={form.jatuhTempo} onJatuhTempo={(jatuhTempo) => setForm({ ...form, jatuhTempo })} tanggal={form.tanggal} />
+            )}
             {teks("keterangan", "Keterangan")}
             {teks("penerima", "Diterima oleh")}
             {teks("hormat", "Hormat Kami")}
@@ -141,7 +146,7 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
       </div>
       <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
           <button type="button" className="h-11 px-3" onClick={onClose}>Batal</button>
-          <PrimaryButton disabled={!form || busy} onClick={() => void simpan()}>{busy ? "Menyimpan..." : "Simpan"}</PrimaryButton>
+          <PrimaryButton disabled={!form || form.dikunci || busy} onClick={() => void simpan()}>{busy ? "Menyimpan..." : "Simpan"}</PrimaryButton>
       </div>
     </div>
   );
