@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { FilePlus2, ListPlus, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { confirmDialog } from "@/lib/confirm";
 import { usePersistedState } from "@/lib/persist";
 import { NumberPager } from "@/components/shop/page-ui";
 import { PenjualanTabs } from "@/components/shop/penjualan-tabs";
@@ -10,7 +11,7 @@ import { SearchInput } from "@/components/shop/search-input";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { AmbilTransaksi, FakturEditor } from "@/components/shop/faktur-editor";
 import { TransaksiForm } from "./manual";
-import { getInvoice, listInvoices, listPartners, rekeningFaktur } from "@/lib/shop/api";
+import { getInvoice, listInvoices, listPartners, rekeningFaktur, removeInvoice } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
 import { printSalesInvoice, printSuratJalan } from "@/lib/shop/print";
 
@@ -57,6 +58,18 @@ function PenjualanPage() {
     try {
       const res = await getInvoice({ data: { nomor } });
       if (res) printSuratJalan(res.invoice as Nota, res.lines as Nota[]);
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  }
+
+  async function hapus(nomor: string) {
+    if (!(await confirmDialog(`Hapus faktur ${nomor}? Notanya ikut terhapus dari Riwayat Transaksi dan stok barang dikembalikan.`, { title: "Hapus faktur?", danger: true }))) return;
+    try {
+      await removeInvoice({ data: { nomor } });
+      toast.success(`Faktur ${nomor} dihapus, stok sudah kembali`);
+      setPage(1);
+      setVersi((v) => v + 1);
     } catch (error) {
       toast.error((error as Error).message);
     }
@@ -156,6 +169,7 @@ function PenjualanPage() {
                   {row.ppn_mode ? <>
                     <button type="button" className="h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => setEdit({ nomor: String(row.nomor), baru: false })}>Ubah</button>
                     <button type="button" className="h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void navigate({ to: "/retur-penjualan", search: { faktur: String(row.nomor) } })}>Retur</button>
+                    <button type="button" className="h-10 rounded-lg border border-red-200 bg-white px-3 text-xs font-bold text-red-700" onClick={() => void hapus(String(row.nomor))}>Hapus</button>
                   </> : null}
                 </div></td>
               </tr>

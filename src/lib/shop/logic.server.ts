@@ -8062,7 +8062,7 @@ export async function listReturFaktur(data: { q: string; start: string; end: str
     params.push(data.end);
     where.push(`r.tanggal < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
   }
-  const from = `from faktur_retur r left join invoices i on i.nomor = r.nomor where ${where.join(" and ")}`;
+  const from = `from faktur_retur r join invoices i on i.nomor = r.nomor where ${where.join(" and ")}`;
   const [count] = await db.query<{ n: number }>(`select count(*)::int as n ${from}`, params);
   const perPage = 15;
   const items = await db.query<{ id: number; nomor: string; tanggal: string; alasan: string; oleh: string; nilai: number; tujuan: string | null; items: Array<{ nama: string; qty: number; satuan: string; harga: number }> }>(
