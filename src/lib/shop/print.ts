@@ -1454,14 +1454,14 @@ export function printSalesInvoice(invoice: Record<string, unknown>, lines: Array
 }
 
 /** Kertas tanpa harga atau nota retur untuk faktur penjualan. */
-function cetakLampiran(judul: string, nomor: string, pelanggan: string, catatan: string, items: Array<{ nama: string; qty: number; satuan: string; harga?: number }>, kiri: string, kanan: string) {
+function cetakLampiran(judul: string, nomor: string, pelanggan: string, catatan: string, items: Array<{ nama: string; qty: number; satuan: string; harga?: number }>, kiri: string, kanan: string, tanggal: string | Date = new Date()) {
   const harga = items.some((i) => i.harga !== undefined);
   const total = items.reduce((sum, i) => sum + (i.harga || 0) * i.qty, 0);
   openModernPrint(
     `${judul} ${nomor}`,
     `${GAYA_TABEL}
     <div class="judul"><h2>${esc(judul.toUpperCase())}</h2><span>Faktur ${esc(nomor)}</span></div>
-    <p>Kepada: <b>${esc(pelanggan)}</b> · Tanggal: ${esc(tglSingkat(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Makassar" })))}${catatan ? `<br>${esc(catatan)}` : ""}</p>
+    <p>Kepada: <b>${esc(pelanggan)}</b> · Tanggal: ${esc(tglSingkat(new Date(tanggal).toLocaleDateString("en-CA", { timeZone: "Asia/Makassar" })))}${catatan ? `<br>${esc(catatan)}` : ""}</p>
     <table><thead><tr><th class="center">No</th><th>Nama Barang</th><th class="right">Jumlah</th>${harga ? '<th class="right">Nilai</th>' : ""}</tr></thead>
     <tbody>${items.map((i, n) => `<tr><td class="center">${n + 1}</td><td>${esc(i.nama)}</td><td class="right">${i.qty} ${esc(i.satuan)}</td>${harga ? `<td class="right">${money((i.harga || 0) * i.qty)}</td>` : ""}</tr>`).join("")}
     ${harga ? `<tr><td colspan="3" class="right">Total barang diretur (sebelum diskon / PPN)</td><td class="right">${money(total)}</td></tr>` : ""}</tbody></table>
@@ -1476,6 +1476,6 @@ export function printSuratJalan(invoice: Record<string, unknown>, lines: Array<R
   cetakLampiran("Surat Jalan", String(invoice.nomor), String(invoice.tujuan || "-"), "", items, "Diterima oleh,", "Pengirim,");
 }
 
-export function printReturFaktur(nomor: string, pelanggan: string, alasan: string, items: Array<{ nama: string; qty: number; satuan: string; harga: number }>) {
-  cetakLampiran("Nota Retur Penjualan", nomor, pelanggan, alasan ? `Alasan: ${alasan}` : "", items, "Pelanggan,", "Diterima oleh,");
+export function printReturFaktur(nomor: string, pelanggan: string, alasan: string, items: Array<{ nama: string; qty: number; satuan: string; harga: number }>, tanggal?: string) {
+  cetakLampiran("Nota Retur Penjualan", nomor, pelanggan, alasan ? `Alasan: ${alasan}` : "", items, "Pelanggan,", "Diterima oleh,", tanggal);
 }

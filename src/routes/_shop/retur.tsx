@@ -115,7 +115,7 @@ function ReturPage() {
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   return (
     <div className="space-y-4">
-    {me.role === "Admin" ? <PenjualanTabs active="retur" /> : null}
+    {me.role === "Admin" ? <PenjualanTabs active="kasir" /> : null}
     <Panel>
       <h2 className="text-lg font-extrabold">Proses Retur / Tukar Barang</h2>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">

@@ -537,7 +537,8 @@ export const listSupplierReturns = createServerFn({ method: "GET" })
   });
 
 export const listInvoices = createServerFn({ method: "GET" })
-  .validator((input: { q?: string; tujuan?: string; source?: string; status?: string; jenis?: string; start?: string; end?: string; page?: number; all?: boolean }) => ({
+  .validator((input: { q?: string; tujuan?: string; source?: string; status?: string; jenis?: string; start?: string; end?: string; page?: number; all?: boolean; faktur?: string }) => ({
+    faktur: String(input?.faktur ?? ""),
     q: String(input?.q ?? "").trim(),
     tujuan: String(input?.tujuan ?? "").trim(),
     source: String(input?.source ?? ""),
@@ -1702,6 +1703,20 @@ export const returFaktur = createServerFn({ method: "POST" })
   .validator((input: { nomor: string; alasan: string; items: Array<{ id: number; qty: number }> }) => input)
   .handler(async ({ data }) => {
     const { returFaktur: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const simpanFaktur = createServerFn({ method: "POST" })
+  .validator((input: Record<string, unknown>) => input)
+  .handler(async ({ data }) => {
+    const { simpanFaktur: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const listReturFaktur = createServerFn({ method: "GET" })
+  .validator((input: { q: string; start: string; end: string; page: number }) => input)
+  .handler(async ({ data }) => {
+    const { listReturFaktur: run } = await import("./logic.server");
     return run(data);
   });
 

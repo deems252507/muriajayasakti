@@ -55,10 +55,9 @@ const ADMIN = [
     items: [{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
   },
   {
-    label: "Penjualan & Kasir",
+    label: "Kasir",
     items: [
       { to: "/kasir", label: "Kasir (POS)", icon: ShoppingCart },
-      { to: "/penjualan", label: "Penjualan (Faktur & Retur)", icon: FileText },
       { to: "/kas", label: "Kas Kasir", icon: Wallet },
     ],
   },
@@ -73,8 +72,11 @@ const ADMIN = [
   },
   {
     // Faktur Pembelian + Retur Pembelian satu menu (tab di dalam halaman), seperti grup Pembelian di Accurate.
-    label: "Pembelian",
-    items: [{ to: "/pemasok", label: "Pembelian (Faktur & Retur)", icon: PackagePlus }],
+    label: "Penjualan & Pembelian",
+    items: [
+      { to: "/penjualan", label: "Penjualan (Faktur & Retur)", icon: FileText },
+      { to: "/pemasok", label: "Pembelian (Faktur & Retur)", icon: PackagePlus },
+    ],
   },
   {
     label: "Transaksi",
@@ -174,7 +176,7 @@ const KASIR = [
 ] as const;
 
 /** Halaman yang tampil sebagai tab di dalam menu lain (menu samping tetap menyala di induknya). */
-const PATH_ALIAS: Record<string, string> = { "/retur-pemasok": "/pemasok", "/retur": "/penjualan" };
+const PATH_ALIAS: Record<string, string> = { "/retur-pemasok": "/pemasok", "/retur": "/penjualan", "/retur-penjualan": "/penjualan" };
 
 export function Mark({ text, q }: { text: string; q: string }) {
   const query = q.trim();
@@ -625,7 +627,7 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
     .flatMap((group) => (group.items as readonly { to: string; label: string; icon: unknown }[]).map((item) => ({ ...item, group: group.label })))
     .find((item) => navPath === item.to);
   const noPageHeader = ["/dashboard", "/chat", "/kasir"].includes(navPath);
-  const headerTitle = path === "/retur-pemasok" ? "Retur Pembelian" : path === "/pemasok" ? "Pembelian (Faktur)" : currentEntry?.label ?? current;
+  const headerTitle = path === "/retur-penjualan" ? "Retur Penjualan" : path === "/retur-pemasok" ? "Retur Pembelian" : path === "/pemasok" ? "Pembelian (Faktur)" : currentEntry?.label ?? current;
   const headerBadge = ["/barang", "/gudang", "/stok"].includes(navPath) ? "Inventory Real-Time" : undefined;
   const printable = ["/laporan-kas", "/stok", "/pajak", "/riwayat", "/bon", "/kas", "/laporan-gudang"].includes(path);
   useEffect(() => {

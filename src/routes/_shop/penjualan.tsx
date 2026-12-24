@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeft, FilePlus2, Printer } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, FilePlus2, ListPlus, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePersistedState } from "@/lib/persist";
@@ -8,10 +8,11 @@ import { PenjualanTabs } from "@/components/shop/penjualan-tabs";
 import { PeriodPicker } from "@/components/shop/period";
 import { SearchInput } from "@/components/shop/search-input";
 import { inputClass, Panel } from "@/components/shop/shell";
+import { AmbilTransaksi, FakturEditor } from "@/components/shop/faktur-editor";
 import { TransaksiForm } from "./manual";
-import { getInvoice, listInvoices, listPartners, rekeningFaktur, returFaktur } from "@/lib/shop/api";
+import { getInvoice, listInvoices, listPartners, rekeningFaktur } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
-import { printReturFaktur, printSalesInvoice, printSuratJalan } from "@/lib/shop/print";
+import { printSalesInvoice, printSuratJalan } from "@/lib/shop/print";
 
 export const Route = createFileRoute("/_shop/penjualan")({ component: PenjualanPage });
 
@@ -34,15 +35,16 @@ function PenjualanPage() {
     let batal = false;
     setData(null);
     const timer = setTimeout(() => {
-      void listInvoices({ data: { q, source, status, start, end, page, jenis: "KELUAR" } })
+      void listInvoices({ data: { q, source, status, start, end, page, jenis: "KELUAR", ...(source === "Manual" ? { faktur: "ya" } : {}) } })
         .then((res) => { if (!batal) setData(res as { total: number; perPage: number; items: Nota[] }); })
         .catch((error: Error) => toast.error(error.message));
     }, 300);
     return () => { batal = true; clearTimeout(timer); };
   }, [me.role, q, source, status, start, end, page, versi]);
 
-  const [retur, setRetur] = useState<{ nomor: string; tujuan: string; lines: Nota[]; qty: Record<number, number>; alasan: string } | null>(null);
-  const [kirim, setKirim] = useState(false);
+  const navigate = useNavigate();
+  const [ambil, setAmbil] = useState(false);
+  const [edit, setEdit] = useState<{ nomor: string; baru: boolean } | null>(null);
   const [banks, setBanks] = useState<Awaited<ReturnType<typeof rekeningFaktur>>>([]);
   // "" = rekening pertama, "0" = jangan dicetak.
   const [bankId, setBankId] = usePersistedState("faktur:bank", "");
@@ -57,31 +59,6 @@ function PenjualanPage() {
       if (res) printSuratJalan(res.invoice as Nota, res.lines as Nota[]);
     } catch (error) {
       toast.error((error as Error).message);
-    }
-  }
-
-  async function bukaRetur(nomor: string) {
-    try {
-      const res = await getInvoice({ data: { nomor } });
-      if (res) setRetur({ nomor, tujuan: String((res.invoice as Nota).tujuan), lines: res.lines as Nota[], qty: {}, alasan: "" });
-    } catch (error) {
-      toast.error((error as Error).message);
-    }
-  }
-
-  async function simpanRetur() {
-    if (!retur || kirim) return;
-    setKirim(true);
-    try {
-      const res = await returFaktur({ data: { nomor: retur.nomor, alasan: retur.alasan, items: Object.entries(retur.qty).map(([id, qty]) => ({ id: Number(id), qty })) } });
-      toast.success("Retur tersimpan, stok sudah kembali");
-      printReturFaktur(retur.nomor, retur.tujuan, retur.alasan, res.items);
-      setRetur(null);
-      setVersi((v) => v + 1);
-    } catch (error) {
-      toast.error((error as Error).message);
-    } finally {
-      setKirim(false);
     }
   }
 
@@ -120,15 +97,20 @@ function PenjualanPage() {
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-extrabold">Faktur Penjualan</h2>
+          <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setAmbil(true)} className="flex h-11 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-bold">
+            <ListPlus className="size-4" /> Ambil dari Transaksi
+          </button>
           <button type="button" onClick={() => setBuat(true)} className="flex h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-bold text-white">
             <FilePlus2 className="size-4" /> Buat Faktur
           </button>
+          </div>
         </div>
-        <p className="mt-1 text-xs text-muted">Klik Buat Faktur untuk menjual ke pelanggan. Faktur bisa dicetak ulang dari daftar ini.</p>
+        <p className="mt-1 text-xs text-muted">Buat Faktur untuk penjualan baru. Ambil dari Transaksi untuk nota yang stoknya sudah keluar lewat Transaksi Manual.</p>
         <div className="mt-3 grid gap-2 md:grid-cols-[1fr_200px_160px]">
           <SearchInput className={inputClass} placeholder="Cari nomor, pelanggan, barang" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} onClear={() => { setPage(1); setQ(""); }} />
           <select className={inputClass} value={source} onChange={(e) => { setPage(1); setSource(e.target.value); }}>
-            <option value="Manual">Faktur / Manual</option>
+            <option value="Manual">Faktur Penjualan</option>
             <option value="Kasir">Penjualan Kasir</option>
           </select>
           <select className={inputClass} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
@@ -148,23 +130,8 @@ function PenjualanPage() {
           <PeriodPicker start={start} end={end} onChange={(a, b) => { setPage(1); setStart(a); setEnd(b); }} />
         </div>
       </Panel>
-      {retur ? (
-        <Panel>
-          <h3 className="font-extrabold">Retur faktur {retur.nomor} · {retur.tujuan}</h3>
-          {retur.lines.map((l) => (
-            <label key={String(l.id)} className="mt-2 flex items-center justify-between gap-3 text-sm">
-              <span>{String(l.custom_item || l.product_nama || "Barang")} (terjual {String(l.jumlah)} {String(l.satuan)})</span>
-              <input type="number" min={0} max={Number(l.jumlah)} className="h-11 w-24 rounded-lg border border-line px-2 text-center" value={retur.qty[Number(l.id)] || ""} placeholder="0" onChange={(e) => setRetur({ ...retur, qty: { ...retur.qty, [Number(l.id)]: Math.min(Number(l.jumlah), Math.max(0, Math.floor(Number(e.target.value)))) } })} />
-            </label>
-          ))}
-          <input className={`${inputClass} mt-3`} placeholder="Alasan retur" value={retur.alasan} onChange={(e) => setRetur({ ...retur, alasan: e.target.value })} />
-          <p className="mt-2 text-xs text-muted">Jumlah, total, dan pajak di faktur ini akan dikurangi. Kalau sudah dibayar, kembalikan uangnya ke pelanggan secara terpisah.</p>
-          <div className="mt-3 flex gap-2">
-            <button type="button" disabled={kirim} className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" onClick={() => void simpanRetur()}>{kirim ? "Menyimpan..." : "Simpan Retur"}</button>
-            <button type="button" className="h-11 rounded-lg border border-line bg-white px-4 text-sm font-bold" onClick={() => setRetur(null)}>Batal</button>
-          </div>
-        </Panel>
-      ) : null}
+      {ambil ? <AmbilTransaksi onClose={() => setAmbil(false)} onPilih={(nomor) => { setAmbil(false); setEdit({ nomor, baru: true }); }} /> : null}
+      {edit ? <FakturEditor nomor={edit.nomor} baru={edit.baru} onClose={() => setEdit(null)} onSaved={() => { const { nomor, baru } = edit; setEdit(null); setVersi((v) => v + 1); if (baru) void cetak(nomor); }} /> : null}
       <Panel className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="bg-slate-50 text-[11px] tracking-wide text-muted uppercase">
@@ -185,7 +152,10 @@ function PenjualanPage() {
                     <Printer className="size-4" /> Cetak Faktur
                   </button>
                   <button type="button" className="ml-1 h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void suratJalan(String(row.nomor))}>Surat Jalan</button>
-                  {row.ppn_mode ? <button type="button" className="ml-1 h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void bukaRetur(String(row.nomor))}>Retur</button> : null}
+                  {row.ppn_mode ? <>
+                    <button type="button" className="ml-1 h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => setEdit({ nomor: String(row.nomor), baru: false })}>Ubah</button>
+                    <button type="button" className="ml-1 h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void navigate({ to: "/retur-penjualan", search: { faktur: String(row.nomor) } })}>Retur</button>
+                  </> : null}
                 </td>
               </tr>
             ))}

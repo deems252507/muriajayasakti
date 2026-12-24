@@ -2778,6 +2778,12 @@ export async function listInvoices(data: any): Promise<any> {
       params.push(String(data.tujuan).trim().toLowerCase());
       where.push(`lower(tujuan) = $${params.length}`);
     }
+    // "ya" = hanya faktur penjualan; "bisa" = nota manual yang boleh dijadikan faktur.
+    if (data.faktur === "ya") where.push(`source = 'Manual' and ppn_mode is not null`);
+    if (data.faktur === "bisa") where.push(`source = 'Manual' and ppn_mode is null
+      and not (metode_bayar = 'Bon' and status_bayar <> 'Bon')
+      and exists (select 1 from invoice_lines f where f.invoice_id = invoices.id and f.jenis = 'KELUAR')
+      and not exists (select 1 from invoice_lines f where f.invoice_id = invoices.id and f.jenis <> 'KELUAR')`);
     if (data.jenis === "MASUK" || data.jenis === "KELUAR") {
       params.push(data.jenis);
       where.push(`exists (select 1 from invoice_lines l where l.invoice_id = invoices.id and l.jenis = $${params.length})`);
@@ -8021,6 +8027,47 @@ export async function returFaktur(data: { nomor: string; alasan: string; items: 
   } catch (error) {
     throw new Error(cleanError(error));
   }
+}
+
+/** Ubah faktur penjualan, atau jadikan nota manual sebagai faktur. */
+export async function simpanFaktur(data: any) {
+  const me = await requireStaff();
+  assertAdmin(me);
+  const db = await sql();
+  const nomor = String(data.nomor ?? "");
+  const sebelum = await potretNota(db, nomor);
+  try {
+    await db.query(`select shop_simpan_faktur($1::jsonb)`, [JSON.stringify(data)]);
+    await audit(me, `Simpan faktur penjualan ${nomor}${rinci(bedaNota(sebelum, await potretNota(db, nomor)))}`);
+    return { ok: true, nomor };
+  } catch (error) {
+    throw new Error(cleanError(error));
+  }
+}
+
+/** Daftar retur dari faktur penjualan, terbaru dulu. */
+export async function listReturFaktur(data: { q: string; start: string; end: string; page: number }) {
+  await requireStaff();
+  const db = await sql();
+  const where = ["true"];
+  const params: unknown[] = [];
+  if (data.q) {
+    where.push(...tokenClauses(data.q, params, (m) => m(`lower(concat_ws(' ', r.nomor, i.tujuan, r.alasan, r.items::text))`)));
+  }
+  if (data.start) {
+    params.push(data.start);
+    where.push(`r.tanggal >= ($${params.length}::date::timestamp at time zone 'Asia/Makassar')`);
+  }
+  if (data.end) {
+    params.push(data.end);
+    where.push(`r.tanggal < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
+  }
+  const from = `from faktur_retur r left join invoices i on i.nomor = r.nomor where ${where.join(" and ")}`;
+  const [count] = await db.query<{ n: number }>(`select count(*)::int as n ${from}`, params);
+  const perPage = 15;
+  const items = await db.query<{ id: number; nomor: string; tanggal: string; alasan: string; oleh: string; nilai: number; tujuan: string | null; items: Array<{ nama: string; qty: number; satuan: string; harga: number }> }>(
+    `select r.*, i.tujuan ${from} order by r.id desc limit ${perPage} offset ${(Math.max(1, data.page) - 1) * perPage}`, params);
+  return { total: Number(count?.n ?? 0), perPage, items };
 }
 
 /** Rekening aktif untuk dicetak di faktur penjualan (dari master bank). */
