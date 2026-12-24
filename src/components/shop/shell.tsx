@@ -58,6 +58,7 @@ const ADMIN = [
     label: "Kasir",
     items: [
       { to: "/kasir", label: "Kasir (POS)", icon: ShoppingCart },
+      { to: "/retur", label: "Retur & Tukar", icon: Undo2 },
       { to: "/kas", label: "Kas Kasir", icon: Wallet },
     ],
   },
@@ -176,7 +177,7 @@ const KASIR = [
 ] as const;
 
 /** Halaman yang tampil sebagai tab di dalam menu lain (menu samping tetap menyala di induknya). */
-const PATH_ALIAS: Record<string, string> = { "/retur-pemasok": "/pemasok", "/retur": "/penjualan", "/retur-penjualan": "/penjualan" };
+const PATH_ALIAS: Record<string, string> = { "/retur-pemasok": "/pemasok", "/retur-penjualan": "/penjualan" };
 
 export function Mark({ text, q }: { text: string; q: string }) {
   const query = q.trim();

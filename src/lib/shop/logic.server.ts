@@ -2118,6 +2118,26 @@ export async function deleteRetur(data: any) {
   }
 }
 
+/** Hapus dari menu Faktur Penjualan: faktur dari Transaksi Manual hanya dilepas, faktur langsung dihapus (stok kembali). */
+export async function hapusFaktur(data: { nomor: string }) {
+  const me = await requireStaff();
+  assertAdmin(me);
+  const db = await sql();
+  const [row] = await db.query<{ dari: boolean | null }>(`select shop_faktur_dari_transaksi($1) as dari`, [data.nomor]);
+  if (row?.dari == null) throw new Error("Faktur tidak ditemukan");
+  if (!row.dari) {
+    await removeInvoice(data);
+    return { ok: true, notaTetap: false };
+  }
+  try {
+    await db.query(`select shop_lepas_faktur($1)`, [data.nomor]);
+    await audit(me, `Hapus faktur penjualan ${data.nomor} (nota Transaksi Manual tetap ada, stok tidak berubah)`);
+    return { ok: true, notaTetap: true };
+  } catch (error) {
+    throw new Error(cleanError(error));
+  }
+}
+
 export async function removeInvoice(data: any) {
     const me = await requireStaff();
     assertAdmin(me);
@@ -2808,7 +2828,7 @@ export async function listInvoices(data: any): Promise<any> {
             where l2.invoice_id = invoices.id order by l2.id limit 8
          ) ring) as daftar_barang`;
     const rows = await db.query(
-      `select invoices.*${extra} from invoices ${clause} order by id desc limit ${perPage} offset ${(data.page - 1) * perPage}`,
+      `select invoices.*${data.faktur === "ya" ? ", shop_faktur_dari_transaksi(invoices.nomor) as dari_transaksi" : ""}${extra} from invoices ${clause} order by id desc limit ${perPage} offset ${(data.page - 1) * perPage}`,
       params,
     );
     return { total: Number(countRow?.n ?? 0), page: data.page, perPage, items: rows };

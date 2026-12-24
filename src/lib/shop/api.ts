@@ -409,6 +409,13 @@ export const removeInvoice = createServerFn({ method: "POST" })
     return run(data);
   });
 
+export const hapusFaktur = createServerFn({ method: "POST" })
+  .validator((input: { nomor: string }) => ({ nomor: String(input.nomor ?? "") }))
+  .handler(async ({ data }) => {
+    const { hapusFaktur: run } = await import("./logic.server");
+    return run(data);
+  });
+
 export const findRetur = createServerFn({ method: "GET" })
   .validator((input: { nomor: string }) => ({ nomor: String(input?.nomor ?? "") }))
   .handler(async ({ data }) => {
