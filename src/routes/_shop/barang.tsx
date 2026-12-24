@@ -83,7 +83,7 @@ function BarangPage() {
   const [kategori, setKategori] = usePersistedState<string[]>("barang:kategori", []);
   const [merek, setMerek] = usePersistedState<string[]>("barang:merek", []);
   const [harga, setHarga] = usePersistedState("barang:harga", "");
-  const [tanpaHarga, setTanpaHarga] = usePersistedState("barang:tanpaHarga", false);
+  const [tanpaHarga, setTanpaHarga] = usePersistedState("barang:hargaKosong", "");
   const [sorts, setSorts] = usePersistedState<string[]>("barang:sorts", DEFAULT_SORTS);
   const [page, setPage, pageReady] = usePersistedPage("barang:page", [q, dupOnly, sorts, kategori, merek, harga, tanpaHarga]);
   const [data, setData] = useState<{ total: number; items: Product[]; perPage: number; categories: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
@@ -287,7 +287,12 @@ function BarangPage() {
           <SearchField placeholder="Cari nama barang, part number, atau kategori..." value={q} onChange={(v) => { setPage(1); setQ(v); }} />
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
             <label className="pill-ctl cursor-pointer" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
-            <label className="pill-ctl cursor-pointer" title="Tampilkan barang yang harga jualnya masih Rp 0"><input type="checkbox" checked={tanpaHarga} onChange={(e) => { setPage(1); setTanpaHarga(e.target.checked); }} />Belum ada harga</label>
+            <select className={`${inputClass} !rounded-[0.875rem] md:w-60`} aria-label="Filter harga belum diisi" value={tanpaHarga} onChange={(e) => { setPage(1); setTanpaHarga(e.target.value); }}>
+              <option value="">Semua barang</option>
+              <option value="semua">Belum ada harga (semua)</option>
+              <option value="utama">Satuan utama kosong</option>
+              <option value="kedua">Satuan kedua kosong (Dus, Set, dll.)</option>
+            </select>
             <div className="relative">
               <input className={`${inputClass} w-full !h-11 !rounded-[0.875rem] pr-8 md:w-52`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
               {harga ? <button type="button" aria-label="Hapus filter harga" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800" onClick={() => { setPage(1); setHarga(""); }}><X size={16} /></button> : null}
@@ -295,7 +300,7 @@ function BarangPage() {
             <MultiFilter allLabel="Semua Kategori" noun="kategori" options={data?.categories ?? []} value={kategori} onChange={(next) => { setPage(1); setKategori(next); }} />
         <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
         <SortPicker value={sorts} onChange={(next) => { setPage(1); setSorts(next); }} />
-            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setHarga(""); setTanpaHarga(false); setDupOnly(false); setKategori([]); setMerek([]); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
+            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setHarga(""); setTanpaHarga(""); setDupOnly(false); setKategori([]); setMerek([]); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
           </div>
         </div>
         {canEdit ? (

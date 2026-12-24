@@ -1,32 +1,32 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 
 // Dropdown sortir berbentuk daftar centang (seperti dropdown Kategori).
 // Urutan centang = urutan prioritas sortir. Pilihan yang saling berlawanan otomatis saling melepas.
 export const SORT_OPTIONS = [
-  { key: "kategori", label: "Kategori saja (A - Z)", group: "nama" },
-  { key: "nama", label: "Kategori, Nama (A - Z)", group: "nama" },
-  { key: "nama_desc", label: "Kategori, Nama (Z - A)", group: "nama" },
-  { key: "merek", label: "Merek (A - Z), lalu Kategori & Nama", group: "merek" },
-  { key: "part", label: "Part Number (A - Z)", group: "part" },
-  { key: "stok_desc", label: "Stok Terbesar", group: "stok" },
-  { key: "stok_asc", label: "Stok Terkecil", group: "stok" },
-  { key: "harga_desc", label: "Harga Jual ↑ Tertinggi", group: "harga" },
-  { key: "harga_asc", label: "Harga Jual ↓ Terendah", group: "harga" },
-  { key: "pajak", label: "Pajak (hanya barang pajak, per Kategori lalu Kode A - Z)", group: "pajak" },
+  { key: "nama", label: "Kategori → Nama (A–Z)", group: "nama", section: "Nama & kategori" },
+  { key: "nama_desc", label: "Kategori → Nama (Z–A)", group: "nama", section: "Nama & kategori" },
+  { key: "kategori", label: "Kategori saja (untuk digabung)", group: "nama", section: "Nama & kategori" },
+  { key: "merek", label: "Merek (A–Z)", group: "merek", section: "Nama & kategori" },
+  { key: "part", label: "Nomor Part (A–Z)", group: "part", section: "Nama & kategori" },
+  { key: "stok_desc", label: "Stok terbanyak", group: "stok", section: "Stok" },
+  { key: "stok_asc", label: "Stok paling sedikit", group: "stok", section: "Stok" },
+  { key: "harga_desc", label: "Harga tertinggi", group: "harga", section: "Harga jual" },
+  { key: "harga_asc", label: "Harga terendah", group: "harga", section: "Harga jual" },
+  { key: "pajak", label: "Hanya barang pajak (urut kode pajak)", group: "pajak", section: "Khusus" },
 ] as const;
 
 export const DEFAULT_SORTS: string[] = ["nama"];
 
 const SHORT: Record<string, string> = {
   kategori: "Kategori",
-  nama: "Kategori, Nama (A - Z)",
-  part: "Part Number (A - Z)",
-  merek: "Merek (A - Z)",
-  nama_desc: "Kategori, Nama (Z - A)",
-  stok_desc: "Stok Terbesar",
-  stok_asc: "Stok Terkecil",
-  harga_desc: "Harga ↑ Tertinggi",
-  harga_asc: "Harga ↓ Terendah",
+  nama: "Kategori → Nama (A–Z)",
+  nama_desc: "Kategori → Nama (Z–A)",
+  merek: "Merek (A–Z)",
+  part: "Nomor Part (A–Z)",
+  stok_desc: "Stok terbanyak",
+  stok_asc: "Stok paling sedikit",
+  harga_desc: "Harga tertinggi",
+  harga_asc: "Harga terendah",
   pajak: "Pajak",
 };
 
@@ -82,24 +82,28 @@ export function SortPicker({ value, onChange }: { value: string[]; onChange: (ne
         <span className="shrink-0 text-slate-500">▾</span>
       </summary>
       <div className={`absolute ${alignLeft ? "left-0" : "right-0"} top-12 z-20 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl`}>
-        <p className="border-b border-line bg-blue-50/60 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-blue-700">
-          Centang untuk menggabungkan sortir (urut sesuai centang)
-        </p>
-        <div className="space-y-0.5 p-2">
-          {SORT_OPTIONS.map((o) => {
+        <div className="border-b border-line bg-blue-50/60 px-3 py-2">
+          <p className="text-sm font-extrabold text-blue-800">Urutkan berdasarkan</p>
+          <p className="text-[11px] text-slate-600">Bisa pilih lebih dari satu. Urutan centang menentukan prioritas.</p>
+        </div>
+        <div className="max-h-[60vh] space-y-0.5 overflow-y-auto p-2">
+          {SORT_OPTIONS.map((o, i) => {
             const idx = value.indexOf(o.key);
             const checked = idx >= 0;
             return (
+              <Fragment key={o.key}>
+              {o.section !== SORT_OPTIONS[i - 1]?.section ? <p className="px-2 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">{o.section}</p> : null}
               <label
-                key={o.key}
                 className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50 ${checked ? "bg-blue-50 font-semibold text-blue-800" : ""}`}
               >
                 <input type="checkbox" checked={checked} onChange={(e) => onChange(toggleSort(value, o.key, e.target.checked))} />
                 <span className="flex-1">{o.label}</span>
+                {o.key === "nama" ? <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">Bawaan</span> : null}
                 {checked && value.length > 1 ? (
                   <span className="grid h-5 w-5 place-items-center rounded-full bg-blue-600 text-[11px] text-white">{idx + 1}</span>
                 ) : null}
               </label>
+              </Fragment>
             );
           })}
         </div>
@@ -109,7 +113,7 @@ export function SortPicker({ value, onChange }: { value: string[]; onChange: (ne
             className="rounded-lg border border-line bg-white px-3 text-sm font-bold hover:bg-slate-100"
             onClick={() => onChange(DEFAULT_SORTS)}
           >
-            Bawaan
+            Urutan awal
           </button>
           <button
             type="button"
@@ -119,7 +123,7 @@ export function SortPicker({ value, onChange }: { value: string[]; onChange: (ne
               if (el) el.open = false;
             }}
           >
-            OK — Terapkan
+            Terapkan
           </button>
         </div>
       </div>

@@ -203,8 +203,9 @@ export function StockTable({
                     {level !== "AMAN" && (item.stokGudang ?? 0) > 0 ? <GudangHint item={item} onAmbil={onAmbil} /> : null}
                   </td>
                   <td className={`${td} num whitespace-nowrap font-extrabold text-slate-900`}>
-                    {rupiah(item.hargaJual)}
-                    {variant === "barang" && item.hargaJualAlt ? <div className="text-[11px] font-medium text-slate-500">{item.satuanAlt} {rupiah(item.hargaJualAlt)}</div> : null}
+                    {/* Harga per satuan dipisah. Satuan kedua tetap ditulis walau harganya belum ada. */}
+                    <div>{item.hargaJual > 0 ? rupiah(item.hargaJual) : "-"} <span className="text-[11px] font-medium text-slate-500">/ {item.satuan}</span></div>
+                    {dus ? <div className="text-xs font-bold text-blue-700">{item.hargaJualAlt > 0 ? rupiah(item.hargaJualAlt) : "-"} <span className="text-[11px] font-medium text-slate-500">/ {item.satuanAlt}</span></div> : null}
                   </td>
                   <td className={`${td} text-center`}>
                     <span className={`status-badge ${level === "HABIS" ? "bg-red-100 text-red-600" : level === "MENIPIS" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}>{statusText}</span>

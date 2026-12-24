@@ -975,8 +975,12 @@ export async function listProducts(data: any) {
         where[where.length - 1] = `(harga_jual between ${lo}::numeric and ${hi}::numeric or harga_jual between ${lo2}::numeric and ${hi2}::numeric or harga_jual_alt between ${lo}::numeric and ${hi}::numeric or harga_jual_alt between ${lo2}::numeric and ${hi2}::numeric)`;
       }
     }
-    // Belum ada harga jual, termasuk harga satuan kedua (Dus/Set) kalau barangnya punya satuan kedua.
-    if (data.tanpaHarga) where.push(`(coalesce(harga_jual, 0) <= 0 or (btrim(coalesce(satuan_alt, '')) <> '' and coalesce(isi_satuan_alt, 0) > 0 and coalesce(harga_jual_alt, 0) <= 0))`);
+    // Harga jual belum ada: satuan utama (Pcs, Set, dll.), satuan kedua (Dus, Set, Kg, dll.), atau salah satunya.
+    if (data.tanpaHarga) {
+      const utama = `coalesce(harga_jual, 0) <= 0`;
+      const kedua = `(btrim(coalesce(satuan_alt, '')) <> '' and coalesce(isi_satuan_alt, 0) > 0 and coalesce(harga_jual_alt, 0) <= 0)`;
+      where.push(data.tanpaHarga === "utama" ? utama : data.tanpaHarga === "kedua" ? kedua : `(${utama} or ${kedua})`);
+    }
     if (data.status === "Habis") where.push(`stok <= 0`);
     if (data.status === "Menipis") where.push(`stok > 0 and stok_min > 0 and stok <= stok_min`);
     if (data.status === "Aman") where.push(`not (stok <= 0 or (stok_min > 0 and stok <= stok_min))`);
