@@ -1697,3 +1697,15 @@ export const saveLoginBg = createServerFn({ method: "POST" })
     const { saveLoginBg: run } = await import("./logic.server");
     return run(data);
   });
+
+export const returFaktur = createServerFn({ method: "POST" })
+  .validator((input: { nomor: string; alasan: string; items: Array<{ id: number; qty: number }> }) => input)
+  .handler(async ({ data }) => {
+    const { returFaktur: run } = await import("./logic.server");
+    return run(data);
+  });
+
+export const rekeningFaktur = createServerFn({ method: "GET" }).handler(async () => {
+  const { rekeningFaktur: run } = await import("./logic.server");
+  return run();
+});

@@ -2844,7 +2844,7 @@ export async function listHistoryLines(data: any) {
     where.push(`i.tanggal < (($${params.length}::date + 1)::timestamp at time zone 'Asia/Makassar')`);
   }
   const rows = await db.query<Record<string, unknown>>(
-    `select i.tanggal, i.nomor, i.source, i.metode_bayar, i.status_bayar, i.tujuan, i.kasir, i.diskon, i.keterangan, l.jenis, l.jumlah, l.satuan, l.harga_satuan,
+    `select i.tanggal, i.nomor, i.source, i.metode_bayar, i.status_bayar, i.tujuan, i.kasir, i.diskon, i.keterangan, i.ppn_mode, i.ppn_rp, l.jenis, l.jumlah, l.satuan, l.harga_satuan,
             coalesce(l.catatan, '') as catatan,
             coalesce(nullif(l.custom_item, ''), p.nama, 'Barang') as nama,
             coalesce(p.part_number, '') as part_number,
@@ -2865,6 +2865,8 @@ export async function listHistoryLines(data: any) {
     source: String(row.source ?? ""),
     metode_bayar: String(row.metode_bayar ?? ""),
     status_bayar: String(row.status_bayar ?? ""),
+    ppn_mode: String(row.ppn_mode ?? ""),
+    ppn_rp: Number(row.ppn_rp ?? 0),
     jenis: String(row.jenis ?? ""),
     jumlah: Number(row.jumlah ?? 0),
     satuan: String(row.satuan ?? ""),
@@ -8005,4 +8007,27 @@ export async function getAuditProducts(data: { auditId: number }) {
     const item = mapProduct(row as Record<string, unknown>);
     return me.role === "Staf" ? { ...item, hargaBeli: 0 } : item;
   });
+}
+
+/** Retur barang dari faktur penjualan. */
+export async function returFaktur(data: { nomor: string; alasan: string; items: Array<{ id: number; qty: number }> }) {
+  const me = await requireStaff();
+  assertAdmin(me);
+  const db = await sql();
+  try {
+    const [row] = await db.query<{ r: unknown }>(`select shop_retur_faktur($1::jsonb) as r`, [JSON.stringify({ ...data, oleh: me.name })]);
+    await audit(me, `Retur faktur ${data.nomor}`);
+    return row?.r as { id: number; nomor: string; nilai: number; items: Array<{ nama: string; qty: number; satuan: string; harga: number }> };
+  } catch (error) {
+    throw new Error(cleanError(error));
+  }
+}
+
+/** Rekening aktif untuk dicetak di faktur penjualan (dari master bank). */
+export async function rekeningFaktur() {
+  await requireStaff();
+  const db = await sql();
+  return db.query<{ id: number; nama: string; rekening: string; atas_nama: string }>(
+    `select id, nama, rekening, atas_nama from master_bank where aktif and btrim(rekening) <> '' order by id`,
+  );
 }

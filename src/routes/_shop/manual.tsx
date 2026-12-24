@@ -38,22 +38,28 @@ const hargaUntuk = (row: Draft, next: Jenis) => (row.custom ? row.harga : next =
 const deltaOf = (item: Draft) => (item.jenis === "MASUK" ? 1 : -1) * item.qty * konvOf(item);
 
 function ManualPage() {
-  const me = Route.useRouteContext().me;
-  const [q, setQ] = usePersistedState("manual:q", "");
+  return <TransaksiForm me={Route.useRouteContext().me} />;
+}
+
+/** Form Transaksi Manual. Dengan `faktur`, form ini dipakai menu Penjualan: hanya barang Keluar, pelanggan wajib, ada PPN. */
+export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: string }; faktur?: boolean; onSaved?: (nomor: string) => void }) {
+  const kunci = faktur ? "faktur" : "manual";
+  const [ppnMode, setPpnMode] = usePersistedState<"none" | "include" | "exclude">("faktur:ppn", "include");
+  const [q, setQ] = usePersistedState(`${kunci}:q`, "");
   const [hits, setHits] = useState<Product[]>([]);
-  const [kategori, setKategori] = usePersistedState<string[]>("manual:kategori", []);
-  const [merek, setMerek] = usePersistedState<string[]>("manual:merek", []);
+  const [kategori, setKategori] = usePersistedState<string[]>(`${kunci}:kategori`, []);
+  const [merek, setMerek] = usePersistedState<string[]>(`${kunci}:merek`, []);
   const [opsi, setOpsi] = useState<{ categories: string[]; mereks: string[]; adaTanpaMerek: boolean }>({ categories: [], mereks: [], adaTanpaMerek: false });
   const adaFilter = kategori.length > 0 || merek.length > 0;
   const paging = useSearchPaging(q, hits, setHits, { kategori, merek });
   const [activeHit, setActiveHit] = useState(0);
-  const [items, setItems] = usePersistedState<Draft[]>("manual:items", []);
-  const [tanggal, setTanggal] = usePersistedState("manual:tanggal", todayInput());
-  const [jenis, setJenis] = usePersistedState<Jenis>("manual:jenis", "MASUK");
-  const [tujuan, setTujuan] = usePersistedState("manual:tujuan", "");
-  const [ket, setKet] = usePersistedState("manual:ket", "");
+  const [items, setItems] = usePersistedState<Draft[]>(`${kunci}:items`, []);
+  const [tanggal, setTanggal] = usePersistedState(`${kunci}:tanggal`, todayInput());
+  const [jenis, setJenis] = usePersistedState<Jenis>(`${kunci}:jenis`, faktur ? "KELUAR" : "MASUK");
+  const [tujuan, setTujuan] = usePersistedState(`${kunci}:tujuan`, "");
+  const [ket, setKet] = usePersistedState(`${kunci}:ket`, "");
   const [partners, setPartners] = useState<Partner[]>([]);
-  const [bon, setBon] = usePersistedState("manual:bon", false);
+  const [bon, setBon] = usePersistedState(`${kunci}:bon`, false);
   const [customNama, setCustomNama] = useState("");
   const [customSatuan, setCustomSatuan] = useState("Item");
   const price = useCustomPrice();
@@ -138,6 +144,17 @@ function ManualPage() {
 
   /** Syarat Bon: semua barang Keluar dan nama pelanggan terisi. Harga boleh Rp 0, bisa diedit nanti di menu Bon / Piutang. */
   const totalKeluarNilai = items.filter((row) => row.jenis === "KELUAR").reduce((sum, row) => sum + row.harga * row.qty, 0);
+  const [diskon, setDiskon] = usePersistedState("faktur:diskon", 0);
+  const [jatuhTempo, setJatuhTempo] = usePersistedState("faktur:tempo", "");
+  const [penerima, setPenerima] = usePersistedState("faktur:penerima", "");
+  // Nama "Hormat Kami" diingat untuk faktur berikutnya.
+  const [hormat, setHormat] = usePersistedState("faktur:hormat", "");
+  const potong = faktur ? Math.min(diskon, totalKeluarNilai) : 0;
+  const dasar = totalKeluarNilai - potong;
+  const tarif = (12 * 11) / 12 / 100;
+  const ppnRp = !faktur || ppnMode === "none" ? 0 : Math.round(ppnMode === "exclude" ? dasar * tarif : (dasar * tarif) / (1 + tarif));
+  const totalFaktur = dasar + (ppnMode === "exclude" ? ppnRp : 0);
+  const pelangganKosong = faktur && (!tujuan.trim() || tujuan.trim().toLowerCase() === "umum");
   const bonMasalah: string[] = [];
   if (bon) {
     if (items.some((row) => row.jenis === "MASUK")) bonMasalah.push("Ada barang Masuk. Bon hanya untuk barang Keluar.");
@@ -158,6 +175,7 @@ function ManualPage() {
     setTujuan("");
     setKet("");
     setBon(false);
+    setPenerima("");
     setTanggal(todayInput());
   }
 
@@ -174,12 +192,14 @@ function ManualPage() {
   async function simpanInner() {
     if (melebihi.length) return toast.error(`Stok ${melebihi[0].product.nama} tidak cukup untuk barang keluar.`);
     if (bonMasalah.length) return toast.error(bonMasalah[0]);
+    if (pelangganKosong) return toast.error("Isi nama pelanggan dulu.");
     if (!(await draf.cek())) return;
     setBusy(true);
     try {
       const payload = {
           tanggal: new Date(`${tanggal}T${jamSekarang()}+08:00`).toISOString(),
           bon,
+          ...(faktur ? { ppnMode, diskon: potong, jatuhTempo: bon ? jatuhTempo : "", penerima: penerima.trim(), hormat: hormat.trim() } : {}),
           items: items.map((item) => ({
             ...(item.custom ? { custom: item.product.nama, satuan: item.product.satuan } : { productId: item.product.id }),
             jenis: item.jenis,
@@ -197,6 +217,12 @@ function ManualPage() {
       const res = (await withTimeout(manualNota({ data: { ...payload, token: attempt.current.token } }))) as { nomor: string };
       attempt.current = null;
       const saved = items;
+      if (faktur) {
+        setItems([]); setBon(false); setTujuan(""); setKet(""); setDiskon(0); setJatuhTempo(""); setPenerima(""); draf.selesai();
+        toast.success(`Faktur ${res.nomor} tersimpan`);
+        onSaved?.(res.nomor);
+        return;
+      }
       toast.success(`Nota ${res.nomor} berhasil disimpan${bon ? " sebagai Bon" : ""}`, {
         description: bon ? "Masuk ke menu Bon / Piutang. Pelunasan dilakukan dari sana." : "Nota tidak dicetak otomatis. Bisa dicetak lewat tombol ini atau nanti dari Riwayat Transaksi.",
         duration: 10000,
@@ -220,10 +246,10 @@ function ManualPage() {
   }
 
   const draf = useDraf({
-    jenis: "manual", isi: { items, tanggal, tujuan, ket, bon }, ada: items.length > 0,
-    pasang: (d) => { setItems(d.items); setTanggal(d.tanggal); setTujuan(d.tujuan); setKet(d.ket); setBon(d.bon); },
+    jenis: "manual", isi: { items, tanggal, tujuan, ket, bon, faktur, ppnMode, diskon, jatuhTempo, penerima, hormat }, ada: items.length > 0,
+    pasang: (d) => { setItems(d.items); setTanggal(d.tanggal); setTujuan(d.tujuan); setKet(d.ket); setBon(d.bon); if (faktur) { setPpnMode(d.ppnMode ?? "include"); setDiskon(d.diskon ?? 0); setJatuhTempo(d.jatuhTempo ?? ""); setPenerima(d.penerima ?? ""); setHormat(d.hormat ?? ""); setItems(d.items.map((x) => ({ ...x, jenis: "KELUAR" }))); } },
     kosong: () => { draf.selesai(); resetAll(); },
-    judul: (d) => `${d.tanggal} · ${d.items.length} barang${d.bon ? " · Bon" : ""}`,
+    judul: (d) => `${d.faktur ? "Faktur · " : ""}${d.tanggal} · ${d.items.length} barang${d.bon ? " · Bon" : ""}`,
     baris: (d) => d.items.map((x) => `${x.jenis} ${x.qty} × ${x.product.nama}${x.catatan?.trim() ? ` (${x.catatan.trim()})` : ""}`),
   });
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
@@ -238,17 +264,17 @@ function ManualPage() {
         {draf.daftar}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-xl font-extrabold">Nota Mutasi Barang (Masuk/Keluar)</h2>
-            <p className="mt-1 text-sm text-slate-600">Tambahkan beberapa barang, termasuk Masuk dan Keluar, lalu simpan sebagai satu nota.</p>
+            <h2 className="text-xl font-extrabold">{faktur ? "Buat Faktur Penjualan" : "Nota Mutasi Barang (Masuk/Keluar)"}</h2>
+            <p className="mt-1 text-sm text-slate-600">{faktur ? "Pilih pelanggan, isi barang, pilih PPN, lalu simpan. Stok toko langsung berkurang." : "Tambahkan beberapa barang, termasuk Masuk dan Keluar, lalu simpan sebagai satu nota."}</p>
           </div>
           <ExpandGroup align="end"><ExpandButton variant="danger" icon={<RotateCcw />} label="Reset Form" onClick={resetAll} /></ExpandGroup>
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <label className="text-sm text-slate-600">Tanggal Nota<input className={`${inputClass} mt-1 h-12`} type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} /></label>
           <div className="text-sm text-slate-600">
-            <label htmlFor="manual-tujuan">Supplier / pelanggan / gudang</label>
+            <label htmlFor="manual-tujuan">{faktur ? "Pelanggan (wajib)" : "Supplier / pelanggan / gudang"}</label>
             <div className="mt-1">
-              <PartnerPicker id="manual-tujuan" partners={partners} value={tujuan} onChange={setTujuan} first={jenis === "KELUAR" ? "Pelanggan" : "Supplier"} placeholder="Opsional — pilih dari daftar atau ketik sendiri" />
+              <PartnerPicker id="manual-tujuan" partners={partners} value={tujuan} onChange={setTujuan} first={jenis === "KELUAR" ? "Pelanggan" : "Supplier"} placeholder={faktur ? "Pilih dari daftar atau ketik nama pelanggan" : "Opsional — pilih dari daftar atau ketik sendiri"} />
             </div>
           </div>
           <label className="text-sm text-slate-600">Keterangan<input className={`${inputClass} mt-1 h-12`} placeholder="Opsional" value={ket} onChange={(e) => setKet(e.target.value)} /></label>
@@ -257,12 +283,14 @@ function ManualPage() {
 
       <div className="grid grid-cols-1 gap-4">
         <Panel>
-          <h3 className="text-base font-extrabold">1. Pilih jenis, lalu cari barang</h3>
+          <h3 className="text-base font-extrabold">{faktur ? "1. Cari barang" : "1. Pilih jenis, lalu cari barang"}</h3>
+          {faktur ? null : <>
           <div className="mt-3 grid max-w-xl grid-cols-2 gap-2">
             <button type="button" onClick={() => pilihJenis("MASUK")} className={`h-14 rounded-xl border-2 text-base font-extrabold ${jenis === "MASUK" ? "border-emerald-600 bg-emerald-600 text-white" : "border-line bg-white text-slate-600"}`}>+ MASUK</button>
             <button type="button" onClick={() => pilihJenis("KELUAR")} className={`h-14 rounded-xl border-2 text-base font-extrabold ${jenis === "KELUAR" ? "border-red-600 bg-red-600 text-white" : "border-line bg-white text-slate-600"}`}>− KELUAR</button>
           </div>
           <p className="mt-1 text-xs text-slate-600">Semua barang di nota ikut berjenis <b>{jenis === "MASUK" ? "Masuk" : "Keluar"}</b>. Kalau perlu campuran, klik tombol jenis di baris tertentu; baris itu tidak ikut berubah lagi.</p>
+          </>}
           <SearchInput onClear={() => { setQ(""); }} wrapClassName="mt-3"
             ref={searchRef}
             className="h-14 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-lg font-semibold outline-none focus:border-blue-600"
@@ -365,6 +393,7 @@ function ManualPage() {
                         <button
                           type="button"
                           title="Klik untuk mengubah Masuk/Keluar"
+                          disabled={faktur}
                           className={`h-10 w-24 rounded-lg text-xs font-extrabold text-white ${item.jenis === "MASUK" ? "bg-emerald-600" : "bg-red-600"}`}
                           onClick={() => setItems((prev) => prev.map((row) => (row.key === item.key ? { ...row, own: true, jenis: row.jenis === "MASUK" ? "KELUAR" : "MASUK", harga: hargaUntuk(row, row.jenis === "MASUK" ? "KELUAR" : "MASUK") } : row)))}
                         >{item.jenis}</button>
@@ -431,8 +460,34 @@ function ManualPage() {
           </label>
           {bon && bonMasalah.length ? <ul className="mt-2 list-disc rounded-lg bg-amber-50 py-2 pl-7 pr-3 text-sm font-semibold text-amber-800">{bonMasalah.map((m) => <li key={m}>{m}</li>)}</ul> : null}
           {bon && !bonMasalah.length ? <p className="num mt-2 text-right text-sm font-bold text-amber-800">Piutang yang akan dicatat: {rupiah(totalKeluarNilai)}{totalKeluarNilai <= 0 ? " (harga bisa diisi nanti di Bon / Piutang)" : ""}</p> : null}
+          {faktur ? (
+            <div className="num mt-3 ml-auto max-w-sm space-y-2 rounded-xl border border-line bg-slate-50 p-3 text-sm">
+              <div className="flex justify-between"><span>Sub Total</span><b>{rupiah(totalKeluarNilai)}</b></div>
+              <label className="flex items-center justify-between gap-3">Diskon nota (Rp)
+                <input className="h-11 w-40 rounded-lg border border-line bg-white px-2 text-right" inputMode="numeric" value={diskon ? grouped(diskon) : ""} placeholder="0" onChange={(e) => setDiskon(digits(e.target.value))} />
+              </label>
+              {bon ? <label className="flex items-center justify-between gap-3">Jatuh tempo
+                <input type="date" className="h-11 rounded-lg border border-line bg-white px-2" value={jatuhTempo} min={tanggal} onChange={(e) => setJatuhTempo(e.target.value)} />
+              </label> : null}
+              <label className="flex items-center justify-between gap-3">PPN
+                <select className="h-11 rounded-lg border border-line bg-white px-2 text-sm font-bold" value={ppnMode} onChange={(e) => setPpnMode(e.target.value as "none" | "include" | "exclude")}>
+                  <option value="none">Tanpa PPN</option>
+                  <option value="include">Sudah termasuk di harga (12%)</option>
+                  <option value="exclude">Ditambahkan di atas harga (12%)</option>
+                </select>
+              </label>
+              {ppnMode === "none" ? null : <p className="flex justify-between text-xs text-slate-600"><span>PPN 12% [DPP 11/12]</span><span>{rupiah(ppnRp)}</span></p>}
+              <div className="flex justify-between border-t border-slate-300 pt-2 text-base font-extrabold"><span>Total</span><span>{rupiah(totalFaktur)}</span></div>
+            </div>
+          ) : null}
+          {faktur ? (
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <label className="text-sm text-slate-600">Diterima oleh<input className={`${inputClass} mt-1 h-12`} placeholder="Nama penerima (opsional)" maxLength={100} value={penerima} onChange={(e) => setPenerima(e.target.value)} /></label>
+              <label className="text-sm text-slate-600">Hormat Kami<input className={`${inputClass} mt-1 h-12`} placeholder="Nama penanda tangan (opsional)" maxLength={100} value={hormat} onChange={(e) => setHormat(e.target.value)} /></label>
+            </div>
+          ) : null}
           {draf.tombol}
-          <PrimaryButton className="mt-4 h-14 w-full text-base" disabled={items.length === 0 || busy || melebihi.length > 0 || bonMasalah.length > 0} onClick={() => void simpan()}>{busy ? "Menyimpan..." : bon ? `Simpan sebagai Bon (${items.length} baris)` : `Simpan Nota (${items.length} baris)`}</PrimaryButton>
+          <PrimaryButton className="mt-4 h-14 w-full text-base" disabled={items.length === 0 || busy || melebihi.length > 0 || bonMasalah.length > 0 || pelangganKosong} onClick={() => void simpan()}>{busy ? "Menyimpan..." : faktur ? "Simpan & Cetak Faktur" : bon ? `Simpan sebagai Bon (${items.length} baris)` : `Simpan Nota (${items.length} baris)`}</PrimaryButton>
         </Panel>
       </div>
     </div>

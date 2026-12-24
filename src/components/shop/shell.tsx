@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/shop/page-ui";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { iconAnim } from "@/components/shop/nav-icon";
 import { WhatsappLineIcon } from "@/components/shop/whatsapp-icon";
-import {
+import { FileText,
   ArrowLeftRight,
   CalendarDays,
   ChevronDown,
@@ -58,7 +58,7 @@ const ADMIN = [
     label: "Penjualan & Kasir",
     items: [
       { to: "/kasir", label: "Kasir (POS)", icon: ShoppingCart },
-      { to: "/retur", label: "Retur & Tukar", icon: Undo2 },
+      { to: "/penjualan", label: "Penjualan (Faktur & Retur)", icon: FileText },
       { to: "/kas", label: "Kas Kasir", icon: Wallet },
     ],
   },
@@ -174,7 +174,7 @@ const KASIR = [
 ] as const;
 
 /** Halaman yang tampil sebagai tab di dalam menu lain (menu samping tetap menyala di induknya). */
-const PATH_ALIAS: Record<string, string> = { "/retur-pemasok": "/pemasok" };
+const PATH_ALIAS: Record<string, string> = { "/retur-pemasok": "/pemasok", "/retur": "/penjualan" };
 
 export function Mark({ text, q }: { text: string; q: string }) {
   const query = q.trim();
@@ -618,7 +618,8 @@ export function Shell({ me, children }: { me: Staff; children: React.ReactNode }
   const [quickOpen, setQuickOpen] = useState(false);
   useCloseDropdownsOutside();
   useQuickKeys((to) => { void navRef.current({ to } as never); }, visibleGroups.flatMap((group) => group.items.map((item) => item.to as string)), () => setQuickOpen((v) => !v));
-  const navPath = PATH_ALIAS[path] ?? path;
+  // Induk hanya dipakai kalau menunya ada untuk akun ini (Kasir tetap punya menu Retur & Tukar sendiri).
+  const navPath = visibleGroups.some((group) => group.items.some((item) => (item.to as string) === PATH_ALIAS[path])) ? PATH_ALIAS[path] : path;
   const current = path === "/retur-pemasok" ? "Pembelian · Retur" : path === "/pemasok" ? "Pembelian · Faktur" : visibleGroups.flatMap((group) => [...group.items]).find((item) => navPath === item.to)?.label ?? brand;
   const currentEntry = visibleGroups
     .flatMap((group) => (group.items as readonly { to: string; label: string; icon: unknown }[]).map((item) => ({ ...item, group: group.label })))

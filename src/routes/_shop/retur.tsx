@@ -2,6 +2,7 @@ import { SearchInput } from "@/components/shop/search-input";
 import { AksiDraf, FilterStatus, labelDraf, useDraf } from "@/components/shop/draf";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
+import { PenjualanTabs } from "@/components/shop/penjualan-tabs";
 import { Printer, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
 import { usePersistedState } from "@/lib/persist";
@@ -113,6 +114,8 @@ function ReturPage() {
 
   if (me.role === "Owner") return <Panel><p>Halaman ini untuk operasional Admin/Kasir. Akun Owner hanya melihat laporan.</p></Panel>;
   return (
+    <div className="space-y-4">
+    {me.role === "Admin" ? <PenjualanTabs active="retur" /> : null}
     <Panel>
       <h2 className="text-lg font-extrabold">Proses Retur / Tukar Barang</h2>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
@@ -402,6 +405,7 @@ function ReturPage() {
         {status !== "draf" && shown.length > 0 ? <PageBar page={paged.page} total={paged.total} perPage={paged.perPage} unit="retur" onPage={paged.setPage} /> : null}
       </div>
     </Panel>
+    </div>
   );
 }
 

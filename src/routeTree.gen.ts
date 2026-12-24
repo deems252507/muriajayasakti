@@ -31,6 +31,7 @@ import { Route as ShopOpnameRouteImport } from './routes/_shop/opname'
 import { Route as ShopPajakRouteImport } from './routes/_shop/pajak'
 import { Route as ShopPemasokRouteImport } from './routes/_shop/pemasok'
 import { Route as ShopPengaturanRouteImport } from './routes/_shop/pengaturan'
+import { Route as ShopPenjualanRouteImport } from './routes/_shop/penjualan'
 import { Route as ShopReturRouteImport } from './routes/_shop/retur'
 import { Route as ShopReturPemasokRouteImport } from './routes/_shop/retur-pemasok'
 import { Route as ShopRiwayatRouteImport } from './routes/_shop/riwayat'
@@ -149,6 +150,11 @@ const ShopPengaturanRoute = ShopPengaturanRouteImport.update({
   path: '/pengaturan',
   getParentRoute: () => ShopRoute,
 } as any)
+const ShopPenjualanRoute = ShopPenjualanRouteImport.update({
+  id: '/penjualan',
+  path: '/penjualan',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ShopReturRoute = ShopReturRouteImport.update({
   id: '/retur',
   path: '/retur',
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/pajak': typeof ShopPajakRoute
   '/pemasok': typeof ShopPemasokRoute
   '/pengaturan': typeof ShopPengaturanRoute
+  '/penjualan': typeof ShopPenjualanRoute
   '/retur': typeof ShopReturRoute
   '/retur-pemasok': typeof ShopReturPemasokRoute
   '/riwayat': typeof ShopRiwayatRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/pajak': typeof ShopPajakRoute
   '/pemasok': typeof ShopPemasokRoute
   '/pengaturan': typeof ShopPengaturanRoute
+  '/penjualan': typeof ShopPenjualanRoute
   '/retur': typeof ShopReturRoute
   '/retur-pemasok': typeof ShopReturPemasokRoute
   '/riwayat': typeof ShopRiwayatRoute
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/_shop/pajak': typeof ShopPajakRoute
   '/_shop/pemasok': typeof ShopPemasokRoute
   '/_shop/pengaturan': typeof ShopPengaturanRoute
+  '/_shop/penjualan': typeof ShopPenjualanRoute
   '/_shop/retur': typeof ShopReturRoute
   '/_shop/retur-pemasok': typeof ShopReturPemasokRoute
   '/_shop/riwayat': typeof ShopRiwayatRoute
@@ -309,6 +318,7 @@ export interface FileRouteTypes {
     | '/pajak'
     | '/pemasok'
     | '/pengaturan'
+    | '/penjualan'
     | '/retur'
     | '/retur-pemasok'
     | '/riwayat'
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
     | '/pajak'
     | '/pemasok'
     | '/pengaturan'
+    | '/penjualan'
     | '/retur'
     | '/retur-pemasok'
     | '/riwayat'
@@ -372,6 +383,7 @@ export interface FileRouteTypes {
     | '/_shop/pajak'
     | '/_shop/pemasok'
     | '/_shop/pengaturan'
+    | '/_shop/penjualan'
     | '/_shop/retur'
     | '/_shop/retur-pemasok'
     | '/_shop/riwayat'
@@ -547,6 +559,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopPengaturanRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/_shop/penjualan': {
+      id: '/_shop/penjualan'
+      path: '/penjualan'
+      fullPath: '/penjualan'
+      preLoaderRoute: typeof ShopPenjualanRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/_shop/retur': {
       id: '/_shop/retur'
       path: '/retur'
@@ -627,6 +646,7 @@ interface ShopRouteChildren {
   ShopPajakRoute: typeof ShopPajakRoute
   ShopPemasokRoute: typeof ShopPemasokRoute
   ShopPengaturanRoute: typeof ShopPengaturanRoute
+  ShopPenjualanRoute: typeof ShopPenjualanRoute
   ShopReturRoute: typeof ShopReturRoute
   ShopReturPemasokRoute: typeof ShopReturPemasokRoute
   ShopRiwayatRoute: typeof ShopRiwayatRoute
@@ -654,6 +674,7 @@ const ShopRouteChildren: ShopRouteChildren = {
   ShopPajakRoute: ShopPajakRoute,
   ShopPemasokRoute: ShopPemasokRoute,
   ShopPengaturanRoute: ShopPengaturanRoute,
+  ShopPenjualanRoute: ShopPenjualanRoute,
   ShopReturRoute: ShopReturRoute,
   ShopReturPemasokRoute: ShopReturPemasokRoute,
   ShopRiwayatRoute: ShopRiwayatRoute,
