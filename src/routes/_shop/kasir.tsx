@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/confirm";
 import { useDraf } from "@/components/shop/draf";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
@@ -278,6 +279,8 @@ function KasirPage() {
     if (cart.length === 0) return toast.error("Keranjang kosong.");
     const over = cart.find((line) => line.productId != null && line.qty * line.konv + usedPcs(line.productId, line.key) > line.stok);
     if (over) return toast.error(`Stok ${over.nama} tidak cukup. Tersedia ${over.stok} ${over.satuanBase}.`);
+    const nol = cart.filter((line) => !(line.harga > 0));
+    if (nol.length && !(await confirmDialog(`${nol.length} barang masih Rp 0: ${nol.slice(0, 5).map((line) => line.nama).join(", ")}${nol.length > 5 ? ", dan lainnya" : ""}. Tetap simpan?`, { title: "Ada barang tanpa harga", confirmText: "Tetap simpan", cancelText: "Isi harga dulu" }))) return;
     if (!(await draf.cek())) return;
     setBusy(true);
     try {

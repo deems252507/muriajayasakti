@@ -120,13 +120,19 @@ export function useCloseDropdownsOutside() {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      for (const d of floating()) d.open = false;
+      // Kotak cari yang masih berisi: Esc pertama menghapus teksnya dulu (ditangani SearchInput).
+      if (e.target instanceof HTMLInputElement && e.target.type !== "checkbox" && e.target.value) return;
+      const terbuka = floating();
+      if (!terbuka.length) return;
+      for (const d of terbuka) d.open = false;
+      e.preventDefault();
+      e.stopPropagation(); // jendela di belakang dropdown tetap terbuka
     };
     document.addEventListener("pointerdown", onPointer, true);
-    document.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("pointerdown", onPointer, true);
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, []);
 }

@@ -14,8 +14,13 @@ export function SupplierFilter({ suppliers, value, onChange }: { suppliers: Part
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) { setOpen(false); setText(""); setShowList(false); } };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || (e.target instanceof HTMLInputElement && e.target.type !== "checkbox" && e.target.value)) return;
+      e.preventDefault(); e.stopPropagation(); setOpen(false); setText(""); setShowList(false);
+    };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    window.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc, true); };
   }, [open]);
   const needle = text.trim().toLowerCase();
   const sorted = [...suppliers].sort((a, b) => a.nama.localeCompare(b.nama, "id", { sensitivity: "base" }));

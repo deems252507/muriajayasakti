@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/confirm";
 import { PembayaranFaktur } from "@/components/shop/pembayaran-faktur";
 import { SearchInput } from "@/components/shop/search-input";
 import { useDraf } from "@/components/shop/draf";
@@ -196,6 +197,9 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
     if (melebihi.length) return toast.error(`Stok ${melebihi[0].product.nama} tidak cukup untuk barang keluar.`);
     if (bonMasalah.length) return toast.error(bonMasalah[0]);
     if (pelangganKosong) return toast.error("Isi nama pelanggan dulu.");
+    // Bon biasa boleh tanpa harga (diisi nanti di Bon / Piutang), jadi tidak ditanya.
+    const nol = !faktur && bon ? [] : items.filter((item) => item.jenis === "KELUAR" && !(netOf(item) > 0));
+    if (nol.length && !(await confirmDialog(`${nol.length} barang keluar masih Rp 0: ${nol.slice(0, 5).map((item) => item.product.nama).join(", ")}${nol.length > 5 ? ", dan lainnya" : ""}. Tetap simpan?`, { title: "Ada barang tanpa harga", confirmText: "Tetap simpan", cancelText: "Isi harga dulu" }))) return;
     if (!(await draf.cek())) return;
     setBusy(true);
     try {

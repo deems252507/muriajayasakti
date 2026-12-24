@@ -104,7 +104,7 @@ export const listProductSuppliers = createServerFn({ method: "GET" })
   });
 
 export const listProducts = createServerFn({ method: "GET" })
-  .validator((input: { q?: string; dupOnly?: boolean; kategori?: string | string[]; merek?: string[]; page?: number; sort?: string; sorts?: string[]; status?: string; harga?: string; all?: boolean }) => ({
+  .validator((input: { q?: string; dupOnly?: boolean; kategori?: string | string[]; merek?: string[]; page?: number; sort?: string; sorts?: string[]; status?: string; harga?: string; all?: boolean; tanpaHarga?: boolean }) => ({
     q: String(input?.q ?? "").trim(),
     harga: String(input?.harga ?? "").trim(),
     dupOnly: Boolean(input?.dupOnly),
@@ -115,6 +115,7 @@ export const listProducts = createServerFn({ method: "GET" })
     sorts: Array.isArray(input?.sorts) ? input.sorts.map((v) => String(v)).filter(Boolean) : [],
     status: String(input?.status ?? ""),
     all: Boolean(input?.all),
+    tanpaHarga: Boolean(input?.tanpaHarga),
   }))
   .handler(async ({ data }) => {
     const { listProducts: run } = await import("./logic.server");

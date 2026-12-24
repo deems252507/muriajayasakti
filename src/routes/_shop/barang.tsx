@@ -1,5 +1,3 @@
-import { PilihHasil } from "@/components/shop/pilih-hasil";
-import { SearchInput } from "@/components/shop/search-input";
 import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { StockTable } from "@/components/shop/stock-table";
@@ -85,9 +83,9 @@ function BarangPage() {
   const [kategori, setKategori] = usePersistedState<string[]>("barang:kategori", []);
   const [merek, setMerek] = usePersistedState<string[]>("barang:merek", []);
   const [harga, setHarga] = usePersistedState("barang:harga", "");
-  const [kategoriQ, setKategoriQ] = useState("");
+  const [tanpaHarga, setTanpaHarga] = usePersistedState("barang:tanpaHarga", false);
   const [sorts, setSorts] = usePersistedState<string[]>("barang:sorts", DEFAULT_SORTS);
-  const [page, setPage, pageReady] = usePersistedPage("barang:page", [q, dupOnly, sorts, kategori, merek, harga]);
+  const [page, setPage, pageReady] = usePersistedPage("barang:page", [q, dupOnly, sorts, kategori, merek, harga, tanpaHarga]);
   const [data, setData] = useState<{ total: number; items: Product[]; perPage: number; categories: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loadError, setLoadError] = useState("");
   // Form Tambah/Ubah ikut diingat selama tab terbuka, supaya isian tidak hilang kalau pindah menu.
@@ -157,7 +155,7 @@ function BarangPage() {
   const loadSeq = useRef(0);
   function load(next = page) {
     const seq = ++loadSeq.current;
-    void listProducts({ data: { q, dupOnly, page: next, sorts, kategori, merek, harga } })
+    void listProducts({ data: { q, dupOnly, page: next, sorts, kategori, merek, harga, tanpaHarga } })
       .then((res) => { if (seq !== loadSeq.current) return; setLoadError(""); setData(res); })
       .catch((error: Error) => { if (seq !== loadSeq.current) return; setLoadError(error.message || "Gagal memuat daftar barang."); });
   }
@@ -172,7 +170,7 @@ function BarangPage() {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [pageReady, q, dupOnly, page, sorts, kategori, merek, harga]);
+  }, [pageReady, q, dupOnly, page, sorts, kategori, merek, harga, tanpaHarga]);
   // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
   useEffect(() => {
     if (!data?.mereks) return;
@@ -289,127 +287,15 @@ function BarangPage() {
           <SearchField placeholder="Cari nama barang, part number, atau kategori..." value={q} onChange={(v) => { setPage(1); setQ(v); }} />
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
             <label className="pill-ctl cursor-pointer" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
+            <label className="pill-ctl cursor-pointer" title="Tampilkan barang yang harga jualnya masih Rp 0"><input type="checkbox" checked={tanpaHarga} onChange={(e) => { setPage(1); setTanpaHarga(e.target.checked); }} />Belum ada harga</label>
             <div className="relative">
               <input className={`${inputClass} w-full !h-11 !rounded-[0.875rem] pr-8 md:w-52`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
               {harga ? <button type="button" aria-label="Hapus filter harga" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800" onClick={() => { setPage(1); setHarga(""); }}><X size={16} /></button> : null}
             </div>
-            <details className="relative min-w-[240px]" id="kategori-barang-dropdown">
-              <summary className="pill-ctl w-full cursor-pointer list-none justify-between">
-                <span className="truncate">
-                  {kategori.length === 0
-                    ? "Semua Kategori"
-                    : kategori.length <= 2
-                      ? kategori.join(", ")
-                      : `${kategori.length} kategori dipilih`}
-                </span>
-                <span className="shrink-0 text-slate-500">▾</span>
-              </summary>
-              <div className="absolute left-0 top-12 z-20 w-full min-w-[300px] overflow-hidden rounded-xl border border-line bg-white shadow-xl">
-                <div className="space-y-2 border-b border-line bg-white p-3">
-                  <SearchInput onClear={() => { setKategoriQ(""); }}
-                    className="h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-blue-500"
-                    placeholder="Cari nama kategori..."
-                    value={kategoriQ}
-                    onChange={(e) => setKategoriQ(e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className="flex-1 rounded-lg border border-line px-3 py-2 text-left text-sm font-bold hover:bg-slate-50"
-                      onClick={() => { setPage(1); setKategori([]); setKategoriQ(""); }}
-                    >
-                      ☑ Semua Kategori
-                    </button>
-                    {kategori.length > 0 && (
-                      <button
-                        type="button"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-danger hover:bg-red-100"
-                        onClick={() => { setPage(1); setKategori([]); }}
-                      >
-                        Hapus semua
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="max-h-52 space-y-0.5 overflow-y-auto p-2">
-                  {(() => {
-                    const all = data?.categories ?? [];
-                    const qq = kategoriQ.trim().toLowerCase();
-                    const filtered = qq ? all.filter((item) => item.toLowerCase().includes(qq)) : all;
-                    const selectedSet = new Set(kategori.map((v) => v.toLowerCase()));
-                    const ordered = filtered; // urutan tetap: yang dicentang tidak pindah ke atas
-                    if (ordered.length === 0) {
-                      return <p className="px-2 py-4 text-center text-xs text-slate-600">Tidak ada kategori cocok</p>;
-                    }
-                    return (
-<>
-{qq ? <PilihHasil hasil={filtered} value={kategori} onChange={(next) => { setPage(1); setKategori(next); }} /> : null}
-{ordered.map((item) => {
-                      const checked = selectedSet.has(item.toLowerCase());
-                      return (
-                        <label
-                          key={item}
-                          className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50 ${checked ? "bg-blue-50 font-semibold text-blue-800" : ""}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => {
-                              setPage(1);
-                              setKategori((prev) =>
-                                e.target.checked
-                                  ? [...prev, item]
-                                  : prev.filter((value) => value.toLowerCase() !== item.toLowerCase())
-                              );
-                            }}
-                          />
-                          <span>{item}</span>
-                        </label>
-                      );
-                    })}
-</>
-);
-})()}
-                </div>
-
-                {kategori.length > 0 && (
-                  <div className="border-t border-line bg-blue-50/60 px-3 py-2">
-                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({kategori.length})</p>
-                    <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
-                      {kategori.map((item) => (
-                        <button
-                          key={`sel-${item}`}
-                          type="button"
-                          className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-700"
-                          onClick={() => { setPage(1); setKategori((prev) => prev.filter((v) => v.toLowerCase() !== item.toLowerCase())); }}
-                          title="Klik untuk batal pilih"
-                        >
-                          {item} <span className="opacity-80">×</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div className="border-t border-line bg-slate-50 p-3">
-                  <button
-                    type="button"
-                    className="h-10 w-full rounded-lg bg-slate-800 text-sm font-bold text-white hover:bg-slate-900"
-                    onClick={() => {
-                      const el = document.getElementById("kategori-barang-dropdown") as HTMLDetailsElement | null;
-                      if (el) el.open = false;
-                      setKategoriQ("");
-                    }}
-                  >
-                    OK — Terapkan ({kategori.length || "Semua"})
-                  </button>
-                </div>
-              </div>
-            </details>
+            <MultiFilter allLabel="Semua Kategori" noun="kategori" options={data?.categories ?? []} value={kategori} onChange={(next) => { setPage(1); setKategori(next); }} />
         <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
         <SortPicker value={sorts} onChange={(next) => { setPage(1); setSorts(next); }} />
-            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setHarga(""); setDupOnly(false); setKategori([]); setMerek([]); setKategoriQ(""); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
+            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setHarga(""); setTanpaHarga(false); setDupOnly(false); setKategori([]); setMerek([]); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
           </div>
         </div>
         {canEdit ? (
