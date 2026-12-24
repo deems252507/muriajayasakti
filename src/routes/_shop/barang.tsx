@@ -287,12 +287,15 @@ function BarangPage() {
           <SearchField placeholder="Cari nama barang, part number, atau kategori..." value={q} onChange={(v) => { setPage(1); setQ(v); }} />
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
             <label className="pill-ctl cursor-pointer" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
-            <select className={`${inputClass} !rounded-[0.875rem] md:w-60`} aria-label="Filter harga belum diisi" value={tanpaHarga} onChange={(e) => { setPage(1); setTanpaHarga(e.target.value); }}>
-              <option value="">Semua barang</option>
-              <option value="semua">Belum ada harga (semua)</option>
-              <option value="utama">Satuan utama kosong</option>
-              <option value="kedua">Satuan kedua kosong (Dus, Set, dll.)</option>
-            </select>
+            <div className="relative">
+              <select className={`${inputClass} w-full !rounded-[0.875rem] md:w-56 ${tanpaHarga ? "!border-amber-500 !bg-amber-50 pr-14 font-bold !text-amber-900" : ""}`} aria-label="Filter harga belum diisi" value={tanpaHarga} onChange={(e) => { setPage(1); setTanpaHarga(e.target.value); }}>
+                <option value="">Harga: semua</option>
+                <option value="semua">Harga: belum lengkap</option>
+                <option value="utama">Harga satuan utama kosong</option>
+                <option value="kedua">Harga satuan kedua kosong</option>
+              </select>
+              {tanpaHarga ? <button type="button" aria-label="Matikan filter harga kosong" title="Tampilkan semua harga lagi" className="absolute right-7 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-amber-900 hover:bg-amber-100" onClick={() => { setPage(1); setTanpaHarga(""); }}><X size={16} /></button> : null}
+            </div>
             <div className="relative">
               <input className={`${inputClass} w-full !h-11 !rounded-[0.875rem] pr-8 md:w-52`} inputMode="numeric" placeholder="Harga (45 / 45.000)" title="Ketik 45 atau 45.000 untuk menampilkan barang berharga Rp 45.000. Rentang: 45-60" value={harga} onChange={(e) => { setPage(1); setHarga(e.target.value); }} />
               {harga ? <button type="button" aria-label="Hapus filter harga" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800" onClick={() => { setPage(1); setHarga(""); }}><X size={16} /></button> : null}
