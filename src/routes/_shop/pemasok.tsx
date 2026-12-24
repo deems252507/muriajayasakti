@@ -125,7 +125,7 @@ function AlokasiBaris({ item }: { item: SupplierReceipt["items"][number] }) {
 }
 
 /** Tampilan faktur pembelian per invoice (hanya untuk dilihat; Admin bisa lanjut ke Ubah). */
-function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur }: { row: SupplierReceipt; supplier?: Partner; canEdit: boolean; onClose: () => void; onEdit: () => void; onRetur: () => void }) {
+function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur, onDelete }: { row: SupplierReceipt; supplier?: Partner; canEdit: boolean; onClose: () => void; onEdit: () => void; onRetur: () => void; onDelete: () => void }) {
   const brand = shopBrand();
   const returTotal = Number(row.returTotal ?? 0);
   const hasRetur = returTotal > 0 || row.items.some((item) => Number(item.returQtyDasar ?? 0) > 0);
@@ -144,6 +144,7 @@ function FakturModal({ row, supplier, canEdit, onClose, onEdit, onRetur }: { row
             <button type="button" className="h-10 rounded-lg border border-line px-4 text-sm font-medium" onClick={() => { try { printSupplierInvoice(row, supplier); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); } }}>Cetak</button>
             {canEdit ? <button type="button" className="h-10 rounded-lg border border-line px-4 text-sm font-medium" onClick={onRetur}>Retur ke Pemasok</button> : null}
             {canEdit ? <button type="button" className="h-10 rounded-lg border border-line px-4 text-sm font-medium" onClick={onEdit}>Ubah</button> : null}
+            {canEdit ? <button type="button" className="h-10 rounded-lg border border-red-200 px-4 text-sm font-bold text-red-700" onClick={onDelete}>Hapus</button> : null}
             <button type="button" className="h-10 rounded-lg border border-line px-4 text-sm font-medium" onClick={onClose}>Tutup</button>
           </div>
         </div>
@@ -822,6 +823,7 @@ function PemasokPage() {
           canEdit={canEdit}
           onClose={() => setViewing(null)}
           onEdit={() => { const r = viewing; setViewing(null); openEdit(r); }}
+          onDelete={() => { const r = viewing; setViewing(null); void removeReceipt(r); }}
           onRetur={() => { const r = viewing; setViewing(null); void navigate({ to: "/retur-pemasok", search: { faktur: r.id } }); }}
         />
       ) : null}

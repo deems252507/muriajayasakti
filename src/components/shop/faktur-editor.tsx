@@ -4,6 +4,7 @@ import { editorPayload, editorSubtotal, ItemEditor, rowFromLine, type EditorAdd,
 import { PartnerPicker } from "@/components/shop/partner-picker";
 import { SearchInput } from "@/components/shop/search-input";
 import { inputClass, PrimaryButton } from "@/components/shop/shell";
+import { diskonBaris } from "@/lib/shop/diskon-baris";
 import { getInvoice, listInvoices, listPartners, simpanFaktur } from "@/lib/shop/api";
 import { digits, grouped, rupiah, when } from "@/lib/shop/format";
 import type { Partner } from "@/lib/shop/types";
@@ -67,7 +68,11 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
         penerima: String(inv.ttd_penerima ?? ""),
         hormat: String(inv.ttd_hormat ?? ""),
         bon: inv.status_bayar === "Bon",
-        rows: (res.lines as Nota[]).map((line) => rowFromLine(line)),
+        rows: (res.lines as Nota[]).map((line) => {
+          const row = rowFromLine(line);
+          const d = diskonBaris(line);
+          return d ? { ...row, harga: grouped(d.awal), diskon: String(d.diskon).replace(".", ",") } : row;
+        }),
         adds: [],
       });
     }).catch((error: Error) => toast.error(error.message));
@@ -79,7 +84,7 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
     setBusy(true);
     try {
       const { rows, adds, bon: _bon, ...rest } = form;
-      const { lines, add } = editorPayload(rows, adds);
+      const { lines, add } = editorPayload(rows, adds, true);
       await simpanFaktur({ data: { ...rest, nomor, lines, add } });
       toast.success(`Faktur ${nomor} tersimpan`);
       onSaved();
@@ -100,16 +105,18 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
   );
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-panel p-4">
-        <h3 className="font-extrabold">{baru ? "Jadikan Faktur" : "Ubah Faktur"} {nomor}</h3>
+    <div className="fixed inset-0 z-50 flex flex-col bg-panel">
+      <div className="shrink-0 border-b border-line px-5 py-4">
+        <h3 className="text-xl font-extrabold">{baru ? "Jadikan Faktur" : "Ubah Faktur"} {nomor}</h3>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
         {!form ? <p className="py-6 text-center text-sm text-muted">Memuat...</p> : (
           <>
             <div className="mt-3 text-sm">
               <label htmlFor="faktur-tujuan">Pelanggan (wajib)</label>
               <div className="mt-1"><PartnerPicker id="faktur-tujuan" partners={partners} tipe="Pelanggan" value={form.tujuan} onChange={(tujuan) => setForm({ ...form, tujuan })} /></div>
             </div>
-            <ItemEditor rows={form.rows} adds={form.adds} onRows={(rows) => setForm({ ...form, rows })} onAdds={(adds) => setForm({ ...form, adds })} withSwap lockKeluar />
+            <ItemEditor rows={form.rows} adds={form.adds} onRows={(rows) => setForm({ ...form, rows })} onAdds={(adds) => setForm({ ...form, adds })} withSwap lockKeluar withDiskon />
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="text-sm">Diskon nota (Rp)
                 <input className={`${inputClass} num mt-1`} inputMode="numeric" value={form.diskon ? grouped(form.diskon) : ""} placeholder="0" onChange={(e) => setForm({ ...form, diskon: digits(e.target.value) })} />
@@ -131,10 +138,10 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
             <p className="num mt-3 text-right text-sm font-bold">Total: {rupiah(total)}</p>
           </>
         )}
-        <div className="mt-4 flex justify-end gap-2">
+      </div>
+      <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
           <button type="button" className="h-11 px-3" onClick={onClose}>Batal</button>
           <PrimaryButton disabled={!form || busy} onClick={() => void simpan()}>{busy ? "Menyimpan..." : "Simpan"}</PrimaryButton>
-        </div>
       </div>
     </div>
   );

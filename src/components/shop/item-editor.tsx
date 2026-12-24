@@ -8,6 +8,7 @@ import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 import { useCustomPrice } from "@/lib/shop/custom-price";
 import { CatatanBarang } from "@/components/shop/line-note";
+import { hargaNet, ketikPersen, persen } from "@/lib/shop/diskon-baris";
 import type { Product } from "@/lib/shop/types";
 
 export type Jenis = "MASUK" | "KELUAR";
@@ -34,6 +35,8 @@ export type EditorRow = {
   removed?: boolean;
   /** Catatan per barang (mis. "retak"). */
   catatan?: string;
+  /** Diskon persen (hanya Faktur Penjualan). */
+  diskon?: string;
 };
 export type EditorAdd = {
   key: string;
@@ -46,6 +49,7 @@ export type EditorAdd = {
   jenis: Jenis;
   info?: ProductInfo | null;
   catatan?: string;
+  diskon?: string;
 };
 
 const hasDus = (info?: ProductInfo | null) => Boolean(info && info.satuanAlt && info.isiSatuanAlt > 0);
@@ -110,8 +114,8 @@ export function rowFromLine(line: Record<string, unknown>, removed = false): Edi
 
 /** Total nilai barang keluar (baris aktif + tambahan). */
 export function editorSubtotal(rows: EditorRow[], adds: EditorAdd[]) {
-  return rows.filter((r) => !r.removed && r.jenis === "KELUAR").reduce((s, r) => s + Math.max(1, r.jumlah || 1) * digits(r.harga), 0)
-    + adds.filter((r) => r.jenis === "KELUAR").reduce((s, r) => s + Math.max(1, r.jumlah || 1) * digits(r.harga), 0);
+  return rows.filter((r) => !r.removed && r.jenis === "KELUAR").reduce((s, r) => s + Math.max(1, r.jumlah || 1) * hargaNet(digits(r.harga), r.diskon), 0)
+    + adds.filter((r) => r.jenis === "KELUAR").reduce((s, r) => s + Math.max(1, r.jumlah || 1) * hargaNet(digits(r.harga), r.diskon), 0);
 }
 
 /** Ringkasan nota di editor: jumlah barang, rincian per barang (qty x harga = subtotal), lalu total. */
@@ -155,7 +159,7 @@ export function EditorTotal({ rows, adds, label = "Total nilai barang keluar", d
  * Ubah isi editor jadi payload server. Bila satuan baris lama diganti (Pcs <-> Dus) pada barang yang sama,
  * baris lama dihapus (stok dikembalikan) dan diganti baris baru dengan satuan baru (stok dihitung ulang).
  */
-export function editorPayload(rows: EditorRow[], adds: EditorAdd[]) {
+export function editorPayload(rows: EditorRow[], adds: EditorAdd[], pakaiDiskon = false) {
   const lines: Array<{ id: number; qty: number; jenis: Jenis; harga: number; productId: number | null; isAlt: boolean; catatan: string }> = [];
   const add: Array<{ productId?: number | null; custom?: string; nama?: string; satuan?: string; jenis?: string; qty: number; harga?: number; isAlt?: boolean; catatan: string }> = [];
   for (const row of rows) {
@@ -173,6 +177,15 @@ export function editorPayload(rows: EditorRow[], adds: EditorAdd[]) {
     add.push(row.productId
       ? { productId: row.productId, isAlt: row.isAlt, jenis: row.jenis, qty, harga, catatan }
       : { custom: row.nama, nama: row.nama, satuan: row.satuan, jenis: row.jenis, qty, harga, catatan });
+  }
+  if (pakaiDiskon) {
+    // Urutan lines dan add sama dengan urutan baris di editor.
+    const pakai = (target: { harga?: number }, row: { diskon?: string }) => {
+      const awal = target.harga ?? 0;
+      Object.assign(target, { hargaAwal: awal, diskonPersen: persen(row.diskon), harga: hargaNet(awal, row.diskon) });
+    };
+    rows.filter((r) => !r.removed).forEach((r) => { const line = lines.find((l) => l.id === r.id); if (line) pakai(line, r); });
+    adds.forEach((r, i) => { if (add[i]) pakai(add[i], r); });
   }
   return { lines, add };
 }
@@ -220,8 +233,9 @@ export function ItemEditor(props: {
   withJenis?: boolean;
   withSwap?: boolean;
   lockKeluar?: boolean;
+  withDiskon?: boolean;
 }) {
-  const { rows, adds, onRows, onAdds, withJenis = false, withSwap = false, lockKeluar = false } = props;
+  const { rows, adds, onRows, onAdds, withJenis = false, withSwap = false, lockKeluar = false, withDiskon = false } = props;
   const [addQ, setAddQ] = useState("");
   const [addHits, setAddHits] = useState<Product[]>([]);
   const paging = useSearchPaging(addQ, addHits, setAddHits);
@@ -312,6 +326,13 @@ export function ItemEditor(props: {
     );
   }
 
+  const diskonInput = (value: string | undefined, harga: string, name: string, onChange: (v: string) => void, disabled = false) => (withDiskon ? (
+    <label className="mt-1 flex items-center justify-end gap-2 text-xs font-bold text-slate-600">Diskon %
+      <input disabled={disabled} className="num h-10 w-20 rounded-lg border border-line bg-white px-2 text-center" inputMode="decimal" aria-label={`Diskon persen ${name}`} placeholder="0" value={value ?? ""} onFocus={(e) => e.target.select()} onChange={(e) => onChange(ketikPersen(e.target.value))} />
+      {persen(value) > 0 ? <span className="num">jadi {rupiah(hargaNet(digits(harga), value))}</span> : null}
+    </label>
+  ) : null);
+
   /** Kolom kontrol: Jenis | Qty | Satuan | Harga | Hapus */
   const gridCls = withJenis ? "grid-cols-[5.5rem_4.5rem_5.5rem_1fr_4rem]" : "grid-cols-[4.5rem_5.5rem_1fr_4rem]";
   const heads = (
@@ -326,7 +347,7 @@ export function ItemEditor(props: {
 
   return (
     <div>
-      <ul className="mt-3 max-h-[46vh] space-y-3 overflow-y-auto pr-1">
+      <ul className={`mt-3 space-y-3 pr-1 ${withDiskon ? "" : "max-h-[46vh] overflow-y-auto"}`}>
         {rows.map((row) => (
           <li key={row.id} className={`rounded-lg border border-line bg-white p-2 ${row.removed ? "opacity-50" : ""}`}>
             <div className={row.removed ? "line-through" : ""}>
@@ -349,6 +370,7 @@ export function ItemEditor(props: {
               {priceBlock(row.harga, row.jenis, row.jumlah, row.nama, (harga) => patchRow(row.id, { harga }), row.removed, row.info, row.isAlt)}
               <button type="button" className={`h-11 rounded-lg border px-1 text-xs font-bold ${row.removed ? "border-line text-slate-700" : "border-red-200 text-danger"}`} onClick={() => patchRow(row.id, { removed: !row.removed })}>{row.removed ? "Batal" : "Hapus"}</button>
             </div>
+            {diskonInput(row.diskon, row.harga, row.nama, (diskon) => patchRow(row.id, { diskon }), row.removed)}
             <CatatanBarang className="mt-2" name={row.nama} disabled={row.removed} value={row.catatan} onChange={(catatan) => patchRow(row.id, { catatan })} />
             {withSwap && !row.removed ? (
               <div className="mt-2">
@@ -404,6 +426,7 @@ export function ItemEditor(props: {
               {priceBlock(row.harga, row.jenis, row.jumlah, row.nama, (harga) => patchAdd(row.key, { harga }), false, row.info, row.isAlt)}
               <button type="button" className="h-11 rounded-lg border border-red-200 px-1 text-xs font-bold text-danger" onClick={() => onAdds(adds.filter((r) => r.key !== row.key))}>Hapus</button>
             </div>
+            {diskonInput(row.diskon, row.harga, row.nama, (diskon) => patchAdd(row.key, { diskon }))}
             <CatatanBarang className="mt-2" name={row.nama} value={row.catatan} onChange={(catatan) => patchAdd(row.key, { catatan })} />
           </li>
         ))}

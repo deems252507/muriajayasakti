@@ -1,3 +1,4 @@
+import { diskonBaris } from "@/lib/shop/diskon-baris";
 import { fakturLineNet, ketPengguna } from "./format";
 
 const shop = {
@@ -1095,7 +1096,7 @@ export function printSalesReport(
 }
 
 /** Gaya kertas faktur, dipakai faktur pembelian dan faktur penjualan. */
-const GAYA_FAKTUR = `<style>.judul-f { display: flex; justify-content: space-between; align-items: stretch; margin: 6px 0 10px; border: 1.5px solid #f5b50a; border-radius: 10px; background: #fff7e0; overflow: hidden; } .judul-f > div:first-child { background: #0b2a66; color: #fff; padding: 8px 40px 8px 18px; border-radius: 0 0 40px 0; } .judul-f h2 { color: #fff; font-style: italic; font-size: 23px; } .judul-f i { font-size: 12px; } .judul-f dl { display: flex; align-items: center; gap: 24px; margin: 0; padding: 6px 18px; } .judul-f dt { font-size: 10px; font-weight: 700; } .judul-f dd { margin: 0; font-size: 12.5px; font-weight: 800; } .card { border: 1.5px solid #0b2a66; background: #fff; } .card .kepala { display: block; margin: -10px -12px 8px; padding: 6px 12px; border-radius: 8px 8px 0 0; background: #0b2a66; color: #fff; font-weight: 800; font-size: 12px; } table th, table th:first-child, table th:last-child { border-radius: 0; background: #0b2a66; text-align: center; } table.grid td { border: 1px solid #a9c4e8; background: transparent !important; font-weight: 600; } .totals { border: 1.5px solid #0b2a66; width: 300px; } .trow { border-bottom: 1px solid #a9c4e8; font-weight: 600; } .trow.grand { background: #0b2a66; } .demikian { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-style: italic; font-size: 10px; } .demikian::before, .demikian::after { content: ""; flex: 1; border-top: 1px solid #0b2a66; } .sign { margin-top: 12px; break-inside: avoid; } .air { position: fixed; left: 30%; top: 45%; width: 40%; opacity: .07; z-index: -1; } .pita { margin-top: auto; padding: 12px 20px; color: #fff; font-size: 16px; font-weight: 800; font-style: italic; break-inside: avoid; background: linear-gradient(115deg, #0b2a66 80%, #fff 80% 82%, #0b2a66 82% 86%, #fff 86% 88%, #0b2a66 88% 92%, #fff 92%); border-top: 5px solid #f5b50a; }</style>`;
+const GAYA_FAKTUR = `<style>.judul-f { display: flex; justify-content: space-between; align-items: stretch; margin: 6px 0 10px; border: 1.5px solid #f5b50a; border-radius: 10px; background: #fff7e0; overflow: hidden; } .judul-f > div:first-child { background: #0b2a66; color: #fff; padding: 8px 40px 8px 18px; border-radius: 0 0 40px 0; } .judul-f h2 { color: #fff; font-style: italic; font-size: 23px; } .judul-f i { font-size: 12px; } .judul-f dl { display: flex; align-items: center; gap: 24px; margin: 0; padding: 6px 18px; } .judul-f dt { font-size: 10px; font-weight: 700; } .judul-f dd { margin: 0; font-size: 12.5px; font-weight: 800; } .card { border: 1.5px solid #0b2a66; background: #fff; } .card .kepala { display: block; margin: -10px -12px 8px; padding: 6px 12px; border-radius: 8px 8px 0 0; background: #0b2a66; color: #fff; font-weight: 800; font-size: 12px; } table th, table th:first-child, table th:last-child { border-radius: 0; background: #0b2a66; text-align: center; } table.grid td { border: 1px solid #a9c4e8; background: transparent !important; font-weight: 600; } .totals { border: 1.5px solid #0b2a66; width: 300px; } .trow { border-bottom: 1px solid #a9c4e8; font-weight: 600; } .trow.grand { background: #0b2a66; } .demikian { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-style: italic; font-size: 10px; } .demikian::before, .demikian::after { content: ""; flex: 1; border-top: 1px solid #0b2a66; } .sign { margin-top: 12px; break-inside: avoid; } .sign-f > div { flex: 0 0 220px; width: 220px; display: flex; flex-direction: column; } .sign-f p:first-child { min-height: 3em; } .air { position: fixed; left: 30%; top: 45%; width: 40%; opacity: .07; z-index: -1; } .pita { margin-top: auto; padding: 12px 20px; color: #fff; font-size: 16px; font-weight: 800; font-style: italic; break-inside: avoid; background: linear-gradient(115deg, #0b2a66 80%, #fff 80% 82%, #0b2a66 82% 86%, #fff 86% 88%, #0b2a66 88% 92%, #fff 92%); border-top: 5px solid #f5b50a; }</style>`;
 
 /**
  * Cetak satu faktur pembelian (barang masuk dari pemasok) dengan tampilan modern.
@@ -1411,6 +1412,8 @@ export function printSalesInvoice(invoice: Record<string, unknown>, lines: Array
   const tanggal = invoice.tanggal ? new Date(String(invoice.tanggal)).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "long", year: "numeric" }) : "-";
   const nilai = (line: Record<string, unknown>) => Number(line.harga_satuan || 0) * Number(line.jumlah || 0);
   const kotor = keluar.reduce((sum, line) => sum + nilai(line), 0);
+  const potonganBarang = keluar.reduce((sum, line) => sum + ((diskonBaris(line)?.awal ?? Number(line.harga_satuan || 0)) * Number(line.jumlah || 0) - nilai(line)), 0);
+  const persenTeks = (n: number) => `${n.toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`;
   const diskon = Math.min(Number(invoice.diskon || 0), kotor);
   const total = Number(invoice.total || 0) > 0 ? Number(invoice.total) : kotor - diskon;
   const ppnRp = Number(invoice.ppn_rp || 0);
@@ -1419,7 +1422,7 @@ export function printSalesInvoice(invoice: Record<string, unknown>, lines: Array
     const pn = String(line.product_part || line.part_number || "");
     const merek = String(line.merek || line.product_merek || "");
     const catatan = String(line.catatan ?? "").trim();
-    return `<tr><td class="c muted">${index + 1}</td><td><b>${esc(line.custom_item || line.product_nama || "Barang")}</b>${merek ? `<span class="chip">${esc(merek)}</span>` : ""}${pn ? `<span class="sub">PN: ${esc(pn)}</span>` : ""}${catatan ? `<span class="sub">Catatan: ${esc(catatan)}</span>` : ""}</td><td class="r">${Number(line.jumlah || 0).toLocaleString("id-ID")} ${esc(line.satuan || "")}</td><td class="r">${money(line.harga_satuan)}</td><td class="r b">${money(nilai(line))}</td></tr>`;
+    return `<tr><td class="c muted">${index + 1}</td><td><b>${esc(line.custom_item || line.product_nama || "Barang")}</b>${merek ? `<span class="chip">${esc(merek)}</span>` : ""}${pn ? `<span class="sub">PN: ${esc(pn)}</span>` : ""}${catatan ? `<span class="sub">Catatan: ${esc(catatan)}</span>` : ""}</td><td class="r">${Number(line.jumlah || 0).toLocaleString("id-ID")} ${esc(line.satuan || "")}</td><td class="r">${money(diskonBaris(line)?.awal ?? line.harga_satuan)}</td><td class="r">${persenTeks(diskonBaris(line)?.diskon ?? 0)}</td><td class="r b">${money(nilai(line))}</td></tr>`;
   }).join("");
   openModernPrint(
     `Faktur Penjualan ${nomor}`,
@@ -1434,27 +1437,28 @@ export function printSalesInvoice(invoice: Record<string, unknown>, lines: Array
       </div>
     </div>
     <table class="grid">
-      <thead><tr><th class="c" style="width:30px">No</th><th>Nama Barang</th><th class="r" style="width:80px">Qty</th><th class="r" style="width:100px">Harga</th><th class="r" style="width:110px">Jumlah</th></tr></thead>
+      <thead><tr><th class="c" style="width:30px">No</th><th>Nama Barang</th><th class="r" style="width:80px">Qty</th><th class="r" style="width:100px">Harga</th><th class="r" style="width:60px">Disc</th><th class="r" style="width:110px">Jumlah</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <div class="bottom">
       <div class="notes"><span class="lbl">Terbilang</span><p><i>${esc(terbilang(total))} rupiah</i></p>${ketPengguna(invoice.keterangan) ? `<span class="lbl" style="margin-top:8px">Keterangan</span><p>${esc(ketPengguna(invoice.keterangan))}</p>` : ""}${bank && String(invoice.status_bayar) === "Bon" ? `<div style="margin-top:12px;border:1px solid #0b2a66;border-radius:8px;padding:8px 12px"><span class="lbl">Pembayaran transfer ke</span><p><b>${esc(bank.nama)} · ${esc(bank.rekening)}</b>${bank.atas_nama ? `<br>a.n. ${esc(bank.atas_nama)}` : ""}</p></div>` : ""}</div>
       <div class="totals">
-        ${diskon > 0 || ppnRp > 0 ? `<div class="trow"><span>Sub Total</span><span>${money(kotor)}</span></div>` : ""}
-        ${diskon > 0 ? `<div class="trow"><span>Diskon</span><span>- ${money(diskon)}</span></div>` : ""}
+        ${potonganBarang > 0 ? `<div class="trow"><span>Total Harga</span><span>${money(kotor + potonganBarang)}</span></div><div class="trow"><span>Diskon Barang (${persenTeks((potonganBarang / (kotor + potonganBarang)) * 100)})</span><span>- ${money(potonganBarang)}</span></div>` : ""}
+        ${diskon > 0 || ppnRp > 0 || potonganBarang > 0 ? `<div class="trow"><span>Sub Total</span><span>${money(kotor)}</span></div>` : ""}
+        ${diskon > 0 ? `<div class="trow"><span>Diskon Nota (${persenTeks((diskon / kotor) * 100)})</span><span>- ${money(diskon)}</span></div>` : ""}
         ${ppnRp > 0 ? `<div class="trow"><span>DPP Nilai Lain (11/12)</span><span>${money(Math.round(((total - ppnRp) * 11) / 12))}</span></div><div class="trow"><span>${invoice.ppn_mode === "include" ? "PPN 12% (sudah termasuk)" : "PPN 12%"}</span><span>${money(ppnRp)}</span></div>` : ""}
         <div class="trow grand"><span>Total</span><span>${money(total)}</span></div>
       </div>
     </div>
     <p class="demikian">Barang telah diterima dalam keadaan baik dan jumlah yang sesuai.</p>
-    <div class="sign"><div><p>Diterima oleh,</p><i></i>${invoice.ttd_penerima ? `<p><b>${esc(invoice.ttd_penerima)}</b></p>` : ""}</div><div><p>Hormat Kami,<br><b>${esc(shop.nama)}</b></p><i></i>${invoice.ttd_hormat ? `<p><b>${esc(invoice.ttd_hormat)}</b></p>` : ""}</div></div>`,
+    <div class="sign sign-f"><div><p>Diterima oleh,<br><b>${esc(invoice.tujuan || "Pelanggan")}</b></p><i></i><p><b>${esc(invoice.ttd_penerima) || "&nbsp;"}</b></p></div><div><p>Hormat Kami,<br><b>${esc(shop.nama)}</b></p><i></i><p><b>${esc(invoice.ttd_hormat) || "&nbsp;"}</b></p></div></div>`,
     false,
     "faktur",
   );
 }
 
 /** Kertas tanpa harga atau nota retur untuk faktur penjualan. */
-function cetakLampiran(judul: string, nomor: string, pelanggan: string, catatan: string, items: Array<{ nama: string; qty: number; satuan: string; harga?: number }>, kiri: string, kanan: string, tanggal: string | Date = new Date()) {
+function cetakLampiran(judul: string, nomor: string, pelanggan: string, catatan: string, items: Array<{ nama: string; qty: number; satuan: string; harga?: number; pn?: string }>, kiri: string, kanan: string, tanggal: string | Date = new Date(), nama: [string, string] = ["", ""]) {
   const harga = items.some((i) => i.harga !== undefined);
   const total = items.reduce((sum, i) => sum + (i.harga || 0) * i.qty, 0);
   openModernPrint(
@@ -1462,18 +1466,18 @@ function cetakLampiran(judul: string, nomor: string, pelanggan: string, catatan:
     `${GAYA_TABEL}
     <div class="judul"><h2>${esc(judul.toUpperCase())}</h2><span>Faktur ${esc(nomor)}</span></div>
     <p>Kepada: <b>${esc(pelanggan)}</b> · Tanggal: ${esc(tglSingkat(new Date(tanggal).toLocaleDateString("en-CA", { timeZone: "Asia/Makassar" })))}${catatan ? `<br>${esc(catatan)}` : ""}</p>
-    <table><thead><tr><th class="center">No</th><th>Nama Barang</th><th class="right">Jumlah</th>${harga ? '<th class="right">Nilai</th>' : ""}</tr></thead>
-    <tbody>${items.map((i, n) => `<tr><td class="center">${n + 1}</td><td>${esc(i.nama)}</td><td class="right">${i.qty} ${esc(i.satuan)}</td>${harga ? `<td class="right">${money((i.harga || 0) * i.qty)}</td>` : ""}</tr>`).join("")}
+    <table><thead><tr><th class="center" style="width:40px">No</th><th>Nama Barang</th><th class="right" style="width:110px">Jumlah</th>${harga ? '<th class="right">Nilai</th>' : ""}</tr></thead>
+    <tbody>${items.map((i, n) => `<tr><td class="center">${n + 1}</td><td>${esc(i.nama)}${i.pn ? `<br><small>PN: ${esc(i.pn)}</small>` : ""}</td><td class="right">${i.qty} ${esc(i.satuan)}</td>${harga ? `<td class="right">${money((i.harga || 0) * i.qty)}</td>` : ""}</tr>`).join("")}
     ${harga ? `<tr><td colspan="3" class="right">Total barang diretur (sebelum diskon / PPN)</td><td class="right">${money(total)}</td></tr>` : ""}</tbody></table>
-    <div class="sign"><div><p>${kiri}</p><i></i></div><div><p>${kanan}</p><i></i></div></div>`,
+    <div class="sign" style="margin-bottom:24px"><div><p>${kiri}</p><i></i><p><b>${esc(nama[0]) || "&nbsp;"}</b></p></div><div><p>${kanan}</p><i></i><p><b>${esc(nama[1]) || "&nbsp;"}</b></p></div></div>`,
     false,
     true,
   );
 }
 
 export function printSuratJalan(invoice: Record<string, unknown>, lines: Array<Record<string, unknown>>) {
-  const items = lines.filter((l) => l.jenis !== "MASUK").map((l) => ({ nama: String(l.custom_item || l.product_nama || "Barang"), qty: Number(l.jumlah), satuan: String(l.satuan || "") }));
-  cetakLampiran("Surat Jalan", String(invoice.nomor), String(invoice.tujuan || "-"), "", items, "Diterima oleh,", "Pengirim,");
+  const items = lines.filter((l) => l.jenis !== "MASUK").map((l) => ({ nama: String(l.custom_item || l.product_nama || "Barang"), qty: Number(l.jumlah), satuan: String(l.satuan || ""), pn: String(l.product_part || l.part_number || "") }));
+  cetakLampiran("Surat Jalan", String(invoice.nomor), String(invoice.tujuan || "-"), "", items, "Diterima oleh,", "Pengirim,", invoice.tanggal ? String(invoice.tanggal) : new Date(), [String(invoice.ttd_penerima || ""), String(invoice.ttd_hormat || "")]);
 }
 
 export function printReturFaktur(nomor: string, pelanggan: string, alasan: string, items: Array<{ nama: string; qty: number; satuan: string; harga: number }>, tanggal?: string) {

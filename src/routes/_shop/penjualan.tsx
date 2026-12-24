@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, FilePlus2, ListPlus, Printer } from "lucide-react";
+import { FilePlus2, ListPlus, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePersistedState } from "@/lib/persist";
@@ -81,16 +81,6 @@ function PenjualanPage() {
   }
 
   if (me.role !== "Admin") return <Panel><p>Halaman ini untuk Admin.</p></Panel>;
-  if (buat) {
-    return (
-      <div className="space-y-4">
-        <button type="button" className="flex h-11 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-bold" onClick={() => setBuat(false)}>
-          <ArrowLeft className="size-4" /> Kembali ke daftar faktur
-        </button>
-        <TransaksiForm me={me} faktur onSaved={(nomor) => { setBuat(false); setSource("Manual"); setStatus(""); setStart(""); setEnd(""); setQ(""); setPage(1); setVersi((v) => v + 1); void cetak(nomor); }} />
-      </div>
-    );
-  }
   return (
     <div className="space-y-4">
       <PenjualanTabs active="faktur" />
@@ -130,6 +120,17 @@ function PenjualanPage() {
           <PeriodPicker start={start} end={end} onChange={(a, b) => { setPage(1); setStart(a); setEnd(b); }} />
         </div>
       </Panel>
+      {buat ? (
+        <div className="fixed inset-0 z-50 flex flex-col bg-panel">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <h3 className="text-xl font-extrabold">Faktur Penjualan Baru</h3>
+            <button type="button" className="h-11 rounded-lg border border-line bg-white px-4 text-sm font-bold" onClick={() => setBuat(false)}>Tutup</button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+            <TransaksiForm me={me} faktur onSaved={(nomor) => { setBuat(false); setSource("Manual"); setStatus(""); setStart(""); setEnd(""); setQ(""); setPage(1); setVersi((v) => v + 1); void cetak(nomor); }} />
+          </div>
+        </div>
+      ) : null}
       {ambil ? <AmbilTransaksi onClose={() => setAmbil(false)} onPilih={(nomor) => { setAmbil(false); setEdit({ nomor, baru: true }); }} /> : null}
       {edit ? <FakturEditor nomor={edit.nomor} baru={edit.baru} onClose={() => setEdit(null)} onSaved={() => { const { nomor, baru } = edit; setEdit(null); setVersi((v) => v + 1); if (baru) void cetak(nomor); }} /> : null}
       <Panel className="overflow-x-auto">
@@ -147,16 +148,16 @@ function PenjualanPage() {
                   {String(row.status_bayar) === "Bon" && row.jatuh_tempo ? (() => { const tempo = new Date(String(row.jatuh_tempo)).toLocaleDateString("en-CA", { timeZone: "Asia/Makassar" }); const lewat = tempo < new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Makassar" }); return <span className={`block ${lewat ? "text-red-600" : "text-muted"}`}>{lewat ? "Lewat tempo" : "Tempo"} {tempo}</span>; })() : null}
                 </td>
                 <td className="num text-right font-bold">{rupiah(Number(row.total))}</td>
-                <td className="px-3 text-right">
-                  <button type="button" className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void cetak(String(row.nomor))}>
+                <td className="px-3 py-2"><div className="flex items-center justify-end gap-1">
+                  <button type="button" className="inline-flex h-10 whitespace-nowrap items-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void cetak(String(row.nomor))}>
                     <Printer className="size-4" /> Cetak Faktur
                   </button>
-                  <button type="button" className="ml-1 h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void suratJalan(String(row.nomor))}>Surat Jalan</button>
+                  <button type="button" className="h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void suratJalan(String(row.nomor))}>Surat Jalan</button>
                   {row.ppn_mode ? <>
-                    <button type="button" className="ml-1 h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => setEdit({ nomor: String(row.nomor), baru: false })}>Ubah</button>
-                    <button type="button" className="ml-1 h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void navigate({ to: "/retur-penjualan", search: { faktur: String(row.nomor) } })}>Retur</button>
+                    <button type="button" className="h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => setEdit({ nomor: String(row.nomor), baru: false })}>Ubah</button>
+                    <button type="button" className="h-10 rounded-lg border border-line bg-white px-3 text-xs font-bold" onClick={() => void navigate({ to: "/retur-penjualan", search: { faktur: String(row.nomor) } })}>Retur</button>
                   </> : null}
-                </td>
+                </div></td>
               </tr>
             ))}
             {!data || data.items.length === 0 ? (

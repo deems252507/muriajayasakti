@@ -15,6 +15,7 @@ import { digits, grouped, rupiah, todayInput } from "@/lib/shop/format";
 import { PartnerPicker } from "@/components/shop/partner-picker";
 import { CatatanBarang } from "@/components/shop/line-note";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
+import { hargaNet, ketikPersen, persen } from "@/lib/shop/diskon-baris";
 import { openModernPrint } from "@/lib/shop/print";
 import { useCustomPrice } from "@/lib/shop/custom-price";
 import type { Partner, Product } from "@/lib/shop/types";
@@ -22,7 +23,7 @@ import type { Partner, Product } from "@/lib/shop/types";
 export const Route = createFileRoute("/_shop/manual")({ component: ManualPage });
 
 type Jenis = "MASUK" | "KELUAR";
-type Draft = { key: string; product: Product; jenis: Jenis; qty: number; isAlt: boolean; harga: number; own?: boolean; custom?: boolean; catatan?: string };
+type Draft = { key: string; product: Product; jenis: Jenis; qty: number; isAlt: boolean; harga: number; own?: boolean; custom?: boolean; catatan?: string; diskon?: string };
 
 /** Jam sekarang (WITA) HH:mm:ss, dipakai sebagai jam nota supaya urutan dan jam transaksi sesuai waktu input. */
 function jamSekarang() {
@@ -143,7 +144,8 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
   }
 
   /** Syarat Bon: semua barang Keluar dan nama pelanggan terisi. Harga boleh Rp 0, bisa diedit nanti di menu Bon / Piutang. */
-  const totalKeluarNilai = items.filter((row) => row.jenis === "KELUAR").reduce((sum, row) => sum + row.harga * row.qty, 0);
+  const netOf = (row: Draft) => (faktur ? hargaNet(row.harga, row.diskon) : row.harga);
+  const totalKeluarNilai = items.filter((row) => row.jenis === "KELUAR").reduce((sum, row) => sum + netOf(row) * row.qty, 0);
   const [diskon, setDiskon] = usePersistedState("faktur:diskon", 0);
   const [jatuhTempo, setJatuhTempo] = usePersistedState("faktur:tempo", "");
   const [penerima, setPenerima] = usePersistedState("faktur:penerima", "");
@@ -205,7 +207,8 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
             jenis: item.jenis,
             qty: item.qty,
             isAlt: item.isAlt,
-            harga: item.harga,
+            harga: netOf(item),
+            ...(faktur ? { hargaAwal: item.harga, diskonPersen: persen(item.diskon) } : {}),
             catatan: (item.catatan ?? "").trim(),
             tujuan,
             keterangan: ket,
@@ -377,13 +380,18 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
             </h3>
             <ExpandGroup align="end"><ExpandButton icon={<Trash2 />} label="Kosongkan Nota" onClick={() => setItems([])} disabled={!items.length} /></ExpandGroup>
           </div>
+          {faktur && items.length ? (
+            <label className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold">Diskon % untuk semua barang
+              <input className="num h-11 w-20 rounded-lg border border-line px-2 text-center" inputMode="decimal" placeholder="0" onChange={(e) => { const diskon = ketikPersen(e.target.value); setItems((prev) => prev.map((row) => ({ ...row, diskon }))); }} />
+            </label>
+          ) : null}
           <div className="mt-3 overflow-x-auto rounded-lg border border-line">
             <table className="stack-table w-full min-w-[820px] text-sm">
               <thead className="sticky top-0 z-10 bg-slate-200 text-[11px] font-bold tracking-wide text-slate-900 uppercase">
-                <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2">Jenis</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">Harga (opsional)</th><th className="px-2 py-2 text-right">Stok setelah</th><th className="w-20"></th></tr>
+                <tr><th className="w-10 px-2 py-2 text-left">No</th><th className="px-2 py-2">Jenis</th><th className="px-2 py-2 text-left">Barang</th><th className="px-2 py-2">Satuan</th><th className="px-2 py-2">Qty</th><th className="px-2 py-2 text-right">{faktur ? "Harga" : "Harga (opsional)"}</th>{faktur ? <th className="px-2 py-2">Diskon %</th> : null}<th className="px-2 py-2 text-right">Stok setelah</th><th className="w-20"></th></tr>
               </thead>
               <tbody>
-                {items.length === 0 ? <tr><td colSpan={8} className="py-10 text-center text-slate-600">Nota masih kosong. Cari barang di kotak pencarian atas lalu tekan Enter.</td></tr> : items.map((item, index) => {
+                {items.length === 0 ? <tr><td colSpan={faktur ? 9 : 8} className="py-10 text-center text-slate-600">Nota masih kosong. Cari barang di kotak pencarian atas lalu tekan Enter.</td></tr> : items.map((item, index) => {
                   const after = item.custom ? 0 : stokSetelah(item);
                   const bad = !item.custom && item.jenis === "KELUAR" && after < 0;
                   return (
@@ -437,8 +445,14 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
                           onFocus={(e) => e.target.select()}
                           onChange={(e) => setHarga(item.key, digits(e.target.value))}
                         />
-                        <p className="num mt-0.5 text-[11px] text-slate-600">{item.harga ? `= ${rupiah(item.harga * item.qty)}` : item.jenis === "MASUK" ? "opsional" : ""}</p>
+                        <p className="num mt-0.5 text-[11px] text-slate-600">{item.harga ? `= ${rupiah(netOf(item) * item.qty)}` : item.jenis === "MASUK" ? "opsional" : ""}</p>
                       </td>
+                      {faktur ? (
+                        <td data-label="Diskon %" className="px-2 text-center">
+                          <input className="num h-11 w-20 rounded-lg border border-line px-2 text-center text-sm" inputMode="decimal" aria-label={`Diskon persen ${item.product.nama}`} placeholder="0" value={item.diskon ?? ""} onFocus={(e) => e.target.select()} onChange={(e) => setItems((prev) => prev.map((row) => (row.key === item.key ? { ...row, diskon: ketikPersen(e.target.value) } : row)))} />
+                          {persen(item.diskon) > 0 ? <p className="num mt-0.5 text-[11px] text-slate-600">{rupiah(netOf(item))} / {item.isAlt ? item.product.satuanAlt : item.product.satuan}</p> : null}
+                        </td>
+                      ) : null}
                       <td data-label="Stok setelah" className={`num px-2 text-right font-semibold ${bad ? "text-red-600" : ""}`}>{item.custom ? <span className="text-xs font-medium text-slate-600">Tanpa stok</span> : <>{after} {item.product.satuan}{bad ? <span className="block text-[11px]">Stok tidak cukup</span> : null}</>}</td>
                       <td data-label="" className="px-2 text-right"><ExpandGroup align="end"><ExpandButton variant="danger" icon={<Trash2 />} label="Hapus" onClick={() => setItems((prev) => prev.filter((row) => row.key !== item.key))} /></ExpandGroup></td>
                     </tr>
