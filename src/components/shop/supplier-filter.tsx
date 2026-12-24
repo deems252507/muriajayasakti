@@ -1,3 +1,4 @@
+import { PilihHasil } from "@/components/shop/pilih-hasil";
 import { SearchInput } from "@/components/shop/search-input";
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +20,7 @@ export function SupplierFilter({ suppliers, value, onChange }: { suppliers: Part
   const needle = text.trim().toLowerCase();
   const sorted = [...suppliers].sort((a, b) => a.nama.localeCompare(b.nama, "id", { sensitivity: "base" }));
   const picked = sorted.filter((s) => value.includes(s.id));
-  const rest = sorted.filter((s) => !value.includes(s.id) && (!needle || s.nama.toLowerCase().includes(needle)));
+  const rest = sorted.filter((s) => (!needle || s.nama.toLowerCase().includes(needle)));
   const toggle = (id: number) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
   const label = picked.length === 0 ? "Pemasok: Semua" : picked.length === 1 ? `Pemasok: ${picked[0].nama}` : `Pemasok: ${picked.length} dipilih`;
   return (
@@ -37,7 +38,7 @@ export function SupplierFilter({ suppliers, value, onChange }: { suppliers: Part
             </div>
           </div>
           <div className="max-h-72 overflow-y-auto">
-            {picked.length > 0 ? (
+            {picked.length > 0 && !showList ? (
               <div className="border-b border-line bg-blue-50/60 p-2">
                 <p className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({picked.length})<button type="button" className="font-bold normal-case text-danger" onClick={() => onChange([])}>Hapus semua</button></p>
                 {picked.map((s) => (
@@ -48,12 +49,16 @@ export function SupplierFilter({ suppliers, value, onChange }: { suppliers: Part
               </div>
             ) : null}
             {showList && rest.length === 0 ? <p className="px-3 py-3 text-sm text-muted">{suppliers.length ? "Pemasok tidak ditemukan" : "Belum ada pemasok. Tambahkan dulu di menu Pelanggan & Supplier."}</p> : null}
+            {showList && needle ? <div className="p-2"><PilihHasil hasil={rest.map((s) => String(s.id))} value={value.map(String)} onChange={(next) => onChange(next.map(Number))} /></div> : null}
             {showList ? rest.map((s) => (
               <label key={s.id} className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-3 py-2 text-sm hover:bg-slate-50">
-                <input type="checkbox" checked={false} onChange={() => toggle(s.id)} />{s.nama}
+                <input type="checkbox" checked={value.includes(s.id)} onChange={() => toggle(s.id)} />{s.nama}
               </label>
             )) : null}
           </div>
+          {showList && picked.length > 0 ? (
+            <p className="flex items-center justify-between border-t border-line bg-blue-50/60 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({picked.length})<button type="button" className="font-bold normal-case text-danger" onClick={() => onChange([])}>Hapus semua</button></p>
+          ) : null}
         </div>
       ) : null}
     </div>

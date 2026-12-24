@@ -1,3 +1,4 @@
+import { PilihHasil } from "@/components/shop/pilih-hasil";
 import { SearchInput } from "@/components/shop/search-input";
 import { useId, useState } from "react";
 
@@ -24,7 +25,7 @@ export function MultiFilter({
   const all = extraOption ? [...options, extraOption] : options;
   const needle = search.trim().toLowerCase();
   const filtered = needle ? all.filter((item) => item.toLowerCase().includes(needle)) : all;
-  const ordered = [...filtered.filter((i) => selected.has(i.toLowerCase())), ...filtered.filter((i) => !selected.has(i.toLowerCase()))];
+  const ordered = filtered; // urutan tetap: yang dicentang tidak pindah ke atas
   const toggle = (item: string, on: boolean) =>
     onChange(on ? [...value, item] : value.filter((v) => v.toLowerCase() !== item.toLowerCase()));
   return (
@@ -54,6 +55,7 @@ export function MultiFilter({
           </div>
         </div>
         <div className="max-h-72 space-y-0.5 overflow-y-auto p-2">
+          {needle ? <PilihHasil hasil={filtered} value={value} onChange={onChange} /> : null}
           {ordered.length === 0 ? <p className="px-2 py-4 text-center text-xs text-slate-600">Tidak ada {noun} cocok</p> : null}
           {ordered.map((item) => {
             const checked = selected.has(item.toLowerCase());

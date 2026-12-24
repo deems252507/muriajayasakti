@@ -1,3 +1,4 @@
+import { PilihHasil } from "@/components/shop/pilih-hasil";
 import { SearchInput } from "@/components/shop/search-input";
 import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -332,39 +333,20 @@ function BarangPage() {
                   </div>
                 </div>
 
-                {kategori.length > 0 && (
-                  <div className="border-b border-line bg-blue-50/60 px-3 py-2">
-                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({kategori.length})</p>
-                    <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
-                      {kategori.map((item) => (
-                        <button
-                          key={`sel-${item}`}
-                          type="button"
-                          className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-700"
-                          onClick={() => { setPage(1); setKategori((prev) => prev.filter((v) => v.toLowerCase() !== item.toLowerCase())); }}
-                          title="Klik untuk batal pilih"
-                        >
-                          {item} <span className="opacity-80">×</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
                 <div className="max-h-52 space-y-0.5 overflow-y-auto p-2">
                   {(() => {
                     const all = data?.categories ?? [];
                     const qq = kategoriQ.trim().toLowerCase();
                     const filtered = qq ? all.filter((item) => item.toLowerCase().includes(qq)) : all;
                     const selectedSet = new Set(kategori.map((v) => v.toLowerCase()));
-                    const ordered = [
-                      ...filtered.filter((item) => selectedSet.has(item.toLowerCase())),
-                      ...filtered.filter((item) => !selectedSet.has(item.toLowerCase())),
-                    ];
+                    const ordered = filtered; // urutan tetap: yang dicentang tidak pindah ke atas
                     if (ordered.length === 0) {
                       return <p className="px-2 py-4 text-center text-xs text-slate-600">Tidak ada kategori cocok</p>;
                     }
-                    return ordered.map((item) => {
+                    return (
+<>
+{qq ? <PilihHasil hasil={filtered} value={kategori} onChange={(next) => { setPage(1); setKategori(next); }} /> : null}
+{ordered.map((item) => {
                       const checked = selectedSet.has(item.toLowerCase());
                       return (
                         <label
@@ -386,10 +368,30 @@ function BarangPage() {
                           <span>{item}</span>
                         </label>
                       );
-                    });
-                  })()}
+                    })}
+</>
+);
+})()}
                 </div>
 
+                {kategori.length > 0 && (
+                  <div className="border-t border-line bg-blue-50/60 px-3 py-2">
+                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({kategori.length})</p>
+                    <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+                      {kategori.map((item) => (
+                        <button
+                          key={`sel-${item}`}
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-700"
+                          onClick={() => { setPage(1); setKategori((prev) => prev.filter((v) => v.toLowerCase() !== item.toLowerCase())); }}
+                          title="Klik untuk batal pilih"
+                        >
+                          {item} <span className="opacity-80">×</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="border-t border-line bg-slate-50 p-3">
                   <button
                     type="button"

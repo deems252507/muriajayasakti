@@ -1,3 +1,4 @@
+import { PilihHasil } from "@/components/shop/pilih-hasil";
 import { SearchInput } from "@/components/shop/search-input";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -223,30 +224,19 @@ function SettingsPage() {
                           <button type="button" className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-danger hover:bg-red-100" onClick={() => setNewPajak((prev) => ({ ...prev, jenis: [] }))}>Hapus pilihan</button>
                         ) : null}
                       </div>
-                      {me.role !== "Kasir" && newPajak.jenis.length > 0 ? (
-                        <div className="border-b border-line bg-blue-50/60 px-3 py-2">
-                          <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({newPajak.jenis.length})</p>
-                          <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
-                            {newPajak.jenis.map((item) => (
-                              <button key={`sel-${item}`} type="button" title="Klik untuk batal pilih" className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-700" onClick={() => setNewPajak((prev) => ({ ...prev, jenis: prev.jenis.filter((v) => v !== item) }))}>
-                                {item} <span className="opacity-80">×</span>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ) : null}
                       <div className="max-h-52 space-y-0.5 overflow-y-auto p-2">
                         {(() => {
                           const qq = jenisQ.trim().toLowerCase();
                           const filtered = qq ? kategoriTanpaJenis.filter((item) => item.toLowerCase().includes(qq)) : kategoriTanpaJenis;
                           const dipilih = new Set(newPajak.jenis.map((v) => v.toLowerCase()));
-                          const ordered = [...filtered.filter((i) => dipilih.has(i.toLowerCase())), ...filtered.filter((i) => !dipilih.has(i.toLowerCase()))];
+                          const ordered = filtered; // urutan tetap: yang dicentang tidak pindah ke atas
                           const bisaPakaiKetikan = me.role !== "Kasir" && qq !== "" && !kategoriBarang.some((k) => k.toLowerCase() === qq) && !pajak.some((p) => p.jenis.trim().toLowerCase() === qq) && !dipilih.has(qq);
                           return (
                             <>
                               {bisaPakaiKetikan ? (
                                 <button type="button" className="w-full rounded-lg px-2 py-2 text-left text-sm font-semibold text-blue-800 hover:bg-blue-50" onClick={() => { setNewPajak((prev) => ({ ...prev, jenis: [...prev.jenis, jenisQ.trim()] })); setJenisQ(""); }}>+ Pakai nama "{jenisQ.trim()}"</button>
                               ) : null}
+                              {qq && me.role !== "Kasir" ? <PilihHasil hasil={filtered} value={newPajak.jenis} onChange={(next) => setNewPajak((prev) => ({ ...prev, jenis: next }))} /> : null}
                               {ordered.length === 0 && !bisaPakaiKetikan ? <p className="px-2 py-4 text-center text-xs text-slate-600">Tidak ada kategori cocok</p> : null}
                               {ordered.map((item) => {
                                 const checked = dipilih.has(item.toLowerCase());
@@ -261,6 +251,18 @@ function SettingsPage() {
                           );
                         })()}
                       </div>
+                      {me.role !== "Kasir" && newPajak.jenis.length > 0 ? (
+                        <div className="border-t border-line bg-blue-50/60 px-3 py-2">
+                          <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({newPajak.jenis.length})</p>
+                          <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+                            {newPajak.jenis.map((item) => (
+                              <button key={`sel-${item}`} type="button" title="Klik untuk batal pilih" className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-700" onClick={() => setNewPajak((prev) => ({ ...prev, jenis: prev.jenis.filter((v) => v !== item) }))}>
+                                {item} <span className="opacity-80">×</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
                       <div className="border-t border-line bg-slate-50 p-3">
                         <button type="button" className="h-10 w-full rounded-lg bg-slate-800 text-sm font-bold text-white hover:bg-slate-900" onClick={() => { const el = document.getElementById("jenis-pajak-dropdown") as HTMLDetailsElement | null; if (el) el.open = false; setJenisQ(""); }}>
                           {me.role !== "Kasir" ? `OK — Pilih (${newPajak.jenis.length})` : "Tutup"}
