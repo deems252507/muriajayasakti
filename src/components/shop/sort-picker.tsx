@@ -3,8 +3,9 @@ import { Fragment, useId, useState } from "react";
 // Dropdown sortir berbentuk daftar centang (seperti dropdown Kategori).
 // Urutan centang = urutan prioritas sortir. Pilihan yang saling berlawanan otomatis saling melepas.
 export const SORT_OPTIONS = [
-  { key: "nama", label: "Kategori → Nama (A–Z)", group: "nama", section: "Nama & kategori" },
-  { key: "nama_desc", label: "Kategori → Nama (Z–A)", group: "nama", section: "Nama & kategori" },
+  { key: "nama", label: "Kategori A–Z, Nama A–Z", group: "nama", section: "Nama & kategori" },
+  { key: "nama_desc", label: "Kategori A–Z, Nama Z–A", group: "nama", section: "Nama & kategori" },
+  { key: "kategori_desc", label: "Kategori Z–A, Nama A–Z", group: "nama", section: "Nama & kategori" },
   { key: "kategori", label: "Kategori saja (untuk digabung)", group: "nama", section: "Nama & kategori" },
   { key: "merek", label: "Merek (A–Z)", group: "merek", section: "Nama & kategori" },
   { key: "part", label: "Nomor Part (A–Z)", group: "part", section: "Nama & kategori" },
@@ -19,8 +20,9 @@ export const DEFAULT_SORTS: string[] = ["nama"];
 
 const SHORT: Record<string, string> = {
   kategori: "Kategori",
-  nama: "Kategori → Nama (A–Z)",
-  nama_desc: "Kategori → Nama (Z–A)",
+  nama: "Kategori A–Z, Nama A–Z",
+  nama_desc: "Kategori A–Z, Nama Z–A",
+  kategori_desc: "Kategori Z–A, Nama A–Z",
   merek: "Merek (A–Z)",
   part: "Nomor Part (A–Z)",
   stok_desc: "Stok terbanyak",
@@ -42,7 +44,7 @@ export function hideCategoryHeaders(sorts: string[], dupOnly = false) {
   if (dupOnly) return true;
   // "Pajak" saja tetap dikelompokkan per kategori, jadi judul kategori ditampilkan.
   const lead = sorts.find((k) => k !== "pajak") ?? "kategori";
-  return !["kategori", "nama", "nama_desc", "stok_desc", "stok_asc"].includes(lead);
+  return !["kategori", "nama", "nama_desc", "kategori_desc", "stok_desc", "stok_asc"].includes(lead);
 }
 
 // Kalau urutan utamanya Merek, tabel dan PDF dikelompokkan per merek (judul kelompok = nama merek).
@@ -59,7 +61,7 @@ export function toggleSort(current: string[], key: string, on: boolean): string[
   const group = SORT_OPTIONS.find((o) => o.key === key)?.group;
   const kept = current.filter((k) => k !== key && SORT_OPTIONS.find((o) => o.key === k)?.group !== group);
   // Kalau masih urutan bawaan saja, pilihan baru menggantikannya (supaya tidak "kalah" oleh urutan nama).
-  const isDefaultOnly = current.length === 1 && current[0] === "nama" && !["kategori", "nama", "nama_desc", "part"].includes(key);
+  const isDefaultOnly = current.length === 1 && current[0] === "nama" && !["kategori", "nama", "nama_desc", "kategori_desc", "part"].includes(key);
   return isDefaultOnly ? [key] : [...kept, key];
 }
 

@@ -38,7 +38,7 @@ function StokPage() {
 
   function cetakStok(columns: string[], printMerek: string[]) {
     // Kalau merek dipilih untuk cetak, PDF dikelompokkan per merek (A-Z): Toyota dulu, lalu Daihatsu, dst.
-    const printSorts = printMerek.length ? ["merek", ...sorts.filter((k) => k !== "merek" && k !== "kategori" && k !== "nama" && k !== "nama_desc")] : sorts;
+    const printSorts = printMerek.length ? ["merek", ...sorts.filter((k) => k !== "merek" && k !== "kategori" && k !== "nama" && k !== "nama_desc" && k !== "kategori_desc")] : sorts;
     void listProducts({ data: { q, dupOnly, sorts: printSorts, page: 1, kategori, merek: printMerek, status, harga, all: true } })
       .then((res) => {
         try {

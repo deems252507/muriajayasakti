@@ -1014,6 +1014,7 @@ export async function listProducts(data: any) {
       kategori: rel ? `lower(kategori) asc, ${rel}` : "lower(kategori) asc",
       nama: rel ? `lower(kategori) asc, ${rel}, lower(nama) asc` : "lower(kategori) asc, lower(nama) asc",
       nama_desc: rel ? `lower(kategori) asc, ${rel}, lower(nama) desc` : "lower(kategori) asc, lower(nama) desc",
+      kategori_desc: rel ? `lower(kategori) desc, ${rel}, lower(nama) asc` : "lower(kategori) desc, lower(nama) asc",
       part: "regexp_replace(lower(part_number), '[^a-z0-9]', '', 'g') asc, lower(merek) asc, lower(nama) asc",
       // Merek A-Z (barang tanpa merek di paling bawah), lalu kategori dan nama (terms.nama ditambahkan otomatis di bawah).
       merek: "(btrim(coalesce(merek, '')) = '') asc, lower(btrim(merek)) asc",
