@@ -159,7 +159,7 @@ export function PresenceButton({ meUsername, meRole }: { meUsername: string; meR
       })
       .catch((err: Error) => {
         const info = parseBlocked(err?.message);
-        if (info !== null) { wasBlocked.current = true; announceAccess(true, info.note, info.estimate); }
+        if (info !== null) { wasBlocked.current = true; announceAccess(true, info.note, info.estimate, info.photo); }
       });
   }, []);
 

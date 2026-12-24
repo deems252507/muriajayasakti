@@ -17,6 +17,11 @@ export type Staff = {
   blockNote?: string;
   /** Perkiraan akun normal kembali (teks bebas dari Admin 1). */
   blockEstimate?: string;
+  /** Foto layar "Akses dihentikan" (daftar akun Admin 1). */
+  blockPhoto?: string;
+  blockStyle?: string;
+  /** Sidik foto untuk layar akun yang dihentikan; kosong = tampilan bawaan. */
+  blockPhotoVer?: string;
   /** Akun sedang dihentikan Admin 1: hanya dipakai getMe supaya layar tetap di dalam aplikasi dan menampilkan kotak keterangan. Tidak memberi akses apa pun. */
   blocked?: boolean;
 };

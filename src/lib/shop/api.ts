@@ -696,7 +696,9 @@ export const listStaff = createServerFn({ method: "GET" })
   });
 
 export const saveStaff = createServerFn({ method: "POST" })
-  .validator((input: { username: string; name: string; role: string; shift: string; password: string; status: string; photo?: string; canManageStaff?: boolean; canGudang?: boolean; blockNote?: string; blockEstimate?: string }) => ({
+  .validator((input: { username: string; name: string; role: string; shift: string; password: string; status: string; photo?: string; canManageStaff?: boolean; canGudang?: boolean; blockNote?: string; blockEstimate?: string; blockPhoto?: string; blockStyle?: string }) => ({
+    blockStyle: String(input?.blockStyle ?? ""),
+    blockPhoto: String(input?.blockPhoto ?? ""),
     blockNote: String(input?.blockNote ?? ""),
     blockEstimate: String(input?.blockEstimate ?? ""),
     canManageStaff: Boolean(input?.canManageStaff),
@@ -715,7 +717,9 @@ export const saveStaff = createServerFn({ method: "POST" })
   });
 
 export const setAccess = createServerFn({ method: "POST" })
-  .validator((input: { username: string; blocked: boolean; note?: string; estimate?: string }) => ({
+  .validator((input: { username: string; blocked: boolean; note?: string; estimate?: string; photo?: string; style?: string }) => ({
+    style: String(input?.style ?? ""),
+    photo: String(input?.photo ?? ""),
     username: String(input?.username ?? ""),
     blocked: Boolean(input?.blocked),
     note: String(input?.note ?? ""),
@@ -727,7 +731,9 @@ export const setAccess = createServerFn({ method: "POST" })
   });
 
 export const setAccessMany = createServerFn({ method: "POST" })
-  .validator((input: { usernames: string[]; blocked: boolean; note?: string; estimate?: string }) => ({
+  .validator((input: { usernames: string[]; blocked: boolean; note?: string; estimate?: string; photo?: string; style?: string }) => ({
+    style: String(input?.style ?? ""),
+    photo: String(input?.photo ?? ""),
     usernames: Array.isArray(input?.usernames) ? input.usernames.map((u) => String(u ?? "")) : [],
     blocked: Boolean(input?.blocked),
     note: String(input?.note ?? ""),
@@ -770,6 +776,12 @@ export const exportProducts = createServerFn({ method: "GET" }).handler(async ()
 export const chatContacts = createServerFn({ method: "GET" })
   .handler(async () => {
     const { chatContacts: run } = await import("./logic.server");
+    return run();
+  });
+
+export const getBlockPhoto = createServerFn({ method: "POST" })
+  .handler(async () => {
+    const { getBlockPhoto: run } = await import("./logic.server");
     return run();
   });
 

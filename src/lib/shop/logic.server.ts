@@ -290,17 +290,38 @@ async function requireStaff() {
 }
 
 /** Catatan + perkiraan penghentian akses untuk sesi yang sedang dipakai; null bila akunnya tidak sedang dihentikan (atau sesinya tidak ada). */
-async function blockedInfo(): Promise<{ note: string; estimate: string } | null> {
+async function blockedInfo(): Promise<{ note: string; estimate: string; photo: string } | null> {
   const token = getCookie(COOKIE);
   if (!token) return null;
   const db = await sql();
-  const rows = await db.query<{ note: string; estimate: string }>(
-    `select coalesce(s.block_note, '') as note, coalesce(s.block_estimate, '') as estimate
+  const rows = await db.query<{ note: string; estimate: string; photo: string }>(
+    `select coalesce(s.block_note, '') as note, coalesce(s.block_estimate, '') as estimate, coalesce(s.block_style || ':' || md5(nullif(s.block_photo, '')), '') as photo
      from sessions e join staff s on s.username = e.username
      where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
     [token],
   );
-  return rows.length ? { note: String(rows[0].note ?? ""), estimate: String(rows[0].estimate ?? "") } : null;
+  return rows.length ? { note: String(rows[0].note ?? ""), estimate: String(rows[0].estimate ?? ""), photo: String(rows[0].photo ?? "") } : null;
+}
+
+/** Foto layar "Akses dihentikan" milik sesi ini. Diambil terpisah supaya pengecekan 30 detik tetap ringan. */
+export async function getBlockPhoto() {
+  const token = getCookie(COOKIE);
+  if (!token) return "";
+  const db = await sql();
+  const rows = await db.query<{ photo: string }>(
+    `select s.block_photo as photo from sessions e join staff s on s.username = e.username
+     where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
+    [token],
+  );
+  return String(rows[0]?.photo ?? "");
+}
+
+/** Hanya menerima gambar kecil (sudah dikecilkan di browser); selain itu ditolak. */
+function cleanBlockPhoto(value: unknown) {
+  const photo = String(value ?? "");
+  if (!photo) return "";
+  if (photo.length > 500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)) throw new Error("Foto tidak valid atau terlalu besar.");
+  return photo;
 }
 
 /** Semua role boleh, termasuk Staf. */
@@ -383,8 +404,8 @@ export async function getMe() {
   const token = getCookie(COOKIE);
   if (!token) return null;
   const db = await sql();
-  const rows = await db.query<StaffRow & { block_note: string; block_estimate: string }>(
-    `select s.username, s.role, s.name, s.shift, s.status, s.photo, coalesce(s.block_note, '') as block_note, coalesce(s.block_estimate, '') as block_estimate
+  const rows = await db.query<StaffRow & { block_note: string; block_estimate: string; block_photo_ver: string }>(
+    `select s.username, s.role, s.name, s.shift, s.status, s.photo, coalesce(s.block_note, '') as block_note, coalesce(s.block_estimate, '') as block_estimate, coalesce(s.block_style || ':' || md5(nullif(s.block_photo, '')), '') as block_photo_ver
      from sessions e join staff s on s.username = e.username
      where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
     [token],
@@ -404,6 +425,7 @@ export async function getMe() {
     blocked: true,
     blockNote: String(row.block_note ?? ""),
     blockEstimate: String(row.block_estimate ?? ""),
+    blockPhotoVer: String(row.block_photo_ver ?? ""),
   } as Staff;
 }
 
@@ -3365,8 +3387,8 @@ export async function listStaff() {
   const me = await requireStaff();
   assertManageStaff(me);
   const db = await sql();
-  const rows = await db.query<Staff & { password_hash: string; can_manage_staff: boolean; can_gudang: boolean; block_note: string; block_estimate: string }>(
-    `select username, role, name, shift, status, photo, password_hash, can_manage_staff, can_gudang, coalesce(block_note, '') as block_note, coalesce(block_estimate, '') as block_estimate from staff order by username`,
+  const rows = await db.query<Staff & { password_hash: string; can_manage_staff: boolean; can_gudang: boolean; block_note: string; block_estimate: string; block_photo: string; block_style: string }>(
+    `select username, role, name, shift, status, photo, password_hash, can_manage_staff, can_gudang, coalesce(block_note, '') as block_note, coalesce(block_estimate, '') as block_estimate, block_photo, block_style from staff order by username`,
   );
   return rows.map((row) => ({
     username: row.username,
@@ -3380,6 +3402,8 @@ export async function listStaff() {
     canGudang: gudangAllowed(row.role, row.can_gudang),
     blockNote: String(row.block_note ?? ""),
     blockEstimate: String(row.block_estimate ?? ""),
+    blockPhoto: String(row.block_photo ?? ""),
+    blockStyle: String(row.block_style ?? ""),
   }));
 }
 
@@ -3410,6 +3434,7 @@ export async function saveStaff(data: any) {
     if (username === me.username && status === "Nonaktif") {
       throw new Error("Akun yang sedang digunakan tidak dapat dinonaktifkan.");
     }
+    const blockPhoto = status === "Nonaktif" ? cleanBlockPhoto(data.blockPhoto) : "";
     const role: Role = data.role === "Owner" || data.role === "Admin" || data.role === "Staf" ? data.role : "Kasir";
     const blockNote = status === "Nonaktif" ? String(data.blockNote ?? "").trim().slice(0, 300) : "";
     const blockEstimate = status === "Nonaktif" ? String(data.blockEstimate ?? "").trim().slice(0, 120) : "";
@@ -3465,6 +3490,7 @@ export async function saveStaff(data: any) {
         [username, hashPassword(data.password), role, data.name.trim(), shift, status, photo, canManage, encryptPassword(String(data.password)), canGudang],
       );
     }
+    await db.query(`update staff set block_photo = $2, block_style = $3 where username = $1`, [username, blockPhoto, data.blockStyle === "kode" ? "kode" : ""]);
     await audit(me, `Simpan akun ${username}`);
     if (existing.length && existing[0].status !== status) {
       await audit(me, status === "Nonaktif" ? `Hentikan akses akun ${username}${blockNote ? ` — catatan: ${blockNote}` : ""}${blockEstimate ? ` — perkiraan: ${blockEstimate}` : ""}` : `Aktifkan kembali akses akun ${username}`);
@@ -3479,6 +3505,8 @@ export async function setAccessMany(data: any) {
   const blocked = Boolean(data.blocked);
   const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
   const estimate = blocked ? String(data.estimate ?? "").trim().slice(0, 120) : "";
+  const photo = blocked ? cleanBlockPhoto(data.photo) : "";
+  const style = data.style === "kode" ? "kode" : "";
   const wanted: string[] = Array.from(new Set((Array.isArray(data.usernames) ? data.usernames : []).map((u: unknown) => String(u ?? "").trim().toLowerCase()).filter(Boolean)));
   if (!wanted.length) throw new Error("Pilih minimal satu akun.");
   const db = await sql();
@@ -3487,7 +3515,7 @@ export async function setAccessMany(data: any) {
   const targets = rows.filter((r) => (blocked ? r.username !== me.username : true));
   if (!targets.length) throw new Error("Tidak ada akun yang bisa diproses. Akunmu sendiri tidak bisa dihentikan.");
   const names = targets.map((r) => r.username);
-  await db.query(`update staff set status = $2, block_note = $3, block_estimate = $4 where username = any($1::text[])`, [names, blocked ? "Nonaktif" : "Aktif", note, estimate]);
+  await db.query(`update staff set status = $2, block_note = $3, block_estimate = $4, block_photo = $5, block_style = $6 where username = any($1::text[])`, [names, blocked ? "Nonaktif" : "Aktif", note, estimate, photo, style]);
   await audit(me, blocked ? `Hentikan akses ${names.length} akun (${names.join(", ")})${note ? ` — catatan: ${note}` : ""}${estimate ? ` — perkiraan: ${estimate}` : ""}` : `Aktifkan kembali akses ${names.length} akun (${names.join(", ")})`);
   return { ok: true, count: names.length, skipped: wanted.length - names.length };
 }
@@ -3499,11 +3527,13 @@ export async function setAccess(data: any) {
   const blocked = Boolean(data.blocked);
   const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
   const estimate = blocked ? String(data.estimate ?? "").trim().slice(0, 120) : "";
+  const photo = blocked ? cleanBlockPhoto(data.photo) : "";
+  const style = data.style === "kode" ? "kode" : "";
   if (blocked && username === me.username) throw new Error("Akun yang sedang digunakan tidak dapat dihentikan.");
   const db = await sql();
   const [target] = await db.query<{ role: string; name: string; status: string }>(`select role, name, status from staff where username = $1`, [username]);
   if (!target) throw new Error("Akun tidak ditemukan.");
-  await db.query(`update staff set status = $2, block_note = $3, block_estimate = $4 where username = $1`, [username, blocked ? "Nonaktif" : "Aktif", note, estimate]);
+  await db.query(`update staff set status = $2, block_note = $3, block_estimate = $4, block_photo = $5, block_style = $6 where username = $1`, [username, blocked ? "Nonaktif" : "Aktif", note, estimate, photo, style]);
   await audit(me, blocked ? `Hentikan akses akun ${username}${note ? ` — catatan: ${note}` : ""}` : `Aktifkan kembali akses akun ${username}`);
   return { ok: true };
 }

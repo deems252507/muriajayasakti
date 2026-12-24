@@ -1192,3 +1192,29 @@ td .xgroup, th .xgroup { flex-wrap: nowrap; max-width: none; flex-shrink: 0; }
   .ab-aura, .ab-card, .ab-bar::after { animation: none !important; }
   .ab-bar::after { transform: translateX(80%); }
 }
+
+/* Layar "Akses dihentikan" gaya diretas: hanya saat Admin memasang foto. */
+.ab-hack { font-family: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; }
+.ab-hack * { font-family: inherit; }
+.ab-hack::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 255, 90, 0.07) 0 1px, transparent 1px 4px); }
+.ab-hack .ab-card { background: rgba(0, 12, 4, 0.92); box-shadow: 0 0 60px -15px rgba(0, 255, 90, 0.55); --tw-ring-color: rgba(0, 255, 90, 0.35); }
+.ab-hack h2, .ab-hack p, .ab-hack p span, .ab-hack #akses-isi span { color: #4dff88; text-shadow: 0 0 8px rgba(0, 255, 90, 0.6); overflow-wrap: anywhere; }
+.ab-hack h2 { text-transform: uppercase; animation: ab-glitch 2.6s steps(1, end) infinite; }
+.ab-photo { position: relative; overflow: hidden; border: 1px solid rgba(0, 255, 90, 0.5); animation: ab-jolt 3.2s steps(1, end) infinite; }
+.ab-photo img { display: block; max-width: 100%; max-height: 34dvh; }
+@keyframes ab-glitch { 0%, 100% { transform: none; } 80% { transform: translateX(-4px); text-shadow: 4px 0 #ff2b55, -4px 0 #00e5ff; } 85% { transform: translateX(3px) skewX(-8deg); text-shadow: -3px 0 #ff2b55, 3px 0 #00e5ff; } 90% { transform: none; } }
+@keyframes ab-jolt { 0%, 100% { transform: none; filter: none; } 78% { transform: translateX(-5px); filter: hue-rotate(90deg) contrast(1.6); } 81% { transform: translateX(4px); filter: invert(1); } 84% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .ab-hack h2, .ab-photo { animation: none; } }
+
+/* Gaya "kodingan berjalan": foto penuh, kode bergulir di atasnya, tulisan Admin tampil besar. */
+.ab-full { background: #020812; color: #fff; font-family: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; }
+.ab-full * { font-family: inherit; }
+.ab-code { position: fixed; inset: 0; overflow: hidden; pointer-events: none; background: linear-gradient(90deg, rgba(2, 8, 18, 0.7), rgba(2, 8, 18, 0.15) 70%), linear-gradient(0deg, rgba(2, 8, 18, 0.9), transparent 55%); }
+.ab-code pre { margin: 0; padding: 0 4vw; font-size: clamp(11px, 1.5vw, 18px); font-weight: 700; line-height: 1.55; color: #ffd166; text-shadow: 0 0 6px rgba(255, 120, 60, 0.9); animation: ab-scroll 30s linear infinite; }
+.ab-code pre::first-line { color: #ff7a6b; }
+.ab-full h2.ab-big { max-width: 22ch; font-size: clamp(30px, 6vw, 76px); font-weight: 900; line-height: 1.1; text-transform: uppercase; white-space: pre-wrap; overflow-wrap: anywhere; color: #ff3b4e; text-shadow: 3px 0 #00e5ff, -3px 0 #7a0010, 0 0 24px rgba(255, 40, 60, 0.9); animation: ab-glitch-big 2.2s steps(1, end) infinite; }
+.ab-sub { max-width: 60ch; font-size: 14px; text-shadow: 0 0 8px #000, 0 0 4px #000; overflow-wrap: anywhere; }
+.ab-full .ab-exit { border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; background: rgba(0, 0, 0, 0.6); padding: 8px 18px; font-size: 13px; color: #fff; }
+@keyframes ab-scroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes ab-glitch-big { 0%, 100% { transform: none; } 80% { transform: translateX(-7px) skewX(10deg); } 85% { transform: translateX(6px); } 90% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ab-code pre, .ab-full h2.ab-big { animation: none; } }
