@@ -54,7 +54,7 @@ export function MultiFilter({
             ) : null}
           </div>
         </div>
-        <div className="max-h-72 space-y-0.5 overflow-y-auto p-2">
+        <div className={`${value.length > 0 ? "max-h-56" : "max-h-72"} space-y-0.5 overflow-y-auto p-2`}>
           {needle ? <PilihHasil hasil={filtered} value={value} onChange={onChange} /> : null}
           {ordered.length === 0 ? <p className="px-2 py-4 text-center text-xs text-slate-600">Tidak ada {noun} cocok</p> : null}
           {ordered.map((item) => {
@@ -67,6 +67,18 @@ export function MultiFilter({
             );
           })}
         </div>
+        {value.length > 0 ? (
+          <div className="border-t border-line bg-blue-50/60 px-3 py-2">
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">Dipilih ({value.length}), klik × untuk hapus</p>
+            <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+              {value.map((v) => (
+                <button key={v} type="button" aria-label={`Batal pilih ${v}`} className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700" onClick={() => toggle(v, false)}>
+                  {v} <span aria-hidden>×</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <div className="border-t border-line bg-slate-50 p-3">
           <button
             type="button"
