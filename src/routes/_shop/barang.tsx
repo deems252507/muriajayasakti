@@ -287,11 +287,14 @@ function BarangPage() {
           {sheetChanges ? <SheetSyncDialog data={sheetChanges} onClose={() => setSheetChanges(null)} /> : null}
           <SearchField placeholder="Cari nama barang, part number, atau kategori..." value={q} onChange={(v) => { setPage(1); setQ(v); }} />
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
-            <select className={`${inputClass} w-full !rounded-[0.875rem] md:w-56`} aria-label="Filter barang kembar" value={dupPajak ? "pajak" : dupOnly ? "part" : ""} onChange={(e) => { setPage(1); setDupOnly(e.target.value === "part"); setDupPajak(e.target.value === "pajak"); }}>
+            <div className="relative">
+            <select className={`${inputClass} w-full !rounded-[0.875rem] md:w-56 ${dupOnly || dupPajak ? "!border-amber-500 !bg-amber-50 pr-14 font-bold !text-amber-900" : ""}`} aria-label="Filter barang kembar" value={dupPajak ? "pajak" : dupOnly ? "part" : ""} onChange={(e) => { setPage(1); setDupOnly(e.target.value === "part"); setDupPajak(e.target.value === "pajak"); }}>
               <option value="">Kembar: semua barang</option>
               <option value="part">Hanya part number kembar</option>
               <option value="pajak">Hanya kode pajak kembar</option>
             </select>
+              {dupOnly || dupPajak ? <button type="button" aria-label="Matikan filter kembar" title="Tampilkan semua barang lagi" className="absolute right-7 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-amber-900 hover:bg-amber-200" onClick={() => { setPage(1); setDupOnly(false); setDupPajak(false); }}><X size={16} /></button> : null}
+            </div>
             <div className="relative">
               <select className={`${inputClass} w-full !rounded-[0.875rem] md:w-56 ${tanpaHarga ? "!border-amber-500 !bg-amber-50 pr-14 font-bold !text-amber-900" : ""}`} aria-label="Filter harga belum diisi" value={tanpaHarga} onChange={(e) => { setPage(1); setTanpaHarga(e.target.value); }}>
                 <option value="">Harga: semua</option>
