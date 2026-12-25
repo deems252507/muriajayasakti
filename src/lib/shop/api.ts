@@ -104,10 +104,11 @@ export const listProductSuppliers = createServerFn({ method: "GET" })
   });
 
 export const listProducts = createServerFn({ method: "GET" })
-  .validator((input: { q?: string; dupOnly?: boolean; kategori?: string | string[]; merek?: string[]; page?: number; sort?: string; sorts?: string[]; status?: string; harga?: string; all?: boolean; tanpaHarga?: string }) => ({
+  .validator((input: { q?: string; dupOnly?: boolean; dupPajak?: boolean; kategori?: string | string[]; merek?: string[]; page?: number; sort?: string; sorts?: string[]; status?: string; harga?: string; all?: boolean; tanpaHarga?: string }) => ({
     q: String(input?.q ?? "").trim(),
     harga: String(input?.harga ?? "").trim(),
     dupOnly: Boolean(input?.dupOnly),
+    dupPajak: Boolean(input?.dupPajak),
     kategori: Array.isArray(input?.kategori) ? input.kategori.map((v) => String(v).trim()).filter(Boolean) : String(input?.kategori ?? "").trim(),
     merek: Array.isArray(input?.merek) ? input.merek.map((v) => String(v).trim()).filter(Boolean) : [],
     page: Math.max(1, Number(input?.page ?? 1) || 1),

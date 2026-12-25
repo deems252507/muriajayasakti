@@ -80,12 +80,13 @@ function BarangPage() {
     return () => window.removeEventListener("focus", muat);
   }, []);
   const [dupOnly, setDupOnly] = usePersistedState("barang:dupOnly", false);
+  const [dupPajak, setDupPajak] = usePersistedState("barang:dupPajak", false);
   const [kategori, setKategori] = usePersistedState<string[]>("barang:kategori", []);
   const [merek, setMerek] = usePersistedState<string[]>("barang:merek", []);
   const [harga, setHarga] = usePersistedState("barang:harga", "");
   const [tanpaHarga, setTanpaHarga] = usePersistedState("barang:hargaKosong", "");
   const [sorts, setSorts] = usePersistedState<string[]>("barang:sorts", DEFAULT_SORTS);
-  const [page, setPage, pageReady] = usePersistedPage("barang:page", [q, dupOnly, sorts, kategori, merek, harga, tanpaHarga]);
+  const [page, setPage, pageReady] = usePersistedPage("barang:page", [q, dupOnly, dupPajak, sorts, kategori, merek, harga, tanpaHarga]);
   const [data, setData] = useState<{ total: number; items: Product[]; perPage: number; categories: string[]; mereks?: string[]; adaTanpaMerek?: boolean } | null>(null);
   const [loadError, setLoadError] = useState("");
   // Form Tambah/Ubah ikut diingat selama tab terbuka, supaya isian tidak hilang kalau pindah menu.
@@ -105,7 +106,7 @@ function BarangPage() {
   useClampPage(page, setPage, data?.total, data?.perPage);
   const comments = useComments("barang", (data?.items ?? []).map((i) => i.id));
   // Dari tag komentar: barang yang tidak tampil di halaman awal dicari lewat namanya, filter dikosongkan.
-  useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setPage(1); setQ(t.label); });
+  useCommentFinder("barang", (t) => { setKategori([]); setDupOnly(false); setDupPajak(false); setPage(1); setQ(t.label); });
 
   // Isian form yang belum disimpan (draf) bertahan walau form ditutup; tidak dibuang saat tombol Tambah/Ubah diklik.
   const changes = draftChanges(form, useDus, baseJson);
@@ -155,7 +156,7 @@ function BarangPage() {
   const loadSeq = useRef(0);
   function load(next = page) {
     const seq = ++loadSeq.current;
-    void listProducts({ data: { q, dupOnly, page: next, sorts, kategori, merek, harga, tanpaHarga } })
+    void listProducts({ data: { q, dupOnly, dupPajak, page: next, sorts, kategori, merek, harga, tanpaHarga } })
       .then((res) => { if (seq !== loadSeq.current) return; setLoadError(""); setData(res); })
       .catch((error: Error) => { if (seq !== loadSeq.current) return; setLoadError(error.message || "Gagal memuat daftar barang."); });
   }
@@ -170,7 +171,7 @@ function BarangPage() {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [pageReady, q, dupOnly, page, sorts, kategori, merek, harga, tanpaHarga]);
+  }, [pageReady, q, dupOnly, dupPajak, page, sorts, kategori, merek, harga, tanpaHarga]);
   // Kategori berganti -> buang merek terpilih yang tidak ada di kategori itu.
   useEffect(() => {
     if (!data?.mereks) return;
@@ -286,7 +287,11 @@ function BarangPage() {
           {sheetChanges ? <SheetSyncDialog data={sheetChanges} onClose={() => setSheetChanges(null)} /> : null}
           <SearchField placeholder="Cari nama barang, part number, atau kategori..." value={q} onChange={(v) => { setPage(1); setQ(v); }} />
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
-            <label className="pill-ctl cursor-pointer" title="Tampilkan hanya barang dengan part number dan merek yang sama"><input type="checkbox" checked={dupOnly} onChange={(e) => { setPage(1); setDupOnly(e.target.checked); }} />Hanya yang kembar</label>
+            <select className={`${inputClass} w-full !rounded-[0.875rem] md:w-56`} aria-label="Filter barang kembar" value={dupPajak ? "pajak" : dupOnly ? "part" : ""} onChange={(e) => { setPage(1); setDupOnly(e.target.value === "part"); setDupPajak(e.target.value === "pajak"); }}>
+              <option value="">Kembar: semua barang</option>
+              <option value="part">Hanya part number kembar</option>
+              <option value="pajak">Hanya kode pajak kembar</option>
+            </select>
             <div className="relative">
               <select className={`${inputClass} w-full !rounded-[0.875rem] md:w-56 ${tanpaHarga ? "!border-amber-500 !bg-amber-50 pr-14 font-bold !text-amber-900" : ""}`} aria-label="Filter harga belum diisi" value={tanpaHarga} onChange={(e) => { setPage(1); setTanpaHarga(e.target.value); }}>
                 <option value="">Harga: semua</option>
@@ -303,7 +308,7 @@ function BarangPage() {
             <MultiFilter allLabel="Semua Kategori" noun="kategori" options={data?.categories ?? []} value={kategori} onChange={(next) => { setPage(1); setKategori(next); }} />
         <MultiFilter allLabel="Semua Merek" noun="merek" options={data?.mereks ?? []} extraOption={data?.adaTanpaMerek ? "Tanpa Merek" : undefined} value={merek} onChange={(next) => { setPage(1); setMerek(next); }} />
         <SortPicker value={sorts} onChange={(next) => { setPage(1); setSorts(next); }} />
-            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setHarga(""); setTanpaHarga(""); setDupOnly(false); setKategori([]); setMerek([]); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
+            <ExpandGroup className="self-start"><ExpandButton size="md" label="Reset" icon={<RotateCcw />} onClick={() => { setQ(""); setHarga(""); setTanpaHarga(""); setDupOnly(false); setDupPajak(false); setKategori([]); setMerek([]); setSorts(DEFAULT_SORTS); setPage(1); }} /></ExpandGroup>
           </div>
         </div>
         {canEdit ? (
@@ -332,8 +337,8 @@ function BarangPage() {
           rowProps={(item) => comments.row(item.id, item.nama)}
           items={data?.items ?? []}
           q={q}
-          groupByPart={hideCategoryHeaders(sorts, dupOnly)}
-          groupByMerek={groupsByMerek(sorts, dupOnly)}
+          groupByPart={hideCategoryHeaders(sorts, dupOnly || dupPajak)}
+          groupByMerek={groupsByMerek(sorts, dupOnly || dupPajak)}
           onOpen={canEdit ? undefined : (item) => setDetail(item)}
           actions={(item) => isStaf ? (
             <ExpandGroup>

@@ -965,6 +965,15 @@ export async function listProducts(data: any) {
         );
       }
     }
+    // Kode pajak kembar: kode yang sama dipakai lebih dari satu barang.
+    if (data.dupPajak) {
+      where.push(
+        `btrim(coalesce(kode_pajak, '')) in (
+           select btrim(kode_pajak) from products where btrim(coalesce(kode_pajak, '')) <> ''
+           group by btrim(kode_pajak) having count(*) > 1
+         )`,
+      );
+    }
     // Hanya barang kembar: part number sama (abaikan strip/spasi/huruf besar) DAN merek sama.
     if (data.dupOnly) {
       where.push(
@@ -1051,7 +1060,9 @@ export async function listProducts(data: any) {
     // Kalau hanya "pajak" yang dipilih, tetap dikelompokkan per kategori dulu, baru urut kode pajak di dalam kategori.
     const baseKeys = keys.filter((k) => k !== "pajak");
     const leadKeys = keys.includes("pajak") && baseKeys.length === 0 ? ["kategori"] : baseKeys;
-    const order = [...leadKeys.map((k) => terms[k]).filter(Boolean), ...(keys.includes("pajak") ? [terms.pajak] : []), terms.nama].join(", ");
+    let order = [...leadKeys.map((k) => terms[k]).filter(Boolean), ...(keys.includes("pajak") ? [terms.pajak] : []), terms.nama].join(", ");
+    // Saat mencari kode pajak kembar, kode yang sama harus berurutan.
+    if (data.dupPajak) order = `btrim(kode_pajak) asc, ${order}`;
     const [countRow] = await db.query<{ n: number }>(
       `select count(*)::int as n from products ${clause}`,
       params,
