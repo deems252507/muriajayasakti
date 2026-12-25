@@ -20,12 +20,18 @@ while (access !== "GRANTED") {
 firewall: { status: "DOWN", retry: 0 },
 root@server:~# ./shutdown --force --all`;
 
-const LOG = ["connecting 192.168.0.13 ...", "bypass firewall ........ OK", "crack password ......... OK", "inject payload ......... OK", "download database ...... 100%", "lock all terminals ..... OK", ">> SYSTEM HIJACKED <<"];
+const LOG = ["connecting 192.168.0.13 ...", "bypass firewall ........ OK", "crack password ......... OK", "inject payload ......... OK", "download database ...... ", "lock all terminals ..... OK", ">> SYSTEM HIJACKED <<"];
 
 /** Hiasan saja: hujan karakter, kodingan bergulir, log peretasan, dan banner. Tidak menjalankan apa pun. */
 export function CodeRain() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [line, setLine] = useState(LOG.length);
+  const [percent, setPercent] = useState(100);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setPercent((n) => (n >= 100 ? 0 : n + 1)), 70);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext("2d");
@@ -58,7 +64,7 @@ export function CodeRain() {
     <div aria-hidden="true" className="ab-code">
       <pre>{`${CODE}\n${CODE}\n${CODE}\n${CODE}\n`}</pre>
       <canvas ref={canvas} />
-      <div className="ab-log">{LOG.slice(0, line).map((t) => <div key={t}>{t}</div>)}<span>_</span></div>
+      <div className="ab-log">{LOG.slice(0, line).map((t) => <div key={t}>{t}{t.startsWith("download") ? `${percent}%` : ""}</div>)}<span>_</span></div>
       <div className="ab-denied">⚠ ACCESS DENIED ⚠</div>
     </div>
   );

@@ -110,7 +110,6 @@ export function AccessBlockedOverlay({ note, estimate, name, photo = "" }: { not
         <div className="relative flex min-h-full flex-col items-center justify-end gap-3 p-6 pb-10 text-center">
           <h2 id="akses-judul" className="ab-big"><Scramble text={note || "Sistem sedang dijeda"} /></h2>
           <div id="akses-isi" className="ab-sub">
-            {estimate ? <p><Scramble text={`Perkiraan kembali normal: ${estimate}`} /></p> : null}
             <p>Layar ini akan tertutup otomatis begitu akses dipulihkan.</p>
           </div>
           <button ref={button} type="button" disabled={busy} onClick={() => void keluar()} className="ab-exit">{busy ? "Keluar..." : "Keluar dari akun"}</button>
@@ -138,7 +137,7 @@ export function AccessBlockedOverlay({ note, estimate, name, photo = "" }: { not
           {name ? <p className="mt-1 text-xs text-white/50 md:text-sm">{text(name)}</p> : null}
           <div id="akses-isi" className="mt-5 rounded-2xl bg-white/[0.05] p-4 text-left ring-1 ring-white/10 md:p-5">
             {note ? <p className="whitespace-pre-wrap text-base font-semibold leading-snug text-white md:text-lg">{text(note)}</p> : <p className="text-sm font-medium leading-relaxed text-white/85 md:text-base">{text("Akses akun Anda sedang dijeda sementara. Mohon tunggu sebentar, atau hubungi Admin bila perlu segera.")}</p>}
-            {estimate ? (
+            {estimate && !hacked ? (
               <div className="mt-4 flex items-center gap-3 border-t border-white/10 pt-4">
                 <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-400/15 text-amber-300"><ClockIcon className="size-[18px]" /></span>
                 <p className="min-w-0 text-sm">
