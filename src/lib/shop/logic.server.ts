@@ -295,7 +295,7 @@ async function blockedInfo(): Promise<{ note: string; estimate: string; photo: s
   if (!token) return null;
   const db = await sql();
   const rows = await db.query<{ note: string; estimate: string; photo: string }>(
-    `select coalesce(s.block_note, '') as note, coalesce(s.block_estimate, '') as estimate, coalesce(s.block_style || ':' || md5(nullif(s.block_photo, '')), '') as photo
+    `select coalesce(s.block_note, '') as note, coalesce(s.block_estimate, '') as estimate, case when s.block_photo = '' and s.block_style = '' then '' else s.block_style || ':' || coalesce(md5(nullif(s.block_photo, '')), '') end as photo
      from sessions e join staff s on s.username = e.username
      where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
     [token],
@@ -405,7 +405,7 @@ export async function getMe() {
   if (!token) return null;
   const db = await sql();
   const rows = await db.query<StaffRow & { block_note: string; block_estimate: string; block_photo_ver: string }>(
-    `select s.username, s.role, s.name, s.shift, s.status, s.photo, coalesce(s.block_note, '') as block_note, coalesce(s.block_estimate, '') as block_estimate, coalesce(s.block_style || ':' || md5(nullif(s.block_photo, '')), '') as block_photo_ver
+    `select s.username, s.role, s.name, s.shift, s.status, s.photo, coalesce(s.block_note, '') as block_note, coalesce(s.block_estimate, '') as block_estimate, case when s.block_photo = '' and s.block_style = '' then '' else s.block_style || ':' || coalesce(md5(nullif(s.block_photo, '')), '') end as block_photo_ver
      from sessions e join staff s on s.username = e.username
      where e.token = $1 and e.expires_at > now() and s.status <> 'Aktif'`,
     [token],
@@ -3490,7 +3490,7 @@ export async function saveStaff(data: any) {
         [username, hashPassword(data.password), role, data.name.trim(), shift, status, photo, canManage, encryptPassword(String(data.password)), canGudang],
       );
     }
-    await db.query(`update staff set block_photo = $2, block_style = $3 where username = $1`, [username, blockPhoto, data.blockStyle === "kode" ? "kode" : ""]);
+    await db.query(`update staff set block_photo = $2, block_style = $3 where username = $1`, [username, blockPhoto, status === "Nonaktif" && (data.blockStyle === "kode" || data.blockStyle === "terminal") ? String(data.blockStyle) : ""]);
     await audit(me, `Simpan akun ${username}`);
     if (existing.length && existing[0].status !== status) {
       await audit(me, status === "Nonaktif" ? `Hentikan akses akun ${username}${blockNote ? ` — catatan: ${blockNote}` : ""}${blockEstimate ? ` — perkiraan: ${blockEstimate}` : ""}` : `Aktifkan kembali akses akun ${username}`);
@@ -3506,7 +3506,7 @@ export async function setAccessMany(data: any) {
   const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
   const estimate = blocked ? String(data.estimate ?? "").trim().slice(0, 120) : "";
   const photo = blocked ? cleanBlockPhoto(data.photo) : "";
-  const style = data.style === "kode" ? "kode" : "";
+  const style = blocked && (data.style === "kode" || data.style === "terminal") ? String(data.style) : "";
   const wanted: string[] = Array.from(new Set((Array.isArray(data.usernames) ? data.usernames : []).map((u: unknown) => String(u ?? "").trim().toLowerCase()).filter(Boolean)));
   if (!wanted.length) throw new Error("Pilih minimal satu akun.");
   const db = await sql();
@@ -3528,7 +3528,7 @@ export async function setAccess(data: any) {
   const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
   const estimate = blocked ? String(data.estimate ?? "").trim().slice(0, 120) : "";
   const photo = blocked ? cleanBlockPhoto(data.photo) : "";
-  const style = data.style === "kode" ? "kode" : "";
+  const style = blocked && (data.style === "kode" || data.style === "terminal") ? String(data.style) : "";
   if (blocked && username === me.username) throw new Error("Akun yang sedang digunakan tidak dapat dihentikan.");
   const db = await sql();
   const [target] = await db.query<{ role: string; name: string; status: string }>(`select role, name, status from staff where username = $1`, [username]);

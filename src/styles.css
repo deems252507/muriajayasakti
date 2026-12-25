@@ -1229,3 +1229,4 @@ td .xgroup, th .xgroup { flex-wrap: nowrap; max-width: none; flex-shrink: 0; }
 @media (max-width: 900px) { .ab-log { display: none; } }
 @keyframes ab-blink { 50% { background: #3a0007; color: #ff5263; } }
 @media (prefers-reduced-motion: reduce) { .ab-denied { animation: none; } }
+.ab-hack .ab-log { display: none; }

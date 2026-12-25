@@ -74,12 +74,14 @@ export function AccessBlockedOverlay({ note, estimate, name, photo = "" }: { not
   const [image, setImage] = useState("");
   useEffect(() => {
     let alive = true;
-    if (!photo) { setImage(""); return; }
+    setImage("");
+    if (!photo || photo.endsWith(":")) return;
     void getBlockPhoto().then((data) => { if (alive) setImage(data); }).catch(() => undefined);
     return () => { alive = false; };
   }, [photo]);
-  // Gaya "diretas" hanya dipakai bila ada foto; tanpa foto tampilan bawaan tidak berubah.
-  const hacked = Boolean(image);
+  // Gaya "diretas" dipakai bila ada foto atau tema dipilih; selain itu tampilan bawaan.
+  const hacked = Boolean(photo);
+  const background = image || "/akses-latar-hijau.jpg";
   const full = hacked && photo.startsWith("kode:");
   const text = (value: string) => (hacked ? <Scramble text={value} /> : value);
   const [busy, setBusy] = useState(false);
@@ -105,7 +107,7 @@ export function AccessBlockedOverlay({ note, estimate, name, photo = "" }: { not
   if (full) {
     return (
       <div role="alertdialog" aria-modal="true" aria-labelledby="akses-judul" aria-describedby="akses-isi" className="ab-full fixed inset-0 z-[9999] overflow-y-auto">
-        <img src={image} alt="" className="fixed inset-0 size-full object-cover" />
+        <img src={background} alt="" className="fixed inset-0 size-full object-cover" />
         <CodeRain />
         <div className="relative flex min-h-full flex-col items-center justify-end gap-3 p-6 pb-10 text-center">
           <h2 id="akses-judul" className="ab-big"><Scramble text={note || "Sistem sedang dijeda"} /></h2>
@@ -125,7 +127,7 @@ export function AccessBlockedOverlay({ note, estimate, name, photo = "" }: { not
       <div className="ab-card relative m-auto w-full max-w-sm overflow-hidden rounded-3xl bg-white/[0.04] p-6 text-center text-white shadow-[0_30px_90px_-25px_rgba(255,40,40,0.45)] ring-1 ring-white/10 backdrop-blur-xl md:max-w-xl md:p-8 lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-10 lg:p-12 lg:text-left">
         <div className="grid place-items-center">
           {hacked
-            ? <div className="ab-photo"><img src={image} alt="Foto dari Admin" /></div>
+            ? <div className="ab-photo"><img src={background} alt="" /></div>
             : <ErrorSign className="err-sign-card" label="Akses dihentikan" />}
         </div>
         <div className="mt-2 lg:mt-0">

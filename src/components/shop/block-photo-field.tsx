@@ -30,17 +30,16 @@ export function BlockPhotoField({ value, onChange, style, onStyle }: { value: st
     <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2 text-xs">
       {value ? <img src={value} alt="Pratinjau" className="size-14 rounded-lg object-cover" /> : null}
       <div className="min-w-0 flex-1">
-        <p className="font-semibold">Foto di layar (opsional)</p>
-        <p className="text-muted">{value ? "Pilih gaya di bawah." : "Kosong = gambar ERROR bawaan."}</p>
+        <p className="font-semibold">Foto dan gaya layar (opsional)</p>
+        <p className="text-muted">{value ? "Pakai fotomu." : "Tanpa foto, tema hack pakai latar server."}</p>
       </div>
       <button type="button" className="font-semibold text-accent" onClick={() => input.current?.click()}>{value ? "Ganti" : "Pilih foto"}</button>
       {value ? <button type="button" className="font-semibold text-danger" onClick={() => onChange("")}>Hapus</button> : null}
-      {value ? (
-        <select aria-label="Gaya layar" className="w-full rounded-lg border border-line bg-white px-2 py-1.5" value={style} onChange={(e) => onStyle(e.target.value)}>
-          <option value="">Terminal hijau (kartu)</option>
-          <option value="kode">Kodingan berjalan (foto penuh)</option>
-        </select>
-      ) : null}
+      <select aria-label="Gaya layar" className="w-full rounded-lg border border-line bg-white px-2 py-1.5" value={value ? style || "terminal" : style} onChange={(e) => onStyle(e.target.value)}>
+        {value ? null : <option value="">ERROR merah (bawaan)</option>}
+        <option value="terminal">Terminal hijau (kartu)</option>
+        <option value="kode">Kodingan berjalan (layar penuh)</option>
+      </select>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => {
         const file = e.target.files?.[0];
         e.target.value = "";
