@@ -291,7 +291,7 @@ function BarangPage() {
             <select className={`${inputClass} w-full !rounded-[0.875rem] md:w-56 ${dupOnly || dupPajak ? "!border-amber-500 !bg-amber-50 pr-14 font-bold !text-amber-900" : ""}`} aria-label="Filter barang kembar" value={dupPajak ? "pajak" : dupOnly ? "part" : ""} onChange={(e) => { setPage(1); setDupOnly(e.target.value === "part"); setDupPajak(e.target.value === "pajak"); }}>
               <option value="">Kembar: semua barang</option>
               <option value="part">Hanya part number kembar</option>
-              <option value="pajak">Hanya kode pajak kembar</option>
+              <option value="pajak">Hanya kode kembar</option>
             </select>
               {dupOnly || dupPajak ? <button type="button" aria-label="Matikan filter kembar" title="Tampilkan semua barang lagi" className="absolute right-7 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-amber-900 hover:bg-amber-200" onClick={() => { setPage(1); setDupOnly(false); setDupPajak(false); }}><X size={16} /></button> : null}
             </div>
@@ -324,7 +324,7 @@ function BarangPage() {
               <details className="mt-1 text-xs text-blue-900/80">
                 <summary className="cursor-pointer font-semibold">Format file Google Sheet</summary>
                 <p className="mt-1">
-                  Kolom: KODE SPAREPART, NAMA SPAREPART, JENIS BARANG, STOK, HARGA. Contoh nama `101486 / ACTUATOR IDLE SPEED AVANZA, XENIA - DAIHATSU (G)` dibaca sebagai kode pajak 101486, nama barang, merek DAIHATSU (G). Part number tetap 89690-BZ010-001. Kode SP- untuk barcode dibuat otomatis.
+                  Kolom: KODE SPAREPART, NAMA SPAREPART, JENIS BARANG, STOK, HARGA. Contoh nama `101486 / ACTUATOR IDLE SPEED AVANZA, XENIA - DAIHATSU (G)` dibaca sebagai kode 101486, nama barang, merek DAIHATSU (G). Part number tetap 89690-BZ010-001. Kode SP- untuk barcode dibuat otomatis.
                 </p>
               </details>
             </InfoBanner>
@@ -451,7 +451,7 @@ function BarangPage() {
                   <option>Pajak</option>
                 </select>
               </Field>
-              <Field label="Kode pajak"><input className={inputClass} disabled={form.pajakStatus !== "Pajak"} value={form.kodePajak} onChange={(e) => setForm({ ...form, kodePajak: e.target.value })} /></Field>
+              <Field label="Kode"><input className={inputClass} disabled={form.pajakStatus !== "Pajak"} value={form.kodePajak} onChange={(e) => setForm({ ...form, kodePajak: e.target.value })} /></Field>
             </div>
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" className="h-12 rounded-xl px-5 text-base font-semibold" onClick={() => void closeForm()}>Batal</button>

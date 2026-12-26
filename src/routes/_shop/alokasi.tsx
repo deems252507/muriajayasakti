@@ -505,7 +505,7 @@ function FakturDialog({ id, onClose, onDone }: { id: number; onClose: () => void
               <div key={l.lineId} className="rounded-xl border border-line bg-white p-3">
                 <p className="break-words text-[15px] font-extrabold leading-snug text-slate-900">{l.nama}</p>
                 <div className="mt-1 space-y-0.5 text-xs text-slate-600">
-                  {l.kodePajak ? <p>Kode Pajak <span className="ml-1 rounded bg-violet-100 px-1.5 py-0.5 font-mono font-bold text-violet-800">{l.kodePajak}</span></p> : null}
+                  {l.kodePajak ? <p>Kode <span className="ml-1 rounded bg-violet-100 px-1.5 py-0.5 font-mono font-bold text-violet-800">{l.kodePajak}</span></p> : null}
                   <p>Part Number <span className="font-mono font-semibold text-slate-800">{l.partNumber || "-"}</span></p>
                   {l.partNumbersAlt ? <p>Part Number Alt <span className="font-mono font-semibold text-slate-800">{l.partNumbersAlt}</span></p> : null}
                   <p>{[l.kategori, l.merek].filter(Boolean).join(" · ")}</p>

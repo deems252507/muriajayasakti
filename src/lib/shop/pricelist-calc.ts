@@ -7,9 +7,9 @@ export type PriceItem = {
   partNumber?: string | null; partNumbersAlt?: string | null; merek?: string | null; kodePajak?: string | null;
 };
 
-/** Keterangan sparepart yang tersambung: kode pajak, part number, part number alt, merek. */
+/** Keterangan sparepart yang tersambung: kode, part number, part number alt, merek. */
 export function rincian(i: PriceItem) {
-  return [["Kode Pajak", i.kodePajak], ["PN", i.partNumber], ["PN Alt", i.partNumbersAlt], ["Merek", i.merek]]
+  return [["Kode", i.kodePajak], ["PN", i.partNumber], ["PN Alt", i.partNumbersAlt], ["Merek", i.merek]]
     .filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ");
 }
 

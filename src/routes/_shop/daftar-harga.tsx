@@ -7,7 +7,7 @@ import { MultiFilter } from "@/components/shop/multi-filter";
 import { inputClass, Panel, Field, PrimaryButton } from "@/components/shop/shell";
 import { loadPriceList, savePriceList, searchSparepart, type PriceAction } from "@/lib/shop/pricelist";
 import { hitungHarga, pakaiPersen, type PriceCategory, type PriceItem, rincian } from "@/lib/shop/pricelist-calc";
-import { openPrint } from "@/lib/shop/print";
+import { lihatDulu, openPrint } from "@/lib/shop/print";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 
 export const Route = createFileRoute("/_shop/daftar-harga")({ component: DaftarHargaPage });
@@ -34,12 +34,13 @@ function kolom(items: PriceItem[]) {
 const GAYA_CETAK = `
   body { color: #0b1533; }
   table { margin: 0; border-collapse: collapse; }
-  table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; text-align: center; vertical-align: middle; font-size: 11px; padding: 6px; }
-  table td { border: 1px solid #a9c4e8; padding: 2px 8px; font-size: 12.5px; font-weight: 700; line-height: 1.25; vertical-align: middle; font-variant-numeric: tabular-nums; }
+  table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; text-align: center; vertical-align: middle; font-size: calc(11px * var(--s, 1)); padding: 6px; }
+  table td { border: 1px solid #a9c4e8; padding: calc(2px * var(--s, 1)) 8px; font-size: calc(12.5px * var(--s, 1)); font-weight: 700; line-height: 1.25; vertical-align: middle; font-variant-numeric: tabular-nums; }
   table tbody tr:nth-child(even) td { background: #eaf2fc; }
   th.c, td.c { width: 1%; white-space: nowrap; }
   th.h, td.h { width: 17%; white-space: nowrap; }
   td.h { text-align: center; }
+  .rinci { font-size: calc(10.5px * var(--s, 1)); font-weight: 600; }
 `;
 
 function cetak(cats: PriceCategory[], items: PriceItem[]) {
@@ -49,7 +50,7 @@ function cetak(cats: PriceCategory[], items: PriceItem[]) {
     const { adaSatuan, adaDus } = kolom(isiKategori);
     const rows = isiKategori.map((i, n) => {
       const h = hitungHarga(i, cat);
-      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}${rincian(i) ? `<div style="font-size:9px;font-weight:600">${esc(rincian(i))}</div>` : ""}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="h">${harga(h.pack)}</td>` : ""}</tr>`;
+      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}${rincian(i) ? `<div class="rinci">${esc(rincian(i))}</div>` : ""}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="h">${harga(h.pack)}</td>` : ""}</tr>`;
     });
     if (!rows.length) return "";
     return `<div class="judul"><h2>DAFTAR HARGA ${esc(cat.name.toUpperCase())}</h2><span>Berlaku per ${tanggal}</span></div><table><thead><tr><th class="c">No</th><th>Nama item</th><th class="c">Kemasan</th>${adaSatuan ? `<th class="h">${adaDus ? "Harga satuan" : "Harga"}</th>` : ""}${adaDus ? `<th class="h">Harga per dus</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
@@ -141,7 +142,7 @@ function DaftarHargaPage() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <p className="mr-auto text-sm text-muted">Persen dus (atau pcs): {teksPersen(c.markupPct)}%. Persen satuan: {teksPersen(c.unitPct)}%.</p>
               <button type="button" className={btn} onClick={() => { setItem(null); setCat(c); }}><Pencil className="size-4" /> Ubah persen</button>
-              <button type="button" className={btn} onClick={() => cetak([c], data.items)}><Printer className="size-4" /> Cetak {c.name}</button>
+              <button type="button" className={btn} onClick={() => lihatDulu(() => cetak([c], data.items), true)}><Printer className="size-4" /> Cetak {c.name}</button>
               <button type="button" className={`${btn} bg-slate-900 text-white`} onClick={() => { setAmbil(false); setCat(null); setItem({ id: 0, categoryId: c.id, name: "", packaging: "", perPack: 0, basePrice: 0, markupPct: null, unitPct: null, manualUnit: null, manualPack: null }); }}><Plus className="size-4" /> Tambah barang</button>
               <button type="button" className={btn} onClick={() => { setItem(null); setCat(null); setAmbil((v) => !v); }}>Ambil dari Daftar Sparepart</button>
             </div>
@@ -150,7 +151,7 @@ function DaftarHargaPage() {
           <div className="flex flex-wrap items-center gap-2">
             <input className={`${inputClass} sm:max-w-xs`} aria-label="Cari kategori" placeholder="Cari kategori..." value={cari} onChange={(e) => setCari(e.target.value)} />
             <button type="button" className={btn} onClick={() => setCat({ id: 0, name: "", markupPct: 1, unitPct: 3 })}><Plus className="size-4" /> Kategori</button>
-            <button type="button" className={btn} onClick={() => cetak(data.categories, data.items)}><Printer className="size-4" /> Cetak semua</button>
+            <button type="button" className={btn} onClick={() => lihatDulu(() => cetak(data.categories, data.items), true)}><Printer className="size-4" /> Cetak semua</button>
           </div>
         )}
       </Panel>

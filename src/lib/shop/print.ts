@@ -74,7 +74,7 @@ function esc(value: unknown) {
 /** Keterangan barang di bawah nama: kode pajak, part number, part number alt, merek (dari nama kolom mana pun). */
 function rinci(o: object, lewati: string[] = []) {
   const r = o as Record<string, unknown>;
-  const isi = [["Kode Pajak", r.kode_pajak || r.kodePajak], ["PN", r.part_number || r.partNumber], ["PN Alt", r.pn_alt || r.part_numbers_alt || r.partNumbersAlt], ["Merek", r.merek]]
+  const isi = [["Kode", r.kode_pajak || r.kodePajak], ["PN", r.part_number || r.partNumber], ["PN Alt", r.pn_alt || r.part_numbers_alt || r.partNumbersAlt], ["Merek", r.merek]]
     .filter(([k, v]) => v && !lewati.includes(String(k))).map(([k, v]) => `${k}: ${esc(v)}`);
   return isi.length ? `<br><span style="font-size:9px;color:#374151">${isi.join(" · ")}</span>` : "";
 }
@@ -178,11 +178,62 @@ function bukaDialogCetak(win: Window, title: string) {
 }
 
 let modeLihat = false;
+let pakaiUkuran = false;
+let sesudahTulis: (() => void) | null = null;
+
+const KUNCI_UKURAN = "ukuran-cetak-daftar-harga";
+/** Lebar dan tinggi area cetak A4 (margin 8mm, bawah 11mm) dalam piksel layar. */
+const A4_LEBAR = 733;
+const A4_TINGGI = 1050;
+
+/** Tombol A− / A+ di pratinjau. Ukuran dibaca CSS lewat var(--s) dan diingat di komputer ini. */
+function aturUkuran(frame: HTMLIFrameElement, tombol: HTMLElement) {
+  let persen = 100;
+  try { persen = Math.min(160, Math.max(80, Number(localStorage.getItem(KUNCI_UKURAN)) || 100)); } catch { /* penyimpanan diblokir */ }
+  const angka = document.createElement("b");
+  angka.style.cssText = "min-width:48px;text-align:center;";
+  const buat = (teks: string, label: string, langkah: number) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = teks;
+    b.setAttribute("aria-label", label);
+    b.style.cssText = "height:40px;min-width:48px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#111827;font-weight:700;cursor:pointer;";
+    b.onclick = () => {
+      persen = Math.min(160, Math.max(80, persen + langkah));
+      try { localStorage.setItem(KUNCI_UKURAN, String(persen)); } catch { /* tetap dipakai untuk kali ini */ }
+      terapkan();
+    };
+    return b;
+  };
+  const kecil = buat("A−", "Kecilkan tulisan", -10);
+  const besar = buat("A+", "Besarkan tulisan", 10);
+  const terapkan = () => {
+    angka.textContent = `${persen}%`;
+    kecil.disabled = persen <= 80;
+    besar.disabled = persen >= 160;
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    doc.documentElement.style.setProperty("--s", String(persen / 100));
+    frame.style.height = `${A4_TINGGI}px`;
+    frame.style.height = `${Math.max(A4_TINGGI, doc.documentElement.scrollHeight)}px`;
+  };
+  const grup = document.createElement("div");
+  grup.style.cssText = "display:flex;align-items:center;gap:4px;";
+  grup.append("Ukuran tulisan", kecil, angka, besar);
+  tombol.prepend(grup);
+  sesudahTulis = () => {
+    terapkan();
+    // Diukur lagi setelah gambar kop selesai dimuat.
+    frame.contentWindow?.addEventListener("load", terapkan);
+    setTimeout(terapkan, 600);
+  };
+}
 
 /** Jalankan fungsi cetak sebagai pratinjau di layar: dialog cetak baru dibuka kalau tombolnya diklik. */
-export function lihatDulu(cetak: () => void) {
+export function lihatDulu(cetak: () => void, ukuran = false) {
   modeLihat = true;
-  try { cetak(); } finally { modeLihat = false; }
+  pakaiUkuran = ukuran;
+  try { cetak(); sesudahTulis?.(); } finally { modeLihat = false; pakaiUkuran = false; sesudahTulis = null; }
 }
 
 function lembarLihat(title: string) {
@@ -202,7 +253,7 @@ function lembarLihat(title: string) {
   petunjuk.style.cssText = "font-size:12px;color:#4b5563;";
   judul.append(nama, petunjuk);
   const tombol = document.createElement("div");
-  tombol.style.cssText = "display:flex;gap:8px;";
+  tombol.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;";
   const cetak = document.createElement("button");
   cetak.type = "button";
   cetak.textContent = "Cetak / Unduh PDF";
@@ -218,6 +269,11 @@ function lembarLihat(title: string) {
   const frame = document.createElement("iframe");
   frame.title = title;
   frame.style.cssText = "display:block;margin:0 auto;width:100%;min-width:760px;max-width:860px;height:100%;border:0;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.18);";
+  if (pakaiUkuran) {
+    // Selebar kertas A4 asli, supaya pindah barisnya sama dengan hasil cetak.
+    frame.style.width = frame.style.minWidth = frame.style.maxWidth = `${A4_LEBAR}px`;
+    aturUkuran(frame, tombol);
+  }
   area.appendChild(frame);
   latar.append(bar, area);
   document.body.appendChild(latar);
@@ -352,7 +408,7 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
       gdpp += Number(item.dpp);
       gppn += Number(item.nilai_pajak);
       gbruto += total;
-      body += `<tr><td class="center">${huruf(index)}</td><td>${esc(item.nama)}${rinci(item, ["PN", "Kode Pajak"])}</td><td>${esc(item.part_number || "-")}</td><td class="center">${esc(item.kode_pajak || "-")}</td><td class="center">${esc(item.jumlah)} ${esc(item.satuan || "")}</td><td class="right">${money(item.dpp)}</td><td class="center">${esc(item.persentase)}%</td><td class="right">${money(item.nilai_pajak)}</td><td class="right bold">${money(total)}</td></tr>`;
+      body += `<tr><td class="center">${huruf(index)}</td><td>${esc(item.nama)}${rinci(item, ["PN", "Kode"])}</td><td>${esc(item.part_number || "-")}</td><td class="center">${esc(item.kode_pajak || "-")}</td><td class="center">${esc(item.jumlah)} ${esc(item.satuan || "")}</td><td class="right">${money(item.dpp)}</td><td class="center">${esc(item.persentase)}%</td><td class="right">${money(item.nilai_pajak)}</td><td class="right bold">${money(total)}</td></tr>`;
     }
     dpp += gdpp;
     ppn += gppn;
@@ -369,7 +425,7 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
       <div><span>TOTAL PPN INTERNAL</span><b>${money(ppn)}</b></div>
       <div><span>TOTAL PENJUALAN</span><b>${money(bruto)}</b></div>
     </div>
-    <table><thead><tr><th>No</th><th>Barang</th><th>Part Number</th><th>Kode Pajak</th><th>Qty</th><th>DPP</th><th>PPN</th><th>Nilai PPN</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
+    <table><thead><tr><th>No</th><th>Barang</th><th>Part Number</th><th>Kode</th><th>Qty</th><th>DPP</th><th>PPN</th><th>Nilai PPN</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
     <p class="foot">DPP + Nilai PPN = Total Barang</p>`,
     true,
     true,
@@ -671,10 +727,10 @@ export function printReturSlip(row: Record<string, unknown>) {
   const items = asList(row.items);
   const exchange = asList(row.exchangeItems ?? row.exchange_items);
   const itemRows = items
-    .map((item) => `<div class="item"><div class="name">${esc(item.nama || "Barang")}</div>${item.kode_pajak ? `<div class="meta">Kode Pajak: ${esc(item.kode_pajak)}</div>` : ""}${itemIdentity({ merek: String(item.merek || ""), partNumber: String(item.part_number || item.partNumber || ""), partNumbersAlt: String(item.part_numbers_alt || item.alt || "") })}<div class="line"><span>${esc(item.qty)} ${esc(item.satuan || "")} x ${esc(money(item.harga))}</span><span>${esc(money(item.subtotal ?? Number(item.harga) * Number(item.qty)))}</span></div></div>`)
+    .map((item) => `<div class="item"><div class="name">${esc(item.nama || "Barang")}</div>${item.kode_pajak ? `<div class="meta">Kode: ${esc(item.kode_pajak)}</div>` : ""}${itemIdentity({ merek: String(item.merek || ""), partNumber: String(item.part_number || item.partNumber || ""), partNumbersAlt: String(item.part_numbers_alt || item.alt || "") })}<div class="line"><span>${esc(item.qty)} ${esc(item.satuan || "")} x ${esc(money(item.harga))}</span><span>${esc(money(item.subtotal ?? Number(item.harga) * Number(item.qty)))}</span></div></div>`)
     .join("");
   const exRows = exchange
-    .map((item) => `<div class="item"><div class="name">${esc(item.nama || "Barang")}</div>${item.kode_pajak ? `<div class="meta">Kode Pajak: ${esc(item.kode_pajak)}</div>` : ""}${itemIdentity({ merek: String(item.merek || ""), partNumber: String(item.part_number || item.partNumber || ""), partNumbersAlt: String(item.part_numbers_alt || item.alt || "") })}<div class="line"><span>${esc(item.qty)} ${esc(item.satuan || "")} x ${esc(money(item.harga))}</span><span>${esc(money(item.subtotal ?? Number(item.harga) * Number(item.qty)))}</span></div></div>`)
+    .map((item) => `<div class="item"><div class="name">${esc(item.nama || "Barang")}</div>${item.kode_pajak ? `<div class="meta">Kode: ${esc(item.kode_pajak)}</div>` : ""}${itemIdentity({ merek: String(item.merek || ""), partNumber: String(item.part_number || item.partNumber || ""), partNumbersAlt: String(item.part_numbers_alt || item.alt || "") })}<div class="line"><span>${esc(item.qty)} ${esc(item.satuan || "")} x ${esc(money(item.harga))}</span><span>${esc(money(item.subtotal ?? Number(item.harga) * Number(item.qty)))}</span></div></div>`)
     .join("");
   const direction = String(row.direction || row.payment_direction || "");
   const note = direction === "REFUND" ? "Toko mengembalikan uang" : direction === "ADDITIONAL_PAYMENT" ? "Pelanggan menambah bayar" : "Nilai impas";
@@ -833,7 +889,7 @@ export const STOCK_COLUMNS = [
   { key: "kategori", label: "Kategori", head: "Kategori", def: true },
   { key: "merek", label: "Merek (kolom sendiri)", head: "Merek", def: false },
   { key: "partNumber", label: "Part Number (Alt tampil di bawahnya)", head: "Part Number", def: true },
-  { key: "kodePajak", label: "Kode Pajak", head: "Kode Pajak", def: true },
+  { key: "kodePajak", label: "Kode", head: "Kode", def: true },
   { key: "stokMin", label: "Min Stok", head: "Min Stok", def: false },
   { key: "stok", label: "Stok Akhir", head: "Stok Akhir", def: true },
   { key: "hargaJual", label: "Harga Jual", head: "Harga Jual", def: true },
@@ -860,7 +916,7 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   const cell = (key: string, item: (typeof items)[number], index: number): string => {
     switch (key) {
       case "no": return `<td class="center no">${index + 1}</td>`;
-      case "nama": return `<td><b>${esc(item.nama)}</b>${rinci(item, [...(keys.includes("kodePajak") ? ["Kode Pajak"] : []), ...(keys.includes("partNumber") ? ["PN", "PN Alt"] : []), ...(keys.includes("merek") ? ["Merek"] : [])])}</td>`;
+      case "nama": return `<td><b>${esc(item.nama)}</b>${rinci(item, [...(keys.includes("kodePajak") ? ["Kode"] : []), ...(keys.includes("partNumber") ? ["PN", "PN Alt"] : []), ...(keys.includes("merek") ? ["Merek"] : [])])}</td>`;
       case "kategori": return `<td>${esc(item.kategori || "-")}</td>`;
       case "merek": return `<td>${esc(item.merek || "-")}</td>`;
       case "partNumber": return `<td>${esc(item.partNumber || "-")}${item.partNumbersAlt ? `<span class="sub">Alt: ${esc(item.partNumbersAlt)}</span>` : ""}</td>`;
@@ -1056,7 +1112,7 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
       <div><span>Bon</span><b style="color:#dc2626">${money(bon)}</b></div>
       <div><span>Nota Manual (tidak masuk kas)</span><b>${money(manual)}</b></div>
     </div>
-    <table><thead><tr><th>No</th><th>Part Number</th><th>Nama Barang</th><th>Kode Pajak</th><th>Jenis</th><th>Qty</th><th>Harga</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
+    <table><thead><tr><th>No</th><th>Part Number</th><th>Nama Barang</th><th>Kode</th><th>Jenis</th><th>Qty</th><th>Harga</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
     <p class="foot">Total nota = jumlah nilai barang Keluar dikurangi diskon. Barang Masuk tidak ikut dihitung.</p>`,
     true,
     true,
@@ -1080,7 +1136,7 @@ export function printSupplierReceiptReport(rows: Array<{
   let noFaktur = 0;
   const body = rows.map((row) => {
     const date = row.receivedAt ? new Date(row.receivedAt).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }) : "-";
-    const itemRows = row.items.map((item, index) => `<tr><td class="c">${huruf(index)}</td><td class="mono">${esc(item.kodePajak || "-")}</td><td><b>${esc(item.nama)}</b>${rinci(item, ["PN", "Kode Pajak"])}<span class="sub">PN: ${esc(item.partNumber || "-")}</span></td><td>${esc(item.kategori || "-")}</td><td class="c">${esc(item.qty)} ${esc(item.satuan)}</td><td class="c">${esc(item.qtyDasar)}</td><td class="r">${money(item.hargaBeli)}</td><td class="r b">${money(Number(item.hargaBeli || 0) * Number(item.qty || 0))}</td></tr>`).join("");
+    const itemRows = row.items.map((item, index) => `<tr><td class="c">${huruf(index)}</td><td class="mono">${esc(item.kodePajak || "-")}</td><td><b>${esc(item.nama)}</b>${rinci(item, ["PN", "Kode"])}<span class="sub">PN: ${esc(item.partNumber || "-")}</span></td><td>${esc(item.kategori || "-")}</td><td class="c">${esc(item.qty)} ${esc(item.satuan)}</td><td class="c">${esc(item.qtyDasar)}</td><td class="r">${money(item.hargaBeli)}</td><td class="r b">${money(Number(item.hargaBeli || 0) * Number(item.qty || 0))}</td></tr>`).join("");
     return `<tr class="grp"><td class="c"><b>${++noFaktur}</b></td><td colspan="7"><b>${esc(row.invoiceNo)}</b><span class="dot">•</span>Tgl faktur: ${esc(row.tanggalFaktur ? new Date(row.tanggalFaktur).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }) : "-")}<span class="dot">•</span>Tgl penerimaan: ${esc(date)}<span class="dot">•</span>${esc(row.supplierName)}${row.notes ? `<span class="dot">•</span><i>${esc(row.notes)}</i>` : ""}</td></tr>${itemRows}<tr class="sumrow"><td colspan="5" class="r">Total invoice</td><td class="c">${esc(row.totalQty)}</td><td></td><td class="r">${money(row.totalValue)}</td></tr>`;
   }).join("");
   openModernPrint(

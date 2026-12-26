@@ -139,7 +139,7 @@ function BarangTidakLakuPage() {
     try {
       const all = (await ambilSemua()).items;
       const lines = [
-        ["No", "Nama Barang", "Kode Pajak", "Part Number", "Part Number Alt", "Merek", "Kategori", "Stok", "Satuan", "Harga Beli", "Modal Tertahan", "Terakhir Terjual", "Terakhir Masuk", "Hari Tanpa Transaksi"],
+        ["No", "Nama Barang", "Kode", "Part Number", "Part Number Alt", "Merek", "Kategori", "Stok", "Satuan", "Harga Beli", "Modal Tertahan", "Terakhir Terjual", "Terakhir Masuk", "Hari Tanpa Transaksi"],
         ...all.map((r, i) => [i + 1, r.nama, r.kodePajak, r.partNumber || r.kode, r.partNumbersAlt, r.merek, r.kategori, r.stok, r.satuan, r.hargaBeli, r.modal, tgl(r.terakhirKeluar), tgl(r.terakhirMasuk), r.hariDiam ?? "belum ada catatan"]),
       ];
       const csv = lines.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\r\n");
@@ -187,7 +187,7 @@ function BarangTidakLakuPage() {
           <select className={inputClass} aria-label="Tidak ada transaksi selama" value={hari} onChange={(e) => setHari(Number(e.target.value))}>
             {PERIODE.map((d) => <option key={d.hari} value={d.hari}>Tanpa transaksi {d.label}</option>)}
           </select>
-          <SearchInput onClear={() => { setQ(""); }} wrapClassName="md:col-span-2" className={`${inputClass}`} placeholder="Cari nama, part number, alt, kode pajak, merek, atau kategori" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput onClear={() => { setQ(""); }} wrapClassName="md:col-span-2" className={`${inputClass}`} placeholder="Cari nama, part number, alt, kode, merek, atau kategori" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className={inputClass} aria-label="Urutan" value={urut} onChange={(e) => setUrut(e.target.value as Urut)}>
             <option value="lama">Paling lama tidak laku</option>
             <option value="stok_tinggi">Stok terbanyak</option>

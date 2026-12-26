@@ -67,7 +67,7 @@ function LaporanPenjualanPage() {
 
   function exportCsv() {
     const lines = view === "barang"
-      ? [["No", "Nama Barang", "Part Number", "Kode Pajak", "Terjual (satuan dasar)", "Satuan", "Jumlah Nota", "Nilai (Rp)"], ...items.map((r, i) => [i + 1, r.nama, r.part_number, r.kode_pajak, r.qty, r.satuan, r.nota, r.nilai])]
+      ? [["No", "Nama Barang", "Part Number", "Kode", "Terjual (satuan dasar)", "Satuan", "Jumlah Nota", "Nilai (Rp)"], ...items.map((r, i) => [i + 1, r.nama, r.part_number, r.kode_pajak, r.qty, r.satuan, r.nota, r.nilai])]
       : [["Tanggal", "Jumlah Nota", "Qty Terjual", "Nilai (Rp)"], ...days.map((r) => [r.hari, r.nota, r.qty, r.nilai])];
     const csv = lines.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
@@ -94,7 +94,7 @@ function LaporanPenjualanPage() {
         <div className="mt-3 space-y-2">
           <PeriodPicker start={start} end={end} onChange={(s, e) => { setStart(s); setEnd(e); }} />
           <div className="grid gap-2 md:grid-cols-2">
-            <SearchInput onClear={() => { setQ(""); }} className={inputClass} placeholder="Cari nama barang / part number / kode pajak" value={q} onChange={(e) => setQ(e.target.value)} />
+            <SearchInput onClear={() => { setQ(""); }} className={inputClass} placeholder="Cari nama barang / part number / kode" value={q} onChange={(e) => setQ(e.target.value)} />
             <select className={inputClass} value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="Kasir">Penjualan Kasir saja</option>
               <option value="Manual">Keluar dari Transaksi Manual saja</option>

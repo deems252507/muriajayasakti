@@ -24,7 +24,7 @@ const FIELDS: Array<[string, string]> = [
   ["isiSatuanAlt", "Isi satuan kedua"],
   ["hargaJualAlt", "Harga jual satuan kedua"],
   ["pajakStatus", "Status pajak"],
-  ["kodePajak", "Kode pajak"],
+  ["kodePajak", "Kode"],
   ["keterangan", "Keterangan"],
 ];
 

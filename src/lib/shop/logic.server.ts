@@ -1303,7 +1303,7 @@ export async function saveProduct(data: any) {
         catatUbah(changes, "satuan dus", before.satuan_alt, satuanAlt);
         catatUbah(changes, "isi per dus", Number(before.isi_satuan_alt) || 0, isiSatuanAlt);
         catatUbah(changes, "status pajak", before.pajak_status, pajak);
-        catatUbah(changes, "kode pajak", before.kode_pajak, kodePajak);
+        catatUbah(changes, "kode", before.kode_pajak, kodePajak);
         catatUbah(changes, "keterangan", before.keterangan, data.keterangan);
       }
       await audit(me, `Ubah barang ${data.nama.trim()}${changes.length ? ` — ${changes.join("; ")}` : ""}`, Number(data.id));

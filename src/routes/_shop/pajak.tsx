@@ -74,7 +74,7 @@ function PajakPage() {
           <ExpandButton label="Cetak PDF Semua Nota" icon={<Printer />} onClick={() => cetak()} />
           <ExpandButton label="Export CSV" icon={<Download />} onClick={() => {
             if (!rows.length) return toast.error("Tidak ada data untuk diexport.");
-            const header = ["Tanggal", "Nota", "Part Number", "Kode Pajak", "Nama", "Jenis", "Status", "Pelanggan", "Qty", "Satuan", "DPP", "PPN %", "Nilai PPN", "Total"];
+            const header = ["Tanggal", "Nota", "Part Number", "Kode", "Nama", "Jenis", "Status", "Pelanggan", "Qty", "Satuan", "DPP", "PPN %", "Nilai PPN", "Total"];
             const body = rows.map((row) => [row.tanggal, row.nomor, row.part_number, row.kode_pajak, row.nama, row.kategori, row.status_bayar, row.pelanggan, row.jumlah, row.satuan, row.dpp, row.persentase, row.nilai_pajak, Number(row.harga_satuan) * Number(row.jumlah)].map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","));
             const blob = new Blob([[header.join(","), ...body].join("\n")], { type: "text/csv;charset=utf-8" });
             const link = document.createElement("a");
@@ -110,7 +110,7 @@ function PajakPage() {
       <Panel className="overflow-x-auto">
         {pager}
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-[11px] tracking-wide text-muted uppercase"><tr><th className="px-2 py-2">Tanggal</th><th>Barang</th><th>Part Number</th><th>Kode Pajak</th><th>Qty</th><th>DPP</th><th>%</th><th>Nilai PPN</th><th>Nota</th></tr></thead>
+          <thead className="bg-slate-50 text-[11px] tracking-wide text-muted uppercase"><tr><th className="px-2 py-2">Tanggal</th><th>Barang</th><th>Part Number</th><th>Kode</th><th>Qty</th><th>DPP</th><th>%</th><th>Nilai PPN</th><th>Nota</th></tr></thead>
           <tbody>
             {groups.length === 0 ? (
               <tr>
@@ -148,7 +148,7 @@ function PajakPage() {
           </tbody>
         </table>
         {pager}
-        <p className="mt-3 text-xs text-muted">Harga jual sudah termasuk pajak. DPP dibulatkan ke ribuan. Kode pajak hanya label, persen mengikuti jenis barang.</p>
+        <p className="mt-3 text-xs text-muted">Harga jual sudah termasuk pajak. DPP dibulatkan ke ribuan. Kode hanya label, persen mengikuti jenis barang.</p>
       </Panel>
     </div>
   );

@@ -21,7 +21,7 @@ export function ItemIdentity({ item }: { item: { nama: string; kode: string; par
       <div className="mt-1 space-y-0.5 text-xs text-slate-600">
         {item.kodePajak ? (
           <p>
-            Kode Pajak <span className="ml-1 rounded bg-violet-100 px-1.5 py-0.5 font-mono font-bold text-violet-800">{item.kodePajak}</span>
+            Kode <span className="ml-1 rounded bg-violet-100 px-1.5 py-0.5 font-mono font-bold text-violet-800">{item.kodePajak}</span>
           </p>
         ) : null}
         <p>
@@ -374,7 +374,7 @@ export function TambahDialog({ item, onClose, onDone, onExisting }: { item?: Gud
                 type="search"
                 enterKeyHint="search"
                 className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-base outline-none transition focus:border-accent focus:ring-2 focus:ring-blue-100"
-                placeholder="Ketik: nama, part number, kode pajak"
+                placeholder="Ketik: nama, part number, kode"
                 aria-label="Cari barang"
                 value={q}
                 onChange={(event) => { setLimit(40); setQ(event.target.value); }}

@@ -13,7 +13,7 @@ export const SORT_OPTIONS = [
   { key: "stok_asc", label: "Stok paling sedikit", group: "stok", section: "Stok" },
   { key: "harga_desc", label: "Harga tertinggi", group: "harga", section: "Harga jual" },
   { key: "harga_asc", label: "Harga terendah", group: "harga", section: "Harga jual" },
-  { key: "pajak", label: "Hanya barang pajak (urut kode pajak)", group: "pajak", section: "Khusus" },
+  { key: "pajak", label: "Hanya barang pajak (urut kode)", group: "pajak", section: "Khusus" },
 ] as const;
 
 export const DEFAULT_SORTS: string[] = ["nama"];

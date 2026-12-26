@@ -119,7 +119,7 @@ export const GAYA_TEBAL: LabelStyle = {
 export const TEXT_ROWS: Array<{ key: TextKey; label: string; hint: string; min: number; max: number; basic?: boolean }> = [
   { key: "nama", label: "Nama barang", hint: "Judul besar di bagian atas", min: 6, max: 60 },
   { key: "sub", label: "Merek · Part number", hint: "Baris di bawah nama, contoh: G/B MITSUBISHI · PN MK387785", min: 6, max: 40 },
-  { key: "pajak", label: "Kode pajak", hint: "Kotak kecil berisi kode pajak", min: 6, max: 40 },
+  { key: "pajak", label: "Kode", hint: "Kotak kecil berisi kode", min: 6, max: 40 },
   { key: "kodeBarcode", label: "Angka di bawah barcode", hint: "Contoh: SP-1944-PCS (hanya ukuran dan ketebalan)", min: 8, max: 30, basic: true },
   { key: "harga", label: "Harga", hint: "Angka harga jual", min: 8, max: 60 },
   { key: "rp", label: "Tulisan “Rp”", hint: "Awalan Rp di depan harga", min: 6, max: 40 },
@@ -194,7 +194,7 @@ export const LABEL_FIELDS: Array<{ key: Exclude<keyof LabelFields, "aktif">; lab
   { key: "nama", label: "Nama barang" },
   { key: "merek", label: "Merek" },
   { key: "partNumber", label: "Part number" },
-  { key: "kodePajak", label: "Kode pajak" },
+  { key: "kodePajak", label: "Kode" },
   { key: "barcode", label: "Gambar barcode" },
   { key: "kodeBarcode", label: "Angka di bawah barcode", hint: "Ikut hilang kalau gambar barcode disembunyikan" },
   { key: "harga", label: "Harga jual" },
