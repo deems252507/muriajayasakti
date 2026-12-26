@@ -40,7 +40,7 @@ const GAYA_CETAK = `
   th.c, td.c { width: 1%; white-space: nowrap; }
   th.h, td.h { width: 17%; white-space: nowrap; }
   td.h { text-align: center; }
-  .rinci { font-size: calc(10.5px * var(--s, 1)); font-weight: 600; }
+  .rinci { font-size: calc(10.5px * var(--s, 1)); font-weight: 600; color: #6b7280; }
 `;
 
 function cetak(cats: PriceCategory[], items: PriceItem[]) {
@@ -50,7 +50,7 @@ function cetak(cats: PriceCategory[], items: PriceItem[]) {
     const { adaSatuan, adaDus } = kolom(isiKategori);
     const rows = isiKategori.map((i, n) => {
       const h = hitungHarga(i, cat);
-      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}${rincian(i) ? `<div class="rinci">${esc(rincian(i))}</div>` : ""}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="h">${harga(h.pack)}</td>` : ""}</tr>`;
+      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}${rincian(i) ? `<div class="rinci">${esc(rincian(i, true))}</div>` : ""}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="h">${harga(h.pack)}</td>` : ""}</tr>`;
     });
     if (!rows.length) return "";
     return `<div class="judul"><h2>DAFTAR HARGA ${esc(cat.name.toUpperCase())}</h2><span>Berlaku per ${tanggal}</span></div><table><thead><tr><th class="c">No</th><th>Nama item</th><th class="c">Kemasan</th>${adaSatuan ? `<th class="h">${adaDus ? "Harga satuan" : "Harga"}</th>` : ""}${adaDus ? `<th class="h">Harga per dus</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>`;

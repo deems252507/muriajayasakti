@@ -74,7 +74,7 @@ function esc(value: unknown) {
 /** Keterangan barang di bawah nama: kode pajak, part number, part number alt, merek (dari nama kolom mana pun). */
 function rinci(o: object, lewati: string[] = []) {
   const r = o as Record<string, unknown>;
-  const isi = [["Kode", r.kode_pajak || r.kodePajak], ["PN", r.part_number || r.partNumber], ["PN Alt", r.pn_alt || r.part_numbers_alt || r.partNumbersAlt], ["Merek", r.merek]]
+  const isi = [["KDP", r.kode_pajak || r.kodePajak], ["PN", r.part_number || r.partNumber], ["PNA", r.pn_alt || r.part_numbers_alt || r.partNumbersAlt], ["MRK", r.merek]]
     .filter(([k, v]) => v && !lewati.includes(String(k))).map(([k, v]) => `${k}: ${esc(v)}`);
   return isi.length ? `<br><span style="font-size:9px;color:#374151">${isi.join(" · ")}</span>` : "";
 }
@@ -408,7 +408,7 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
       gdpp += Number(item.dpp);
       gppn += Number(item.nilai_pajak);
       gbruto += total;
-      body += `<tr><td class="center">${huruf(index)}</td><td>${esc(item.nama)}${rinci(item, ["PN", "Kode"])}</td><td>${esc(item.part_number || "-")}</td><td class="center">${esc(item.kode_pajak || "-")}</td><td class="center">${esc(item.jumlah)} ${esc(item.satuan || "")}</td><td class="right">${money(item.dpp)}</td><td class="center">${esc(item.persentase)}%</td><td class="right">${money(item.nilai_pajak)}</td><td class="right bold">${money(total)}</td></tr>`;
+      body += `<tr><td class="center">${huruf(index)}</td><td>${esc(item.nama)}${rinci(item, ["PN", "KDP"])}</td><td>${esc(item.part_number || "-")}</td><td class="center">${esc(item.kode_pajak || "-")}</td><td class="center">${esc(item.jumlah)} ${esc(item.satuan || "")}</td><td class="right">${money(item.dpp)}</td><td class="center">${esc(item.persentase)}%</td><td class="right">${money(item.nilai_pajak)}</td><td class="right bold">${money(total)}</td></tr>`;
     }
     dpp += gdpp;
     ppn += gppn;
@@ -425,7 +425,7 @@ export function printTaxNotes(rows: TaxLine[], start: string, end: string, onlyN
       <div><span>TOTAL PPN INTERNAL</span><b>${money(ppn)}</b></div>
       <div><span>TOTAL PENJUALAN</span><b>${money(bruto)}</b></div>
     </div>
-    <table><thead><tr><th>No</th><th>Barang</th><th>Part Number</th><th>Kode</th><th>Qty</th><th>DPP</th><th>PPN</th><th>Nilai PPN</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
+    <table><thead><tr><th>No</th><th>Barang</th><th>PN</th><th>KDP</th><th>Qty</th><th>DPP</th><th>PPN</th><th>Nilai PPN</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
     <p class="foot">DPP + Nilai PPN = Total Barang</p>`,
     true,
     true,
@@ -575,9 +575,9 @@ function slipRow(label: string, value: string, strong = false) {
 
 function itemIdentity(line: { merek?: string; partNumber?: string; partNumbersAlt?: string }) {
   const bits = [
-    line.merek ? `Merek: ${esc(line.merek)}` : "",
+    line.merek ? `MRK: ${esc(line.merek)}` : "",
     line.partNumber ? `PN: ${esc(line.partNumber)}` : "",
-    line.partNumbersAlt ? `PN Alt: ${esc(line.partNumbersAlt)}` : "",
+    line.partNumbersAlt ? `PNA: ${esc(line.partNumbersAlt)}` : "",
   ].filter(Boolean);
   return bits.length ? `<div class="meta">${bits.join("<br>")}</div>` : "";
 }
@@ -727,10 +727,10 @@ export function printReturSlip(row: Record<string, unknown>) {
   const items = asList(row.items);
   const exchange = asList(row.exchangeItems ?? row.exchange_items);
   const itemRows = items
-    .map((item) => `<div class="item"><div class="name">${esc(item.nama || "Barang")}</div>${item.kode_pajak ? `<div class="meta">Kode: ${esc(item.kode_pajak)}</div>` : ""}${itemIdentity({ merek: String(item.merek || ""), partNumber: String(item.part_number || item.partNumber || ""), partNumbersAlt: String(item.part_numbers_alt || item.alt || "") })}<div class="line"><span>${esc(item.qty)} ${esc(item.satuan || "")} x ${esc(money(item.harga))}</span><span>${esc(money(item.subtotal ?? Number(item.harga) * Number(item.qty)))}</span></div></div>`)
+    .map((item) => `<div class="item"><div class="name">${esc(item.nama || "Barang")}</div>${item.kode_pajak ? `<div class="meta">KDP: ${esc(item.kode_pajak)}</div>` : ""}${itemIdentity({ merek: String(item.merek || ""), partNumber: String(item.part_number || item.partNumber || ""), partNumbersAlt: String(item.part_numbers_alt || item.alt || "") })}<div class="line"><span>${esc(item.qty)} ${esc(item.satuan || "")} x ${esc(money(item.harga))}</span><span>${esc(money(item.subtotal ?? Number(item.harga) * Number(item.qty)))}</span></div></div>`)
     .join("");
   const exRows = exchange
-    .map((item) => `<div class="item"><div class="name">${esc(item.nama || "Barang")}</div>${item.kode_pajak ? `<div class="meta">Kode: ${esc(item.kode_pajak)}</div>` : ""}${itemIdentity({ merek: String(item.merek || ""), partNumber: String(item.part_number || item.partNumber || ""), partNumbersAlt: String(item.part_numbers_alt || item.alt || "") })}<div class="line"><span>${esc(item.qty)} ${esc(item.satuan || "")} x ${esc(money(item.harga))}</span><span>${esc(money(item.subtotal ?? Number(item.harga) * Number(item.qty)))}</span></div></div>`)
+    .map((item) => `<div class="item"><div class="name">${esc(item.nama || "Barang")}</div>${item.kode_pajak ? `<div class="meta">KDP: ${esc(item.kode_pajak)}</div>` : ""}${itemIdentity({ merek: String(item.merek || ""), partNumber: String(item.part_number || item.partNumber || ""), partNumbersAlt: String(item.part_numbers_alt || item.alt || "") })}<div class="line"><span>${esc(item.qty)} ${esc(item.satuan || "")} x ${esc(money(item.harga))}</span><span>${esc(money(item.subtotal ?? Number(item.harga) * Number(item.qty)))}</span></div></div>`)
     .join("");
   const direction = String(row.direction || row.payment_direction || "");
   const note = direction === "REFUND" ? "Toko mengembalikan uang" : direction === "ADDITIONAL_PAYMENT" ? "Pelanggan menambah bayar" : "Nilai impas";
@@ -887,9 +887,9 @@ export const STOCK_COLUMNS = [
   { key: "no", label: "No", head: "No", def: true },
   { key: "nama", label: "Nama Barang (beserta merek)", head: "Nama", def: true },
   { key: "kategori", label: "Kategori", head: "Kategori", def: true },
-  { key: "merek", label: "Merek (kolom sendiri)", head: "Merek", def: false },
-  { key: "partNumber", label: "Part Number (Alt tampil di bawahnya)", head: "Part Number", def: true },
-  { key: "kodePajak", label: "Kode", head: "Kode", def: true },
+  { key: "merek", label: "Merek (kolom sendiri)", head: "MRK", def: false },
+  { key: "partNumber", label: "PN (PNA tampil di bawahnya)", head: "PN", def: true },
+  { key: "kodePajak", label: "KDP", head: "KDP", def: true },
   { key: "stokMin", label: "Min Stok", head: "Min Stok", def: false },
   { key: "stok", label: "Stok Akhir", head: "Stok Akhir", def: true },
   { key: "hargaJual", label: "Harga Jual", head: "Harga Jual", def: true },
@@ -916,10 +916,10 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   const cell = (key: string, item: (typeof items)[number], index: number): string => {
     switch (key) {
       case "no": return `<td class="center no">${index + 1}</td>`;
-      case "nama": return `<td><b>${esc(item.nama)}</b>${rinci(item, [...(keys.includes("kodePajak") ? ["Kode"] : []), ...(keys.includes("partNumber") ? ["PN", "PN Alt"] : []), ...(keys.includes("merek") ? ["Merek"] : [])])}</td>`;
+      case "nama": return `<td><b>${esc(item.nama)}</b>${rinci(item, [...(keys.includes("kodePajak") ? ["KDP"] : []), ...(keys.includes("partNumber") ? ["PN", "PNA"] : []), ...(keys.includes("merek") ? ["MRK"] : [])])}</td>`;
       case "kategori": return `<td>${esc(item.kategori || "-")}</td>`;
       case "merek": return `<td>${esc(item.merek || "-")}</td>`;
-      case "partNumber": return `<td>${esc(item.partNumber || "-")}${item.partNumbersAlt ? `<span class="sub">Alt: ${esc(item.partNumbersAlt)}</span>` : ""}</td>`;
+      case "partNumber": return `<td>${esc(item.partNumber || "-")}${item.partNumbersAlt ? `<span class="sub">PNA: ${esc(item.partNumbersAlt)}</span>` : ""}</td>`;
       case "kodePajak": return `<td class="center mono">${esc(item.kodePajak || "-")}</td>`;
       case "stokMin": return `<td class="center">${item.stokMin}</td>`;
       case "stok": return `<td class="center" style="font-weight:bold">${item.stok} ${esc(item.satuan)}</td>`;
@@ -964,7 +964,7 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
     judul,
     `<style>table { font-size: 14px; border-collapse: collapse; } table th { font-size: 11.5px; } td span, td .sub { font-size: 11.5px !important; font-weight: 700; color: #111827 !important; } td.mono { font-size: 13px; } tr.grp td { font-size: 15px; font-weight: 800; } td, th { overflow-wrap: break-word; } th.no, td.no { width: 34px; white-space: nowrap; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; } table td { border: 1px solid #a9c4e8; padding: 5px 8px; font-weight: 600; } tfoot { display: table-row-group; } tfoot td { background: #0b2a66; }</style>
     <div class="judul"><h2>LAPORAN STOK AKHIR${judulBagian === "Semua Kategori" ? "" : ` - ${esc(judulBagian.toUpperCase())}`}</h2><span>Per ${esc(tanggal)}</span></div>
-    <p style="margin:0 0 4px;font-weight:700;font-size:13px">${merekText ? `Merek: ${esc(merekText)} · ` : ""}Kategori: ${esc(kategori)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p>
+    <p style="margin:0 0 4px;font-weight:700;font-size:13px">${merekText ? `MRK: ${esc(merekText)} · ` : ""}Kategori: ${esc(kategori)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p>
     <table><thead>${thead}</thead><tbody>${rows}</tbody>${tfoot}</table>`,
     cols.length > 8,
     true,
@@ -988,7 +988,7 @@ export function printBarangTidakLaku(
         <td class="c">${index + 1}</td>
         <td><b>${esc(item.nama)}</b>${chips ? `<span class="sub">${chips}</span>` : ""}</td>
         <td>${esc(item.kategori || "-")}</td>
-        <td class="mono">${esc(item.partNumber || item.kode || "-")}${item.partNumbersAlt ? `<span class="sub muted">Alt: ${esc(item.partNumbersAlt)}</span>` : ""}</td>
+        <td class="mono">${esc(item.partNumber || item.kode || "-")}${item.partNumbersAlt ? `<span class="sub muted">PNA: ${esc(item.partNumbersAlt)}</span>` : ""}</td>
         <td class="r b">${Number(item.stok).toLocaleString("id-ID")} ${esc(item.satuan)}</td>
         <td class="r">${rp(item.modal)}</td>
         <td>${item.terakhirKeluar ? esc(tgl(item.terakhirKeluar)) : '<span class="muted">Belum ada</span>'}</td>
@@ -1004,7 +1004,7 @@ export function printBarangTidakLaku(
     <div class="judul"><h2>BARANG TIDAK LAKU</h2><span>Tanpa transaksi ${esc(info.periode)}</span></div>
     <p>Urutan: ${esc(info.urutan)}${info.q ? ` · Pencarian: ${esc(info.q)}` : ""} · Dipantau sejak: ${esc(info.dataSejak ? tgl(info.dataSejak) : "-")}${info.terpotong ? ` · Hanya ${items.length.toLocaleString("id-ID")} barang pertama dicetak` : ""}</p>
     <div class="stats"><div><span>Barang Tidak Laku</span><b>${Number(info.jumlah).toLocaleString("id-ID")}</b></div><div><span>Modal Tertahan</span><b>${rp(info.modal)}</b></div><div><span>Periode</span><b>${esc(info.periode)}</b></div></div>
-    <table><thead><tr><th class="c">No</th><th>Barang</th><th>Kategori</th><th>Part Number</th><th class="r">Stok</th><th class="r">Modal Tertahan</th><th>Terakhir Terjual</th><th>Terakhir Masuk</th><th class="c">Tanpa Transaksi</th></tr></thead><tbody>${rows}</tbody></table>`,
+    <table><thead><tr><th class="c">No</th><th>Barang</th><th>Kategori</th><th>PN</th><th class="r">Stok</th><th class="r">Modal Tertahan</th><th>Terakhir Terjual</th><th>Terakhir Masuk</th><th class="c">Tanpa Transaksi</th></tr></thead><tbody>${rows}</tbody></table>`,
     true,
     true,
   );
@@ -1093,7 +1093,7 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
       const nilai = Number(row.harga_satuan || 0) * Number(row.jumlah || 0);
       const isMasuk = String(row.jenis) === "MASUK";
       const pnAlt = row.pn_alt || row.part_numbers_alt;
-      body += `<tr><td class="center">${huruf(index)}</td><td>${esc(row.part_number || "-")}${sub(pnAlt ? `Alt: ${pnAlt}` : "")}</td><td>${esc(row.nama || "Barang")}${sub(row.merek)}${row.catatan && String(row.catatan).trim() ? `<br><span style="font-size:9px;font-style:italic">Catatan: ${esc(String(row.catatan).trim())}</span>` : ""}</td><td class="center mono">${esc(row.kode_pajak || "-")}</td><td class="center">${isMasuk ? "MASUK" : "KELUAR"}</td><td class="center" style="font-weight:bold">${esc(row.jumlah)} ${esc(row.satuan || "")}</td><td class="right">${Number(row.harga_satuan) ? money(row.harga_satuan) : "-"}</td><td class="right">${isMasuk ? "-" : nilai > 0 ? money(nilai) : "-"}</td></tr>`;
+      body += `<tr><td class="center">${huruf(index)}</td><td>${esc(row.part_number || "-")}${sub(pnAlt ? `PNA: ${pnAlt}` : "")}</td><td>${esc(row.nama || "Barang")}${sub(row.merek)}${row.catatan && String(row.catatan).trim() ? `<br><span style="font-size:9px;font-style:italic">Catatan: ${esc(String(row.catatan).trim())}</span>` : ""}</td><td class="center mono">${esc(row.kode_pajak || "-")}</td><td class="center">${isMasuk ? "MASUK" : "KELUAR"}</td><td class="center" style="font-weight:bold">${esc(row.jumlah)} ${esc(row.satuan || "")}</td><td class="right">${Number(row.harga_satuan) ? money(row.harga_satuan) : "-"}</td><td class="right">${isMasuk ? "-" : nilai > 0 ? money(nilai) : "-"}</td></tr>`;
     }
     if (diskon > 0) body += `<tr class="invoice-total"><td colspan="7" class="right">Diskon</td><td class="right">- ${money(diskon)}</td></tr>`;
     if (ppnTambah > 0) body += `<tr class="invoice-total"><td colspan="7" class="right">PPN ditambahkan</td><td class="right">${money(ppnTambah)}</td></tr>`;
@@ -1112,7 +1112,7 @@ export function printHistoryReport(rows: Array<Record<string, unknown>>, start: 
       <div><span>Bon</span><b style="color:#dc2626">${money(bon)}</b></div>
       <div><span>Nota Manual (tidak masuk kas)</span><b>${money(manual)}</b></div>
     </div>
-    <table><thead><tr><th>No</th><th>Part Number</th><th>Nama Barang</th><th>Kode</th><th>Jenis</th><th>Qty</th><th>Harga</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
+    <table><thead><tr><th>No</th><th>PN</th><th>Nama Barang</th><th>KDP</th><th>Jenis</th><th>Qty</th><th>Harga</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
     <p class="foot">Total nota = jumlah nilai barang Keluar dikurangi diskon. Barang Masuk tidak ikut dihitung.</p>`,
     true,
     true,
@@ -1136,7 +1136,7 @@ export function printSupplierReceiptReport(rows: Array<{
   let noFaktur = 0;
   const body = rows.map((row) => {
     const date = row.receivedAt ? new Date(row.receivedAt).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }) : "-";
-    const itemRows = row.items.map((item, index) => `<tr><td class="c">${huruf(index)}</td><td class="mono">${esc(item.kodePajak || "-")}</td><td><b>${esc(item.nama)}</b>${rinci(item, ["PN", "Kode"])}<span class="sub">PN: ${esc(item.partNumber || "-")}</span></td><td>${esc(item.kategori || "-")}</td><td class="c">${esc(item.qty)} ${esc(item.satuan)}</td><td class="c">${esc(item.qtyDasar)}</td><td class="r">${money(item.hargaBeli)}</td><td class="r b">${money(Number(item.hargaBeli || 0) * Number(item.qty || 0))}</td></tr>`).join("");
+    const itemRows = row.items.map((item, index) => `<tr><td class="c">${huruf(index)}</td><td class="mono">${esc(item.kodePajak || "-")}</td><td><b>${esc(item.nama)}</b>${rinci(item, ["PN", "KDP"])}<span class="sub">PN: ${esc(item.partNumber || "-")}</span></td><td>${esc(item.kategori || "-")}</td><td class="c">${esc(item.qty)} ${esc(item.satuan)}</td><td class="c">${esc(item.qtyDasar)}</td><td class="r">${money(item.hargaBeli)}</td><td class="r b">${money(Number(item.hargaBeli || 0) * Number(item.qty || 0))}</td></tr>`).join("");
     return `<tr class="grp"><td class="c"><b>${++noFaktur}</b></td><td colspan="7"><b>${esc(row.invoiceNo)}</b><span class="dot">•</span>Tgl faktur: ${esc(row.tanggalFaktur ? new Date(row.tanggalFaktur).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "short", year: "numeric" }) : "-")}<span class="dot">•</span>Tgl penerimaan: ${esc(date)}<span class="dot">•</span>${esc(row.supplierName)}${row.notes ? `<span class="dot">•</span><i>${esc(row.notes)}</i>` : ""}</td></tr>${itemRows}<tr class="sumrow"><td colspan="5" class="r">Total invoice</td><td class="c">${esc(row.totalQty)}</td><td></td><td class="r">${money(row.totalValue)}</td></tr>`;
   }).join("");
   openModernPrint(
@@ -1148,7 +1148,7 @@ export function printSupplierReceiptReport(rows: Array<{
       <div><span>Total Qty Dasar</span><b>${totalQty.toLocaleString("id-ID")}</b></div>
       <div><span>Total Nilai Pembelian</span><b>${money(totalValue)}</b></div>
     </div>
-    <table class="grid"><thead><tr><th class="c" style="width:34px">No</th><th style="width:80px">Kode</th><th>Nama Barang</th><th>Kategori</th><th class="c">Qty</th><th class="c">Qty Dasar</th><th class="r">Harga Beli</th><th class="r">Subtotal</th></tr></thead><tbody>${body}</tbody></table>`,
+    <table class="grid"><thead><tr><th class="c" style="width:34px">No</th><th style="width:80px">KDP</th><th>Nama Barang</th><th>Kategori</th><th class="c">Qty</th><th class="c">Qty Dasar</th><th class="r">Harga Beli</th><th class="r">Subtotal</th></tr></thead><tbody>${body}</tbody></table>`,
     true,
     true,
   );
@@ -1240,7 +1240,7 @@ export function printSupplierInvoice(
     return `<tr>
     <td class="c muted">${index + 1}</td>
     <td class="mono">${esc(item.kodePajak || "-")}</td>
-    <td><b>${esc(item.nama)}</b>${item.merek ? `<span class="chip">${esc(item.merek)}</span>` : ""}<span class="sub">PN: ${esc(item.partNumber || "-")}${item.partNumbersAlt ? ` · Alt: ${esc(item.partNumbersAlt)}` : ""}</span></td>
+    <td><b>${esc(item.nama)}</b>${item.merek ? `<span class="chip">${esc(item.merek)}</span>` : ""}<span class="sub">PN: ${esc(item.partNumber || "-")}${item.partNumbersAlt ? ` · PNA: ${esc(item.partNumbersAlt)}` : ""}</span></td>
     <td class="r">${Number(item.qty).toLocaleString("id-ID")} ${esc(item.satuan)}</td>
     ${hasRetur ? `<td class="r">${net.retur > 0 ? `<b style="color:#b91c1c">- ${esc(net.returText)}</b><span class="sub">sisa ${esc(net.netText)}</span>` : "-"}</td>` : ""}
     <td class="r">${money(item.hargaBeli)}${Number(item.diskonRp || 0) > 0 ? `<span class="sub">Diskon ${Number(item.diskonPersen || 0) > 0 ? `${Number(item.diskonPersen).toLocaleString("id-ID", { maximumFractionDigits: 4 })}% · ` : ""}${money(item.diskonRp)}</span>` : ""}</td>
@@ -1266,7 +1266,7 @@ export function printSupplierInvoice(
       </div>
     </div>
     <table class="grid">
-      <thead><tr><th class="c" style="width:30px">No</th><th style="width:86px">Kode</th><th>Nama Barang</th><th class="r" style="width:80px">Kts</th>${hasRetur ? `<th class="r" style="width:110px">Retur</th>` : ""}<th class="r" style="width:96px">@Harga</th><th class="r" style="width:110px">${hasRetur ? "Total (Bersih)" : "Total Harga"}</th></tr></thead>
+      <thead><tr><th class="c" style="width:30px">No</th><th style="width:86px">KDP</th><th>Nama Barang</th><th class="r" style="width:80px">Kts</th>${hasRetur ? `<th class="r" style="width:110px">Retur</th>` : ""}<th class="r" style="width:96px">@Harga</th><th class="r" style="width:110px">${hasRetur ? "Total (Bersih)" : "Total Harga"}</th></tr></thead>
       <tbody>${lines}</tbody>
     </table>
     <div class="bottom">
@@ -1306,7 +1306,7 @@ export function printSupplierReturn(
   const date = row.returnedAt ? new Date(row.returnedAt).toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "long", year: "numeric" }) : "-";
   const lines = row.items.map((item, index) => `<tr>
     <td class="c muted">${index + 1}</td>
-    <td><b>${esc(item.nama)}</b>${item.merek ? `<span class="chip">${esc(item.merek)}</span>` : ""}${item.kodePajak ? `<span class="chip">[${esc(item.kodePajak)}]</span>` : ""}<span class="sub">PN: ${esc(item.partNumber || "-")}${item.partNumbersAlt ? ` · Alt: ${esc(item.partNumbersAlt)}` : ""}</span></td>
+    <td><b>${esc(item.nama)}</b>${item.merek ? `<span class="chip">${esc(item.merek)}</span>` : ""}${item.kodePajak ? `<span class="chip">[${esc(item.kodePajak)}]</span>` : ""}<span class="sub">PN: ${esc(item.partNumber || "-")}${item.partNumbersAlt ? ` · PNA: ${esc(item.partNumbersAlt)}` : ""}</span></td>
     <td><span class="mono">${esc(item.invoiceNo)}</span><span class="sub">${esc(fmt(item.receivedAt))}</span></td>
     <td class="r">${Number(item.qty).toLocaleString("id-ID")} ${esc(item.satuan)}</td>
     <td class="r">${money(item.hargaBeli)}</td>
@@ -1389,7 +1389,7 @@ export function printOpnameReport(
         <td class="center">${index + 1}</td>
         <td><b>${esc(item.nama)}${item.kodePajak ? ` (${esc(item.kodePajak)})` : ""}</b>${item.merek ? `<span class="sub">${esc(item.merek)}</span>` : ""}</td>
         <td>${esc(item.kategori || "-")}</td>
-        <td class="mono">${esc(item.partNumber || item.kode || "-")}${item.partNumbersAlt ? `<span class="sub">Alt: ${esc(item.partNumbersAlt)}</span>` : ""}</td>
+        <td class="mono">${esc(item.partNumber || item.kode || "-")}${item.partNumbersAlt ? `<span class="sub">PNA: ${esc(item.partNumbersAlt)}</span>` : ""}</td>
         <td class="center">${item.stok} ${esc(item.satuan)}</td>
         <td class="center">${item.stokFisik == null ? "-" : `${item.stokFisik} ${esc(item.satuan)}`}</td>
         <td class="center bold">${sel(item.selisih)}</td>
@@ -1411,7 +1411,7 @@ export function printOpnameReport(
       <div><span>Perlu cek ulang</span><b>${count((i) => i.statusCek === "PERLU_CEK_ULANG")}</b></div>
       <div><span>Ada selisih</span><b>${count((i) => i.statusCek === "SUDAH_DICEK" && !!i.hasil && i.hasil !== "SESUAI")}</b></div>
     </div>
-    <table><thead><tr><th class="center">No</th><th>Nama Barang</th><th>Kategori</th><th>Part Number</th><th class="center">Stok Sistem</th><th class="center">Stok Fisik</th><th class="center">Selisih</th><th class="center">Status</th><th class="center">Hasil</th><th>Terakhir Dicek</th></tr></thead><tbody>${rows}</tbody></table>`,
+    <table><thead><tr><th class="center">No</th><th>Nama Barang</th><th>Kategori</th><th>PN</th><th class="center">Stok Sistem</th><th class="center">Stok Fisik</th><th class="center">Selisih</th><th class="center">Status</th><th class="center">Hasil</th><th>Terakhir Dicek</th></tr></thead><tbody>${rows}</tbody></table>`,
     true,
     true,
   );
