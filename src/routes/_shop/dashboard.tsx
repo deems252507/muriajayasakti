@@ -631,7 +631,12 @@ function LarisKosong({ data }: { data: Dash["laris"] }) {
                 <b className="num w-7 shrink-0 text-right">{i + 1}.</b>
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold text-slate-900">{item.nama}</span>
-                  <span className="block text-xs text-muted">{item.kode ? `${item.kode} · ` : ""}Terjual {angka(item.qty)} {item.satuan}</span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1">
+                    {item.merek ? <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800">{item.merek}</span> : null}
+                    {item.kodePajak ? <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-800">[{item.kodePajak}]</span> : null}
+                  </span>
+                  <span className="block text-xs text-slate-800">PN: <b>{item.partNumber || "-"}</b>{item.partNumbersAlt ? <> · Alt: <b>{item.partNumbersAlt}</b></> : null}</span>
+                  <span className="block text-xs text-muted">Terjual {angka(item.qty)} {item.satuan}</span>
                 </span>
                 <span className={`num shrink-0 rounded-md px-2 py-1 text-xs font-extrabold ${item.stok <= 0 ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>{item.stok <= 0 ? "Habis" : `Sisa ${angka(item.stok)} ${item.satuan}`}</span>
               </li>

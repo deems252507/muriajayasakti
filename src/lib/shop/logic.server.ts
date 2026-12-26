@@ -646,7 +646,7 @@ export async function getDashboard() {
     drawer = Number(d?.n ?? 0);
   }
   // Barang yang terjual 30 hari terakhir (Kasir + Manual) dan stoknya habis / menipis: daftar belanja.
-  const larisRows = await db.query<{ id: number; nama: string; kode: string; satuan: string; stok: number; qty: number; habis_total: number; tipis_total: number }>(
+  const larisRows = await db.query<{ id: number; nama: string; part_number: string; part_numbers_alt: string; kode_pajak: string; merek: string; satuan: string; stok: number; qty: number; habis_total: number; tipis_total: number }>(
     `with jual as (
        select l.product_id, sum(l.jumlah_dasar)::bigint as qty
        from invoices i
@@ -654,7 +654,7 @@ export async function getDashboard() {
        where i.source in ('Kasir', 'Manual') and i.tanggal >= ${since30} and l.product_id is not null
        group by l.product_id
      )
-     select p.id, p.nama, p.kode, p.satuan, p.stok, jual.qty,
+     select p.id, p.nama, p.part_number, p.part_numbers_alt, p.kode_pajak, p.merek, p.satuan, p.stok, jual.qty,
             (count(*) filter (where p.stok <= 0) over ())::int as habis_total,
             (count(*) filter (where p.stok > 0) over ())::int as tipis_total
      from jual join products p on p.id = jual.product_id
@@ -665,7 +665,7 @@ export async function getDashboard() {
   const laris = {
     habis: Number(larisRows[0]?.habis_total ?? 0),
     tipis: Number(larisRows[0]?.tipis_total ?? 0),
-    items: larisRows.map((r) => ({ id: Number(r.id), nama: String(r.nama), kode: String(r.kode ?? ""), satuan: String(r.satuan || "Pcs"), stok: Number(r.stok), qty: Number(r.qty) })),
+    items: larisRows.map((r) => ({ id: Number(r.id), nama: String(r.nama), partNumber: String(r.part_number ?? ""), partNumbersAlt: String(r.part_numbers_alt ?? ""), kodePajak: String(r.kode_pajak ?? ""), merek: String(r.merek ?? ""), satuan: String(r.satuan || "Pcs"), stok: Number(r.stok), qty: Number(r.qty) })),
   };
   return {
     laris,
