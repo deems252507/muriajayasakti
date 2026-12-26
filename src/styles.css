@@ -1207,6 +1207,24 @@ td .xgroup, th .xgroup { flex-wrap: nowrap; max-width: none; flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .ab-hack h2, .ab-photo { animation: none; } }
 
 /* Gaya "kodingan berjalan": foto penuh, kode bergulir di atasnya, tulisan Admin tampil besar. */
+/* Tema "Glitch anonim": hitam putih, foto terpotong-potong seperti sinyal TV. */
+.ab-full.ab-glitch { background: #0a0a0a; }
+.ab-tv { overflow: hidden; }
+.ab-tv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) contrast(1.25); }
+.ab-tv::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0.4) 0 1px, transparent 1px 4px); }
+.ab-tv img.ab-slice { opacity: 0; animation: ab-tear 2.6s steps(1, end) infinite; }
+.ab-tv img.ab-slice-2 { animation-duration: 3.7s; animation-delay: 0.9s; }
+@keyframes ab-tear {
+  0%, 100% { opacity: 0; }
+  8% { opacity: 1; clip-path: inset(12% 0 74% 0); transform: translateX(-28px); }
+  12% { opacity: 1; clip-path: inset(48% 0 38% 0); transform: translateX(34px); }
+  16% { opacity: 1; clip-path: inset(70% 0 18% 0); transform: translateX(-16px); }
+  20% { opacity: 0; }
+  61% { opacity: 1; clip-path: inset(30% 0 60% 0); transform: translateX(22px); }
+  66% { opacity: 0; }
+}
+.ab-full h2.ab-noise { max-width: 24ch; font-size: clamp(24px, 4.5vw, 52px); font-weight: 900; line-height: 1.15; text-transform: uppercase; white-space: pre-wrap; overflow-wrap: anywhere; color: #fff; text-shadow: 2px 2px 0 #000, -2px 0 0 #b91c1c, 0 0 12px #000; }
+@media (prefers-reduced-motion: reduce) { .ab-tv img.ab-slice { animation: none; } }
 .ab-full { background: #020812; color: #fff; font-family: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; }
 .ab-full * { font-family: inherit; }
 .ab-code { position: fixed; inset: 0; overflow: hidden; pointer-events: none; background: linear-gradient(90deg, rgba(2, 8, 18, 0.7), rgba(2, 8, 18, 0.15) 70%), linear-gradient(0deg, rgba(2, 8, 18, 0.9), transparent 55%); }

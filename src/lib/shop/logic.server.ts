@@ -3536,7 +3536,7 @@ export async function saveStaff(data: any) {
         [username, hashPassword(data.password), role, data.name.trim(), shift, status, photo, canManage, encryptPassword(String(data.password)), canGudang],
       );
     }
-    await db.query(`update staff set block_photo = $2, block_style = $3 where username = $1`, [username, blockPhoto, status === "Nonaktif" && (data.blockStyle === "kode" || data.blockStyle === "terminal") ? String(data.blockStyle) : ""]);
+    await db.query(`update staff set block_photo = $2, block_style = $3 where username = $1`, [username, blockPhoto, status === "Nonaktif" && (data.blockStyle === "kode" || data.blockStyle === "terminal" || data.blockStyle === "glitch") ? String(data.blockStyle) : ""]);
     await audit(me, `Simpan akun ${username}`);
     if (existing.length && existing[0].status !== status) {
       await audit(me, status === "Nonaktif" ? `Hentikan akses akun ${username}${blockNote ? ` — catatan: ${blockNote}` : ""}${blockEstimate ? ` — perkiraan: ${blockEstimate}` : ""}` : `Aktifkan kembali akses akun ${username}`);
@@ -3552,7 +3552,7 @@ export async function setAccessMany(data: any) {
   const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
   const estimate = blocked ? String(data.estimate ?? "").trim().slice(0, 120) : "";
   const photo = blocked ? cleanBlockPhoto(data.photo) : "";
-  const style = blocked && (data.style === "kode" || data.style === "terminal") ? String(data.style) : "";
+  const style = blocked && (data.style === "kode" || data.style === "terminal" || data.style === "glitch") ? String(data.style) : "";
   const wanted: string[] = Array.from(new Set((Array.isArray(data.usernames) ? data.usernames : []).map((u: unknown) => String(u ?? "").trim().toLowerCase()).filter(Boolean)));
   if (!wanted.length) throw new Error("Pilih minimal satu akun.");
   const db = await sql();
@@ -3574,7 +3574,7 @@ export async function setAccess(data: any) {
   const note = blocked ? String(data.note ?? "").trim().slice(0, 300) : "";
   const estimate = blocked ? String(data.estimate ?? "").trim().slice(0, 120) : "";
   const photo = blocked ? cleanBlockPhoto(data.photo) : "";
-  const style = blocked && (data.style === "kode" || data.style === "terminal") ? String(data.style) : "";
+  const style = blocked && (data.style === "kode" || data.style === "terminal" || data.style === "glitch") ? String(data.style) : "";
   if (blocked && username === me.username) throw new Error("Akun yang sedang digunakan tidak dapat dihentikan.");
   const db = await sql();
   const [target] = await db.query<{ role: string; name: string; status: string }>(`select role, name, status from staff where username = $1`, [username]);

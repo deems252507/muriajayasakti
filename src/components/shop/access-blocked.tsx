@@ -104,6 +104,27 @@ export function AccessBlockedOverlay({ note, estimate, name, photo = "" }: { not
     window.location.assign("/");
   }
 
+  if (photo.startsWith("glitch:")) {
+    return (
+      <div role="alertdialog" aria-modal="true" aria-labelledby="akses-judul" aria-describedby="akses-isi" className="ab-full ab-glitch fixed inset-0 z-[9999] overflow-y-auto">
+        {/* Lapisan pertama foto utuh; dua lapisan berikutnya hanya potongan yang sesekali bergeser seperti sinyal TV rusak. */}
+        <div aria-hidden="true" className="ab-tv fixed inset-0">
+          <img src={background} alt="" />
+          <img src={background} alt="" className="ab-slice" />
+          <img src={background} alt="" className="ab-slice ab-slice-2" />
+        </div>
+        <div className="relative flex min-h-full flex-col items-center justify-end gap-3 p-6 pb-10 text-center">
+          <h2 id="akses-judul" className="ab-noise"><Scramble text={note || "Sistem sedang dijeda"} /></h2>
+          <div id="akses-isi" className="ab-sub">
+            {estimate ? <p className="whitespace-pre-wrap">Perkiraan kembali normal: {estimate}</p> : null}
+            <p>Layar ini akan tertutup otomatis begitu akses dipulihkan.</p>
+          </div>
+          <button ref={button} type="button" disabled={busy} onClick={() => void keluar()} className="ab-exit">{busy ? "Keluar..." : "Keluar dari akun"}</button>
+        </div>
+      </div>
+    );
+  }
+
   if (full) {
     return (
       <div role="alertdialog" aria-modal="true" aria-labelledby="akses-judul" aria-describedby="akses-isi" className="ab-full fixed inset-0 z-[9999] overflow-y-auto">

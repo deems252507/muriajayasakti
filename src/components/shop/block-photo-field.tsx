@@ -45,6 +45,7 @@ export function BlockPhotoField({ value, onChange, style, onStyle }: { value: st
         {value ? null : <option value="">ERROR merah (bawaan)</option>}
         <option value="terminal">Terminal hijau (kartu)</option>
         <option value="kode">Kodingan berjalan (layar penuh)</option>
+        <option value="glitch">Glitch anonim (layar penuh)</option>
       </select>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => {
         const file = e.target.files?.[0];
