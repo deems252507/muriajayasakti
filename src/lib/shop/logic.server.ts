@@ -534,7 +534,7 @@ export async function getDashboard() {
     ),
     db.query<{ sales: number; tunai: number; transfer: number; bon: number; masuk: number; trx: number }>(
       `select
-         coalesce(sum(case when source = 'Kasir' then total else 0 end), 0)::bigint as sales,
+         coalesce(sum(case when source in ('Kasir', 'Manual') then case when invoices.source = 'Kasir' then invoices.total else coalesce((select sum(k.jumlah::numeric * k.harga_satuan::numeric) from invoice_lines k where k.invoice_id = invoices.id and k.jenis = 'KELUAR'), 0) end else 0 end), 0)::bigint as sales,
          coalesce(sum(case when source = 'Kasir' and status_bayar = 'Lunas' and metode_bayar = 'Tunai' then total else 0 end), 0)::bigint as tunai,
          coalesce(sum(case
            when source = 'Kasir' and status_bayar = 'Lunas' and metode_bayar = 'Transfer' then total
@@ -542,15 +542,15 @@ export async function getDashboard() {
            else 0 end), 0)::bigint as transfer,
          coalesce(sum(case when source in ('Kasir', 'Manual') and status_bayar = 'Bon' then total else 0 end), 0)::bigint as bon,
          count(*) filter (where source = 'Manual')::int as masuk,
-         count(*) filter (where source = 'Kasir')::int as trx
+         count(*) filter (where (invoices.source = 'Kasir' or (invoices.source = 'Manual' and exists (select 1 from invoice_lines k where k.invoice_id = invoices.id and k.jenis = 'KELUAR'))))::int as trx
        from invoices
        where tanggal >= ${todayStart} and tanggal < ${tomorrowStart}`,
     ),
     db.query<{ n: number; trx: number }>(
-      `select coalesce(sum(total), 0)::bigint as n,
+      `select coalesce(sum(case when invoices.source = 'Kasir' then invoices.total else coalesce((select sum(k.jumlah::numeric * k.harga_satuan::numeric) from invoice_lines k where k.invoice_id = invoices.id and k.jenis = 'KELUAR'), 0) end), 0)::bigint as n,
               count(*)::int as trx
        from invoices
-       where source = 'Kasir'
+       where (invoices.source = 'Kasir' or (invoices.source = 'Manual' and exists (select 1 from invoice_lines k where k.invoice_id = invoices.id and k.jenis = 'KELUAR')))
          and tanggal >= ${monthStart}
          and tanggal < ${nextMonth}`,
     ),
@@ -564,9 +564,9 @@ export async function getDashboard() {
        ),
        agg as (
          select ((i.tanggal at time zone 'UTC') + interval '8 hours')::date as d,
-                sum(i.total)::bigint as n
+                sum(case when i.source = 'Kasir' then i.total else coalesce((select sum(k.jumlah::numeric * k.harga_satuan::numeric) from invoice_lines k where k.invoice_id = i.id and k.jenis = 'KELUAR'), 0) end)::bigint as n
          from invoices i
-         where i.source = 'Kasir'
+         where (i.source = 'Kasir' or (i.source = 'Manual' and exists (select 1 from invoice_lines k where k.invoice_id = i.id and k.jenis = 'KELUAR')))
            and i.tanggal >= ${weekStart}
            and i.tanggal < ${tomorrowStart}
          group by 1
@@ -604,7 +604,7 @@ export async function getDashboard() {
        from invoices i
        join invoice_lines l on l.invoice_id = i.id and l.jenis = 'KELUAR'
        left join products p on p.id = l.product_id
-       where i.source = 'Kasir'
+       where i.source in ('Kasir', 'Manual')
          and i.tanggal >= ${since30}
        group by 1, 2
        order by sum(l.jumlah::numeric * l.harga_satuan::numeric) desc
@@ -703,9 +703,9 @@ export async function getSalesTrend(data: { days?: number } | undefined) {
      ),
      agg as (
        select ((i.tanggal at time zone 'UTC') + interval '8 hours')::date as d,
-              sum(i.total)::bigint as n
+              sum(case when i.source = 'Kasir' then i.total else coalesce((select sum(k.jumlah::numeric * k.harga_satuan::numeric) from invoice_lines k where k.invoice_id = i.id and k.jenis = 'KELUAR'), 0) end)::bigint as n
        from invoices i
-       where i.source = 'Kasir'
+       where (i.source = 'Kasir' or (i.source = 'Manual' and exists (select 1 from invoice_lines k where k.invoice_id = i.id and k.jenis = 'KELUAR')))
          and i.tanggal >= ${fromStart}
          and i.tanggal < ${tomorrowStart}
        group by 1
