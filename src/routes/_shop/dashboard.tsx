@@ -348,16 +348,7 @@ function AdminDash({ data, readOnly = false }: { data: Dash; readOnly?: boolean 
         </div>
       </section>
 
-      {data.habis > 0 ? (
-        <Link to="/stok" className="flex items-center gap-4 rounded-2xl border border-red-300 bg-red-50 p-4 text-red-800 shadow-sm hover:bg-red-100">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-red-600 text-2xl font-black text-white">!</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-extrabold">{data.habis.toLocaleString("id-ID")} barang stok HABIS{data.kritis > 0 ? ` · ${data.kritis.toLocaleString("id-ID")} hampir habis` : ""}</span>
-            <span className="block text-xs text-red-700/90">Barang tidak bisa dijual sampai di-restock. Klik untuk melihat daftar stok.</span>
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-extrabold">Lihat <ArrowRight className="size-4" aria-hidden /></span>
-        </Link>
-      ) : null}
+      <LarisKosong data={data.laris} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Penjualan Hari Ini" icon={ShoppingCart} tint="bg-emerald-100 text-emerald-600" delay={0}
@@ -613,5 +604,42 @@ function Mini({ label, value, danger }: { label: string; value: string; danger?:
       <span className="text-slate-500">{label}</span>
       <b className={danger ? "text-rose-600" : "text-slate-800"}>{value}</b>
     </div>
+  );
+}
+
+/** Barang yang laku 30 hari terakhir tetapi stoknya habis / menipis. */
+function LarisKosong({ data }: { data: Dash["laris"] }) {
+  const [buka, setBuka] = useState(false);
+  const total = data.habis + data.tipis;
+  if (total === 0) return null;
+  const angka = (n: number) => n.toLocaleString("id-ID");
+  return (
+    <section className="rounded-2xl border border-red-300 bg-red-50 shadow-sm">
+      <button type="button" aria-expanded={buka} className="flex w-full items-center gap-4 p-4 text-left text-red-800" onClick={() => setBuka(!buka)}>
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-red-600 text-2xl font-black text-white">!</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-extrabold">{[data.habis ? `${angka(data.habis)} barang laris stoknya habis` : "", data.tipis ? `${angka(data.tipis)} barang laris stoknya menipis` : ""].filter(Boolean).join(" · ")}</span>
+          <span className="block text-xs">Terjual dalam 30 hari terakhir. Segera pesan ke pemasok.</span>
+        </span>
+        <span className="shrink-0 rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-extrabold">{buka ? "Tutup" : "Lihat"}</span>
+      </button>
+      {buka ? (
+        <div className="border-t border-red-200 bg-white px-4 py-2">
+          <ul className="max-h-80 divide-y divide-line overflow-y-auto">
+            {data.items.map((item, i) => (
+              <li key={item.id} className="flex items-center gap-3 py-2 text-sm">
+                <b className="num w-7 shrink-0 text-right">{i + 1}.</b>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold text-slate-900">{item.nama}</span>
+                  <span className="block text-xs text-muted">{item.kode ? `${item.kode} · ` : ""}Terjual {angka(item.qty)} {item.satuan}</span>
+                </span>
+                <span className={`num shrink-0 rounded-md px-2 py-1 text-xs font-extrabold ${item.stok <= 0 ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>{item.stok <= 0 ? "Habis" : `Sisa ${angka(item.stok)} ${item.satuan}`}</span>
+              </li>
+            ))}
+          </ul>
+          {total > data.items.length ? <p className="py-2 text-center text-xs text-muted">Menampilkan {data.items.length} terlaris dari {angka(total)} barang.</p> : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
