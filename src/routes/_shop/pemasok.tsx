@@ -647,11 +647,13 @@ function PemasokPage() {
     setItems((prev) => prev.map((row) => ({ ...row, markup: clean, hargaJual: jualFromMarkup(efektifBeli(row), clean) || row.hargaJual })));
   }
 
-  function addProduct(product: Product) {
+  function addProduct(product: Product, asDus = false) {
     // Setiap kali barang dipilih, muncul baris baru (bisa barang yang sama dengan satuan / harga beda, misal 2 Dus + 3 Pcs).
     const key = `${product.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const hargaJual = jualFromMarkup(product.hargaBeli, defaultMarkup) || product.hargaJual;
-    setItems((prev) => [...prev, { key, product, qty: 1, satuan: product.satuan, hargaBeli: product.hargaBeli, hargaText: tampilDesimal(product.hargaBeli, 4), diskonPersen: "", diskonRp: "", hargaJual, markup: defaultMarkup }]);
+    const satuan = asDus && hasAlt(product) ? product.satuanAlt : product.satuan;
+    const hargaBeli = masterBeli(product, satuan);
+    const hargaJual = jualFromMarkup(hargaBeli, defaultMarkup) || masterJual(product, satuan);
+    setItems((prev) => [...prev, { key, product, qty: 1, satuan, hargaBeli, hargaText: tampilDesimal(hargaBeli, 4), diskonPersen: "", diskonRp: "", hargaJual, markup: defaultMarkup }]);
     setProductQ("");
     setHits([]);
     setJustAdded({ key, n: Date.now() });
@@ -859,18 +861,18 @@ function PemasokPage() {
                     onKeyDown={(e) => {
                       if (e.key === "ArrowDown") { e.preventDefault(); setActiveHit((i) => Math.min(hits.length - 1, i + 1)); if (activeHit >= hits.length - 2) void paging.loadMore(); }
                       else if (e.key === "ArrowUp") { e.preventDefault(); setActiveHit((i) => Math.max(0, i - 1)); }
-                      else if (e.key === "Enter" && hits[activeHit]) { e.preventDefault(); addProduct(hits[activeHit]); }
+                      else if (e.key === "Enter" && hits[activeHit]) { e.preventDefault(); addProduct(hits[activeHit], e.shiftKey && hasAlt(hits[activeHit])); }
                     }}
                   />
                   <BarangFilterBar filter={barangFilter} />
-                  <p className="mt-2 text-xs text-muted">Tips: panah atas/bawah untuk memilih, Enter untuk menambah. Kursor langsung pindah ke kolom Qty.</p>
+                  <p className="mt-2 text-xs text-muted">Tips: panah atas/bawah untuk memilih, Enter untuk menambah, Shift+Enter untuk menambah per dus. Kursor langsung pindah ke kolom Qty.</p>
                   <div className="mt-3 max-h-[52vh] overflow-y-auto rounded-lg border-2 border-slate-300 bg-white">
                     {!productQ.trim() && !fAda ? <p className="px-3 py-6 text-center text-sm text-muted">Hasil pencarian muncul di sini. Pilih kategori / merek untuk menyaring.</p> : null}
                     {(productQ.trim() || fAda) && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted">Barang tidak ditemukan.</p> : null}
                     {hits.length > 0 ? <p className="sticky top-0 z-10 border-b border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">{paging.total || hits.length} barang ditemukan</p> : null}
                     <div className="grid md:grid-cols-2 xl:grid-cols-3">
                     {hits.map((product, index) => (
-                      <KartuHasil key={product.id} item={product} q={productQ} aktif={index === activeHit} gulir onHover={() => setActiveHit(index)} onTambah={() => addProduct(product)} />
+                      <KartuHasil key={product.id} item={product} q={productQ} aktif={index === activeHit} gulir onHover={() => setActiveHit(index)} pilihDus onTambah={(asDus) => addProduct(product, asDus)} />
                     ))}
                     </div>
                     <MoreHits paging={paging} count={hits.length} />
