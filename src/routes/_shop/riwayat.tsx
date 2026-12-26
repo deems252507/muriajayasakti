@@ -452,7 +452,7 @@ function RiwayatPage() {
       {sale ? (() => {
         return (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
-          <form className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
+          <form className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
             e.preventDefault();
             if (sale.rows.every((row) => row.removed) && sale.adds.length === 0) return toast.error("Nota tidak boleh kosong. Pakai Hapus Transaksi untuk membatalkan nota.");
             void editSale({
@@ -519,7 +519,7 @@ function RiwayatPage() {
             </div>
             <BingkaiKaki>
               <span className="flex-1" />
-              <button type="button" className="h-11 px-3" onClick={() => tutupEditor("sale")}>Batal</button>
+              <button type="button" className="h-11 rounded-lg border border-line px-3 text-sm font-bold" onClick={() => tutupEditor("sale")}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan & Cetak</button>
             </BingkaiKaki>
           </form>
@@ -529,7 +529,7 @@ function RiwayatPage() {
       {manual ? (() => {
         return (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
-          <form className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
+          <form className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
             e.preventDefault();
             if (manual.rows.every((row) => row.removed) && manual.adds.length === 0) return toast.error("Nota tidak boleh kosong. Pakai Hapus Transaksi untuk membatalkan nota.");
             void editManual({
@@ -565,7 +565,7 @@ function RiwayatPage() {
             </div>
             <BingkaiKaki>
               <span className="flex-1" />
-              <button type="button" className="h-11 px-3" onClick={() => tutupEditor("manual")}>Batal</button>
+              <button type="button" className="h-11 rounded-lg border border-line px-3 text-sm font-bold" onClick={() => tutupEditor("manual")}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan</button>
             </BingkaiKaki>
           </form>

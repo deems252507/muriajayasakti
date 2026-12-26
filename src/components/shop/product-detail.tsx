@@ -44,7 +44,7 @@ export function ProductDetailModal({ item, onClose, showHargaBeli = false, onAmb
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
-      <div className="flex max-h-[94vh] w-full flex-col overflow-hidden rounded-t-3xl bg-panel sm:max-w-xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-panel sm:max-w-xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <BingkaiKepala judul="Detail Barang" onClose={onClose} />
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2">
@@ -95,7 +95,7 @@ export function ProductDetailModal({ item, onClose, showHargaBeli = false, onAmb
         </dl>
         </div>
         <BingkaiKaki>
-          <button type="button" className="ml-auto h-11 rounded-lg border border-blue-200 bg-blue-100 px-8 text-sm font-bold text-[#0b2a66]" onClick={onClose}>Tutup</button>
+          <button type="button" className="col-span-2 h-11 sm:ml-auto rounded-lg border border-blue-200 bg-blue-100 px-8 text-sm font-bold text-[#0b2a66]" onClick={onClose}>Tutup</button>
         </BingkaiKaki>
       </div>
     </div>
