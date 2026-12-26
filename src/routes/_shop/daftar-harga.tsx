@@ -167,7 +167,7 @@ function DaftarHargaPage() {
           const cats = namaKat.length ? pilihCetak.filter((k) => namaKat.includes(k.name)) : pilihCetak;
           const items = hanyaDicentang ? terpilih : data.items;
           setPilihCetak(null);
-          lihatDulu(() => cetak(cats, items, pilih), true);
+          lihatDulu(() => cetak(cats, items, pilih), { kunci: "ukuran-cetak-daftar-harga" });
         }} /> : null}
 
       {data.menunggu.length ? (

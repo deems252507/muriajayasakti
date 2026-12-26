@@ -12,7 +12,7 @@ import { StockTable } from "@/components/shop/stock-table";
 import { ProductDetailModal } from "@/components/shop/product-detail";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { listProducts } from "@/lib/shop/api";
-import { DEFAULT_STOCK_COLUMNS, printStockReport } from "@/lib/shop/print";
+import { DEFAULT_STOCK_COLUMNS, lihatDulu, printStockReport } from "@/lib/shop/print";
 import { PrintColumnsDialog } from "@/components/shop/print-columns-dialog";
 import type { Product } from "@/lib/shop/types";
 
@@ -50,7 +50,8 @@ function StokPage() {
             harga.trim() ? `Harga: ${harga.trim()}` : "",
             `Urutan: ${sortLabel(printSorts)}`,
           ].filter(Boolean).join(" · ");
-          printStockReport(res.items, { kategori: kategori.length ? kategori.join(" + ") : "Semua Kategori", merek: printMerek.length ? printMerek.join(" + ") : "", tanggal, filter, groupByMerek: groupsByMerek(printSorts, dupOnly), groupByKategori: !hideCategoryHeaders(printSorts, dupOnly), columns });
+          // Pratinjau dulu dengan tombol ukuran; lebih dari 8 kolom memakai kertas melebar.
+          lihatDulu(() => printStockReport(res.items, { kategori: kategori.length ? kategori.join(" + ") : "Semua Kategori", merek: printMerek.length ? printMerek.join(" + ") : "", tanggal, filter, groupByMerek: groupsByMerek(printSorts, dupOnly), groupByKategori: !hideCategoryHeaders(printSorts, dupOnly), columns }), { kunci: "ukuran-cetak-stok", melebar: columns.length > 8 });
         } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); }
       })
       .catch((error: Error) => toast.error(error.message));

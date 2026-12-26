@@ -178,18 +178,22 @@ function bukaDialogCetak(win: Window, title: string) {
 }
 
 let modeLihat = false;
-let pakaiUkuran = false;
+type OpsiUkuran = { kunci: string; melebar?: boolean };
+let pakaiUkuran: OpsiUkuran | null = null;
 let sesudahTulis: (() => void) | null = null;
 
-const KUNCI_UKURAN = "ukuran-cetak-daftar-harga";
 /** Lebar dan tinggi area cetak A4 (margin 8mm, bawah 11mm) dalam piksel layar. */
 const A4_LEBAR = 733;
 const A4_TINGGI = 1050;
+/** Sama, untuk kertas melebar (landscape). */
+const A4_LEBAR_MELEBAR = 1062;
+const A4_TINGGI_MELEBAR = 722;
 
 /** Tombol A− / A+ di pratinjau. Ukuran dibaca CSS lewat var(--s) dan diingat di komputer ini. */
-function aturUkuran(frame: HTMLIFrameElement, tombol: HTMLElement) {
+function aturUkuran(frame: HTMLIFrameElement, tombol: HTMLElement, { kunci, melebar }: OpsiUkuran) {
+  const tinggi = melebar ? A4_TINGGI_MELEBAR : A4_TINGGI;
   let persen = 100;
-  try { persen = Math.min(160, Math.max(80, Number(localStorage.getItem(KUNCI_UKURAN)) || 100)); } catch { /* penyimpanan diblokir */ }
+  try { persen = Math.min(160, Math.max(60, Number(localStorage.getItem(kunci)) || 100)); } catch { /* penyimpanan diblokir */ }
   const angka = document.createElement("b");
   angka.style.cssText = "min-width:48px;text-align:center;";
   const buat = (teks: string, label: string, langkah: number) => {
@@ -199,8 +203,8 @@ function aturUkuran(frame: HTMLIFrameElement, tombol: HTMLElement) {
     b.setAttribute("aria-label", label);
     b.style.cssText = "height:40px;min-width:48px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#111827;font-weight:700;cursor:pointer;";
     b.onclick = () => {
-      persen = Math.min(160, Math.max(80, persen + langkah));
-      try { localStorage.setItem(KUNCI_UKURAN, String(persen)); } catch { /* tetap dipakai untuk kali ini */ }
+      persen = Math.min(160, Math.max(60, persen + langkah));
+      try { localStorage.setItem(kunci, String(persen)); } catch { /* tetap dipakai untuk kali ini */ }
       terapkan();
     };
     return b;
@@ -209,13 +213,13 @@ function aturUkuran(frame: HTMLIFrameElement, tombol: HTMLElement) {
   const besar = buat("A+", "Besarkan tulisan", 10);
   const terapkan = () => {
     angka.textContent = `${persen}%`;
-    kecil.disabled = persen <= 80;
+    kecil.disabled = persen <= 60;
     besar.disabled = persen >= 160;
     const doc = frame.contentDocument;
     if (!doc) return;
     doc.documentElement.style.setProperty("--s", String(persen / 100));
-    frame.style.height = `${A4_TINGGI}px`;
-    frame.style.height = `${Math.max(A4_TINGGI, doc.documentElement.scrollHeight)}px`;
+    frame.style.height = `${tinggi}px`;
+    frame.style.height = `${Math.max(tinggi, doc.documentElement.scrollHeight)}px`;
   };
   const grup = document.createElement("div");
   grup.style.cssText = "display:flex;align-items:center;gap:4px;";
@@ -230,10 +234,10 @@ function aturUkuran(frame: HTMLIFrameElement, tombol: HTMLElement) {
 }
 
 /** Jalankan fungsi cetak sebagai pratinjau di layar: dialog cetak baru dibuka kalau tombolnya diklik. */
-export function lihatDulu(cetak: () => void, ukuran = false) {
+export function lihatDulu(cetak: () => void, ukuran: OpsiUkuran | null = null) {
   modeLihat = true;
   pakaiUkuran = ukuran;
-  try { cetak(); sesudahTulis?.(); } finally { modeLihat = false; pakaiUkuran = false; sesudahTulis = null; }
+  try { cetak(); sesudahTulis?.(); } finally { modeLihat = false; pakaiUkuran = null; sesudahTulis = null; }
 }
 
 function lembarLihat(title: string) {
@@ -271,8 +275,8 @@ function lembarLihat(title: string) {
   frame.style.cssText = "display:block;margin:0 auto;width:100%;min-width:760px;max-width:860px;height:100%;border:0;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.18);";
   if (pakaiUkuran) {
     // Selebar kertas A4 asli, supaya pindah barisnya sama dengan hasil cetak.
-    frame.style.width = frame.style.minWidth = frame.style.maxWidth = `${A4_LEBAR}px`;
-    aturUkuran(frame, tombol);
+    frame.style.width = frame.style.minWidth = frame.style.maxWidth = `${pakaiUkuran.melebar ? A4_LEBAR_MELEBAR : A4_LEBAR}px`;
+    aturUkuran(frame, tombol, pakaiUkuran);
   }
   area.appendChild(frame);
   latar.append(bar, area);
@@ -962,7 +966,7 @@ export function printStockReport(items: Array<{ nama: string; merek?: string; pa
   }
   openPrint(
     judul,
-    `<style>table { font-size: 14px; border-collapse: collapse; } table th { font-size: 11.5px; } td span, td .sub { font-size: 11.5px !important; font-weight: 700; color: #111827 !important; } td.mono { font-size: 13px; } tr.grp td { font-size: 15px; font-weight: 800; } td, th { overflow-wrap: break-word; } th.no, td.no { width: 34px; white-space: nowrap; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; } table td { border: 1px solid #a9c4e8; padding: 5px 8px; font-weight: 600; } tfoot { display: table-row-group; } tfoot td { background: #0b2a66; }</style>
+    `<style>table { font-size: calc(14px * var(--s, 1)); border-collapse: collapse; } table th { font-size: calc(11.5px * var(--s, 1)); } td span, td .sub { font-size: calc(11.5px * var(--s, 1)) !important; font-weight: 700; color: #111827 !important; } td.mono { font-size: calc(13px * var(--s, 1)); } tr.grp td { font-size: calc(15px * var(--s, 1)); font-weight: 800; } td, th { overflow-wrap: break-word; } th.no, td.no { width: calc(34px * var(--s, 1)); white-space: nowrap; } table th, table th:first-child, table th:last-child { border: 1px solid #0b2a66; border-radius: 0; background: #0b2a66; } table td { border: 1px solid #a9c4e8; padding: calc(5px * var(--s, 1)) 8px; font-weight: 600; } tfoot { display: table-row-group; } tfoot td { background: #0b2a66; } ${cols.length > 8 ? "@page { size: A4 landscape; }" : ""}</style>
     <div class="judul"><h2>LAPORAN STOK AKHIR${judulBagian === "Semua Kategori" ? "" : ` - ${esc(judulBagian.toUpperCase())}`}</h2><span>Per ${esc(tanggal)}</span></div>
     <p style="margin:0 0 4px;font-weight:700;font-size:13px">${merekText ? `MRK: ${esc(merekText)} · ` : ""}Kategori: ${esc(kategori)} · ${items.length} barang${info?.filter ? ` · ${esc(info.filter)}` : ""}</p>
     <table><thead>${thead}</thead><tbody>${rows}</tbody>${tfoot}</table>`,
