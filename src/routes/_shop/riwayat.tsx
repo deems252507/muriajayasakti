@@ -1,4 +1,5 @@
 import { SearchInput } from "@/components/shop/search-input";
+import { DetailNota } from "@/components/shop/detail-nota";
 import { DrafRiwayat } from "@/components/shop/draf-riwayat";
 import { NumberPager } from "@/components/shop/page-ui";
 import { EmptyState, TableSkeleton } from "@/components/shop/states";
@@ -435,74 +436,16 @@ function RiwayatPage() {
       {view === "transaksi" && open ? (() => {
         const inv = items.find((x) => String(x.nomor) === open) ?? (detail && String(detail.invoice.nomor).toLowerCase() === open.toLowerCase() ? detail.invoice : null);
         if (!inv) return null;
+        const admin = me.role === "Admin";
         return (
-          <div className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/40 p-3 sm:p-4" onClick={() => setOpen("")}>
-            <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl bg-panel shadow-xl" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-start justify-between gap-3 border-b border-line p-4">
-                <div className="min-w-0">
-                  <p className="text-lg font-black">
-                    <span className={`mr-2 rounded-md px-2 py-0.5 align-middle text-[10px] font-extrabold uppercase tracking-wide ${String(inv.source) === "Manual" ? "bg-amber-100 text-amber-800" : String(inv.source) === "Retur" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{String(inv.source)}</span>
-                    {String(inv.nomor)}
-                  </p>
-                  <p className="text-xs text-muted"><b className="text-sm font-extrabold text-slate-900">{when(String(inv.tanggal))}</b> · {String(inv.status_bayar)}</p>
-                  <p className="text-xs text-muted">{String(inv.source) === "Manual" ? "Admin" : "Kasir"}: {String(inv.kasir || "-")} · Pelanggan/Supplier: <b className="text-base font-black uppercase text-black">{String(inv.tujuan || "-")}</b></p>
-                  {ketPengguna(inv.keterangan) ? <p className="mt-1 text-xs font-semibold text-slate-800">Keterangan: <MarkWords text={ketPengguna(inv.keterangan)} q={q} /></p> : null}
-                </div>
-                <div className="flex shrink-0 items-start gap-2">
-                  <p className="num text-xl font-black">{rupiah(Number(inv.total))}</p>
-                  <button type="button" className="grid size-9 place-items-center rounded-lg border border-line text-lg font-bold hover:bg-slate-100" aria-label="Tutup" onClick={() => setOpen("")}>×</button>
-                </div>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-4">
-{detail && String(detail.invoice.nomor).toLowerCase() === open.toLowerCase() ? (
-              <div className="text-sm">
-                <p className="text-base font-extrabold text-slate-900">{detail.lines.length} Barang <span className="font-semibold text-slate-600">({detail.lines.reduce((sum, line) => sum + Number(line.jumlah || 0), 0)} qty)</span></p>
-                {detail.lines.map((line) => (
-                  <div key={String(line.id)} className="row-hover mt-2 flex flex-col gap-3 rounded-xl border border-line bg-slate-50 p-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <p className="text-base font-bold leading-snug text-slate-900">{String(line.jenis)} · <MarkWords text={String(line.custom_item || line.product_nama || "Barang")} q={q} />{line.kode_pajak ? <span className="ml-1.5 inline-block rounded-md bg-slate-800 px-1.5 py-0.5 align-middle font-mono text-xs font-bold text-white">[<MarkWords text={String(line.kode_pajak)} q={q} />]</span> : null}</p>
-                      {line.merek || line.product_merek ? <div className="mt-0.5"><span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"><MarkWords text={String(line.merek || line.product_merek)} q={q} /></span></div> : null}
-                      <p className="font-mono text-xs leading-snug text-slate-600">PN: <MarkWords text={String(line.part_number || line.product_part || "-")} q={q} />{line.part_numbers_alt || line.product_alt ? <> · Alt: <MarkWords text={String(line.part_numbers_alt || line.product_alt)} q={q} /></> : null}</p>
-                      <p className="mt-1 text-xs">Qty <span className={`inline-block rounded-md px-2 py-0.5 text-sm font-extrabold ${qtyWarna(line.jenis)}`}>{String(line.jumlah)} {String(line.satuan)}</span> · Harga {rupiah(Number(line.harga_satuan))} · Nilai {rupiah(Number(line.harga_satuan) * Number(line.jumlah))}</p>
-                      <CatatanTeks text={line.catatan}><MarkWords text={String(line.catatan ?? "")} q={q} /></CatatanTeks>
-                    </div>
-                    {me.role === "Admin" && (String(inv.source) === "Kasir" || String(inv.source) === "Manual") ? (
-                      <ExpandGroup align="end">
-                        <ExpandButton label="Edit" icon={<Pencil />} onClick={() => void openEditor(String(inv.nomor))} />
-                        <ExpandButton variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => void openEditor(String(inv.nomor), Number(line.id))} />
-                      </ExpandGroup>
-                    ) : null}
-                  </div>
-                ))}
-                {(() => {
-                  const nilai = detail.lines.filter((line) => String(line.jenis) !== "MASUK").reduce((sum, line) => sum + Number(line.harga_satuan || 0) * Number(line.jumlah || 0), 0);
-                  const diskon = Number(inv.diskon || 0);
-                  // Rincian Sub Total/Diskon hanya ditampilkan kalau hitungannya cocok dengan total nota (retur dll. tampil total saja).
-                  const cocok = nilai - diskon === Number(inv.total);
-                  return (
-                    <div className="mt-3 rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm">
-                      {cocok ? <div className="flex justify-between"><span className="text-slate-600">Sub Total</span><b className="num">{rupiah(nilai)}</b></div> : null}
-                      {cocok && diskon > 0 ? <div className="flex justify-between"><span className="text-slate-600">Diskon</span><b className="num">− {rupiah(diskon)}</b></div> : null}
-                      <div className="mt-1 flex justify-between border-t border-slate-300 pt-1 text-base"><span className="font-bold">Total</span><b className="num font-black">{rupiah(Number(inv.total))}</b></div>
-                    </div>
-                  );
-                })()}
-                <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs">Pembayaran: {String(inv.metode_bayar || "-")} {inv.bank_transfer ? `· ${String(inv.bank_transfer)}` : ""} · Tujuan: {String(inv.tujuan || "-")}</p>
-                {String(inv.source) === "Retur" ? <p className="mt-2 text-xs text-muted">Kalau retur salah, hapus dulu. Stok dan uang kembali, lalu proses ulang dari nota asal.</p> : null}
-                {me.role === "Admin" && (String(inv.source) === "Kasir" || String(inv.source) === "Manual") ? (
-                  <ExpandGroup align="start" className="mt-2 mr-3"><ExpandButton label="Ubah Nota (per barang)" icon={<Pencil />} onClick={() => void openEditor(String(inv.nomor))} /></ExpandGroup>
-                ) : null}
-                {me.role === "Admin" ? (
-                  <ExpandGroup align="start" className="mt-2"><ExpandButton variant="danger" label="Hapus Transaksi" icon={<Trash2 />} onClick={async () => {
+          <DetailNota inv={inv} q={q}
+            lines={detail && String(detail.invoice.nomor).toLowerCase() === open.toLowerCase() ? detail.lines : null}
+            onClose={() => setOpen("")} onCetak={() => cetakNota(inv)}
+            onUbah={admin && (String(inv.source) === "Kasir" || String(inv.source) === "Manual") ? () => void openEditor(String(inv.nomor)) : undefined}
+            onHapus={admin ? async () => {
                     if (!(await confirmDialog(String(inv.source) === "Kasir" ? `Hapus nota ${String(inv.nomor)} beserta retur yang terkait? Stok dan uang laci dikembalikan.` : `Hapus transaksi ${String(inv.nomor)} dan kembalikan stok?`, { title: "Hapus transaksi?", danger: true }))) return;
                     void removeInvoice({ data: { nomor: String(inv.nomor) } }).then(() => { removePersisted(`riwayat:draft:${String(inv.nomor)}`); toast.success(`Nota ${String(inv.nomor)} berhasil dihapus`, { description: "Stok dan kas yang terkait sudah dikembalikan." }); setOpen(""); load(); }).catch((error: Error) => toast.error(error.message));
-                  }} /></ExpandGroup>
-                ) : null}
-              </div>
-            ) : <p className="py-10 text-center text-sm text-muted">Memuat rincian...</p>}
-              </div>
-            </div>
-          </div>
+                  } : undefined} />
         );
       })() : null}
       {sale ? (() => {
