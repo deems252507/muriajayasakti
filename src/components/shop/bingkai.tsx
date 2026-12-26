@@ -14,11 +14,11 @@ export function BingkaiKepala({ judul, ikon, onClose }: { judul: string; ikon?: 
   );
 }
 
-export function BingkaiKaki({ children }: { children: ReactNode }) {
+export function BingkaiKaki({ children, ramping = false }: { children: ReactNode; /** Hiasan dibatasi tingginya, untuk dialog yang lebar. */ ramping?: boolean }) {
   return (
     <div className="shrink-0 bg-white">
       <div className="relative z-10 grid grid-cols-2 gap-2 px-3 pt-2 sm:flex sm:flex-wrap sm:items-center sm:px-4 [&>span]:hidden sm:[&>span]:block [&>button]:justify-center">{children}</div>
-      <img src="/brand/detail-kaki.webp" alt="" className="pointer-events-none mt-1 block w-full sm:-mt-5 [@media(max-height:700px)]:mt-0 [@media(max-height:700px)]:h-3 [@media(max-height:700px)]:object-cover" />
+      <img src="/brand/detail-kaki.webp" alt="" className={`${ramping ? "h-14 object-cover " : ""}pointer-events-none mt-1 block w-full sm:-mt-5 [@media(max-height:700px)]:mt-0 [@media(max-height:700px)]:h-3 [@media(max-height:700px)]:object-cover`} />
     </div>
   );
 }

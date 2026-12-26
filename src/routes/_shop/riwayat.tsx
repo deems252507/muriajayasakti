@@ -528,8 +528,8 @@ function RiwayatPage() {
       })() : null}
       {manual ? (() => {
         return (
-        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
-          <form className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-2 sm:p-4">
+          <form className="flex max-h-[96dvh] lg:h-[96dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
             e.preventDefault();
             if (manual.rows.every((row) => row.removed) && manual.adds.length === 0) return toast.error("Nota tidak boleh kosong. Pakai Hapus Transaksi untuk membatalkan nota.");
             void editManual({
@@ -545,7 +545,8 @@ function RiwayatPage() {
               .catch((error: Error) => toast.error(error.message));
           }}>
             <BingkaiKepala judul={`Ubah ${manual.nomor}${manual.bon ? " (Bon)" : ""}`} onClose={() => tutupEditor("manual")} />
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-5 lg:overflow-hidden lg:p-5">
+            <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             
             <DraftBar className="mt-2" restoredAt={manualD.meta?.at} savedAt={manualD.savedAt} warning={manualD.meta?.stale ? "Nota ini sudah berubah di server sejak draf dibuat. Periksa ulang jumlah dan harga sebelum menyimpan." : undefined} onDiscard={() => void openEditor(manual.nomor, undefined, true)} />
             <p className="mt-1 text-xs text-muted">Hanya nota manual. Uang kasir tidak berubah. Ubah jumlah, harga, atau jenis per barang, hapus barang, ganti barang, atau tambah barang. Stok dan pajak ikut menyesuaikan.{manual.bon ? " Bon hanya untuk barang Keluar." : ""}</p>
@@ -560,10 +561,14 @@ function RiwayatPage() {
             <label className="mt-2 block text-sm">Keterangan
               <input className={`${inputClass} mt-1`} value={manual.keterangan} onChange={(e) => setManual({ ...manual, keterangan: e.target.value })} />
             </label>
-            <ItemEditor rows={manual.rows} adds={manual.adds} onRows={(rows) => setManual({ ...manual, rows })} onAdds={(adds) => setManual({ ...manual, adds })} withJenis withSwap lockKeluar={manual.bon} />
-            <EditorTotal rows={manual.rows} adds={manual.adds} />
+            <div className="hidden lg:block"><EditorTotal rows={manual.rows} adds={manual.adds} /></div>
             </div>
-            <BingkaiKaki>
+            <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+            <ItemEditor lega rows={manual.rows} adds={manual.adds} onRows={(rows) => setManual({ ...manual, rows })} onAdds={(adds) => setManual({ ...manual, adds })} withJenis withSwap lockKeluar={manual.bon} />
+            <div className="lg:hidden"><EditorTotal rows={manual.rows} adds={manual.adds} /></div>
+            </div>
+            </div>
+            <BingkaiKaki ramping>
               <span className="flex-1" />
               <button type="button" className="h-11 rounded-lg border border-line px-3 text-sm font-bold" onClick={() => tutupEditor("manual")}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan</button>

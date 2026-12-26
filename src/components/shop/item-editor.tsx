@@ -234,8 +234,10 @@ export function ItemEditor(props: {
   withSwap?: boolean;
   lockKeluar?: boolean;
   withDiskon?: boolean;
+  /** Tampilan lebar: tulisan lebih besar, tanpa scroll kedua di daftar barang. */
+  lega?: boolean;
 }) {
-  const { rows, adds, onRows, onAdds, withJenis = false, withSwap = false, lockKeluar = false, withDiskon = false } = props;
+  const { rows, adds, onRows, onAdds, withJenis = false, withSwap = false, lockKeluar = false, withDiskon = false, lega = false } = props;
   const [addQ, setAddQ] = useState("");
   const [addHits, setAddHits] = useState<Product[]>([]);
   const paging = useSearchPaging(addQ, addHits, setAddHits);
@@ -285,7 +287,7 @@ export function ItemEditor(props: {
     price.reset();
   }
 
-  const labelCls = "mb-0.5 block text-[10px] font-bold uppercase text-muted";
+  const labelCls = `mb-0.5 block ${lega ? "text-xs" : "text-[10px]"} font-bold uppercase text-muted`;
 
   const qtyInput = (value: number, label: string, onChange: (n: number) => void, disabled = false) => (
     <input disabled={disabled} className={`${inputClass} num text-center`} inputMode="numeric" aria-label={label} value={value || ""} placeholder="1" onFocus={(e) => e.target.select()} onChange={(e) => onChange(digits(e.target.value))} />
@@ -334,9 +336,9 @@ export function ItemEditor(props: {
   ) : null);
 
   /** Kolom kontrol: Jenis | Qty | Satuan | Harga | Hapus */
-  const gridCls = withJenis ? "grid-cols-[5.5rem_4.5rem_5.5rem_1fr_4rem]" : "grid-cols-[4.5rem_5.5rem_1fr_4rem]";
+  const gridCls = lega && withJenis ? "grid-cols-3 max-sm:[&>*:nth-child(4)]:col-span-2 sm:grid-cols-[8rem_6rem_6.5rem_1fr_5.5rem]" : withJenis ? "grid-cols-[5.5rem_4.5rem_5.5rem_1fr_4rem]" : "grid-cols-[4.5rem_5.5rem_1fr_4rem]";
   const heads = (
-    <div className={`grid ${gridCls} gap-2`}>
+    <div className={`grid ${gridCls} gap-2 ${lega ? "max-sm:hidden" : ""}`}>
       {withJenis ? <span className={labelCls}>Jenis</span> : null}
       <span className={`${labelCls} text-center`}>Qty</span>
       <span className={`${labelCls} text-center`}>Satuan</span>
@@ -346,8 +348,8 @@ export function ItemEditor(props: {
   );
 
   return (
-    <div>
-      <ul className={`mt-3 space-y-3 pr-1 ${withDiskon ? "" : "max-h-[46vh] overflow-y-auto"}`}>
+    <div className={lega ? "[&_input]:text-base [&_select]:text-base" : ""}>
+      <ul className={`mt-3 space-y-3 pr-1 ${withDiskon || lega ? "" : "max-h-[46vh] overflow-y-auto"}`}>
         {rows.map((row) => (
           <li key={row.id} className={`rounded-lg border border-line bg-white p-2 ${row.removed ? "opacity-50" : ""}`}>
             <div className={row.removed ? "line-through" : ""}>
@@ -470,7 +472,7 @@ export function ItemEditor(props: {
           <input className={inputClass} placeholder="Atau barang custom (nama barang / jasa)" value={customNama} onChange={(e) => setCustomNama(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
           <input className={inputClass} aria-label="Satuan barang custom" placeholder="Satuan" value={customSatuan} onChange={(e) => setCustomSatuan(e.target.value)} />
         </div>
-        <div className="mt-2 grid grid-cols-[4.5rem_1fr_1fr_auto] gap-2">
+        <div className={`mt-2 grid gap-2 ${lega ? "grid-cols-2 sm:grid-cols-[4.5rem_1fr_1fr_auto]" : "grid-cols-[4.5rem_1fr_1fr_auto]"}`}>
           <input className={`${inputClass} num text-center`} inputMode="numeric" aria-label="Qty barang custom" placeholder="Qty" value={price.qtyText} onFocus={(e) => e.target.select()} onChange={(e) => price.onQty(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
           <input className={`${inputClass} num text-right`} inputMode="numeric" aria-label="Harga satuan barang custom" placeholder="Harga satuan" value={price.hargaValue} onChange={(e) => price.onHarga(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
           <input className={`${inputClass} num text-right`} inputMode="numeric" aria-label="Total harga barang custom" placeholder="Atau total" value={price.totalValue} onChange={(e) => price.onTotal(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
