@@ -9,6 +9,7 @@ import { SupplierFilter } from "@/components/shop/supplier-filter";
 import { toast } from "sonner";
 import { Pencil, Plus, Printer, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
+import { KartuHasil } from "@/components/shop/kartu-hasil";
 import { Field, inputClass, Mark, Panel, PrimaryButton } from "@/components/shop/shell";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { StatusBadge } from "@/components/shop/alokasi-badge";
@@ -863,25 +864,15 @@ function PemasokPage() {
                   />
                   <BarangFilterBar filter={barangFilter} />
                   <p className="mt-2 text-xs text-muted">Tips: panah atas/bawah untuk memilih, Enter untuk menambah. Kursor langsung pindah ke kolom Qty.</p>
-                  <div className="mt-3 max-h-[34vh] overflow-y-auto rounded-lg border border-line bg-white">
+                  <div className="mt-3 max-h-[52vh] overflow-y-auto rounded-lg border-2 border-slate-300 bg-white">
                     {!productQ.trim() && !fAda ? <p className="px-3 py-6 text-center text-sm text-muted">Hasil pencarian muncul di sini. Pilih kategori / merek untuk menyaring.</p> : null}
                     {(productQ.trim() || fAda) && hits.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted">Barang tidak ditemukan.</p> : null}
+                    {hits.length > 0 ? <p className="sticky top-0 z-10 border-b border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">{paging.total || hits.length} barang ditemukan</p> : null}
+                    <div className="grid md:grid-cols-2 xl:grid-cols-3">
                     {hits.map((product, index) => (
-                      <div
-                        key={product.id}
-                        role="button"
-                        tabIndex={-1}
-                        className={`grid cursor-pointer gap-x-4 gap-y-0.5 border-b border-line px-3 py-2.5 text-left sm:grid-cols-[minmax(0,2fr)_minmax(0,1.7fr)_minmax(0,0.9fr)] sm:items-center ${index === activeHit ? "bg-blue-50" : "hover:bg-blue-50"}`}
-                        onMouseEnter={() => setActiveHit(index)}
-                        onClick={() => addProduct(product)}
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold"><Mark text={product.nama} q={productQ} />{product.merek ? <span className="ml-2 inline-block rounded bg-blue-100 px-1.5 py-px align-middle text-[11px] font-bold text-blue-800">{product.merek}</span> : null}{product.kodePajak ? <span className="ml-1 inline-block rounded bg-slate-200 px-1.5 py-px align-middle font-mono text-[11px] font-bold text-slate-800">[{product.kodePajak}]</span> : null}</p>
-                        </div>
-                        <p className="min-w-0 break-words text-xs text-muted">PN: <Mark text={product.partNumber || product.kode || "-"} q={productQ} />{product.partNumbersAlt ? <> · Alt: <Mark text={product.partNumbersAlt} q={productQ} /></> : null}</p>
-                        <p className="text-xs font-semibold sm:text-right">Stok: <span className={product.stok <= 0 ? "text-red-700" : ""}>{product.stok} {product.satuan}</span></p>
-                      </div>
+                      <KartuHasil key={product.id} item={product} q={productQ} aktif={index === activeHit} gulir onHover={() => setActiveHit(index)} onTambah={() => addProduct(product)} />
                     ))}
+                    </div>
                     <MoreHits paging={paging} count={hits.length} />
                   </div>
                 </section>

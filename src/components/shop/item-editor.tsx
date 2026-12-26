@@ -2,6 +2,7 @@ import { SearchInput } from "@/components/shop/search-input";
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { KartuHasil } from "@/components/shop/kartu-hasil";
 import { inputClass, Mark } from "@/components/shop/shell";
 import { searchProducts } from "@/lib/shop/api";
 import { MoreHits, useSearchPaging } from "@/lib/shop/search-paging";
@@ -449,25 +450,13 @@ export function ItemEditor(props: {
         </div>
         <SearchInput onClear={() => { setAddQ(""); }} wrapClassName="mt-2" className={`${inputClass}`} placeholder="Cari nama, part number, merek, atau kategori" value={addQ} onChange={(e) => setAddQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (addHits[0]) addProduct(addHits[0], e.shiftKey && hasDus(infoOf(addHits[0]))); } }} />
         {addQ.trim() ? (
-          <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-line bg-white">
+          <div className="mt-2 max-h-[52vh] overflow-y-auto rounded-lg border-2 border-slate-300 bg-white">
             {addHits.length === 0 ? <p className="px-3 py-3 text-center text-xs text-muted">Barang tidak ditemukan.</p> : null}
-            {addHits.map((hit) => {
-              const dusOk = Boolean(hit.satuanAlt && hit.isiSatuanAlt > 0);
-              return (
-                <div key={hit.id} className="flex items-center gap-2 border-b border-line px-3 py-2 last:border-b-0 hover:bg-blue-50">
-                  <div className="min-w-0 flex-1">
-                    <ProductDetail nama={hit.nama} info={infoOf(hit)} q={addQ} />
-                    <p className="num mt-0.5 text-[11px] text-slate-700">
-                      Stok: {stokText(hit)} · <b className="text-emerald-700">{rupiah(hit.hargaJual || 0)}</b>{dusOk ? <> · {hit.satuanAlt} <b className="text-emerald-700">{hit.hargaJualAlt ? rupiah(hit.hargaJualAlt) : "-"}</b></> : null}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col gap-1">
-                    <button type="button" className="gap-1.5 bg-slate-800 text-white shadow-sm" onClick={() => addProduct(hit, false)}><Plus size={14} aria-hidden />{hit.satuan || "Pcs"}</button>
-                    {dusOk ? <button type="button" className="gap-1.5 border border-blue-600 bg-white text-blue-700" onClick={() => addProduct(hit, true)}><Plus size={14} aria-hidden />{hit.satuanAlt}</button> : null}
-                  </div>
-                </div>
-              );
-            })}
+            <div className="grid md:grid-cols-2 xl:grid-cols-3">
+            {addHits.map((hit, index) => (
+              <KartuHasil key={hit.id} item={hit} q={addQ} aktif={index === 0} onHover={() => {}} pilihDus onTambah={(asDus) => addProduct(hit, asDus)} />
+            ))}
+            </div>
             <MoreHits paging={paging} count={addHits.length} />
           </div>
         ) : null}
