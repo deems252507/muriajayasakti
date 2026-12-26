@@ -121,8 +121,8 @@ export function editorSubtotal(rows: EditorRow[], adds: EditorAdd[]) {
 /** Ringkasan nota di editor: jumlah barang, rincian per barang (qty x harga = subtotal), lalu total. */
 export function EditorTotal({ rows, adds, label = "Total nilai barang keluar", diskon = 0 }: { rows: EditorRow[]; adds: EditorAdd[]; label?: string; diskon?: number }) {
   const all = [
-    ...rows.filter((r) => !r.removed).map((r) => ({ nama: r.nama, satuan: r.satuan, jumlah: Math.max(1, r.jumlah || 1), harga: digits(r.harga), jenis: r.jenis })),
-    ...adds.map((r) => ({ nama: r.nama, satuan: r.satuan, jumlah: Math.max(1, r.jumlah || 1), harga: digits(r.harga), jenis: r.jenis })),
+    ...rows.map((r, i) => ({ r, no: i + 1 })).filter((x) => !x.r.removed).map(({ r, no }) => ({ no, nama: r.nama, satuan: r.satuan, jumlah: Math.max(1, r.jumlah || 1), harga: digits(r.harga), jenis: r.jenis })),
+    ...adds.map((r, i) => ({ no: rows.length + i + 1, nama: r.nama, satuan: r.satuan, jumlah: Math.max(1, r.jumlah || 1), harga: digits(r.harga), jenis: r.jenis })),
   ];
   const keluar = all.filter((r) => r.jenis === "KELUAR");
   const masuk = all.filter((r) => r.jenis === "MASUK");
@@ -141,9 +141,9 @@ export function EditorTotal({ rows, adds, label = "Total nilai barang keluar", d
       </p>
       {keluar.length ? (
         <ul className="mt-1 space-y-0.5 text-xs text-slate-700">
-          {keluar.map((r, i) => (
-            <li key={i} className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 truncate">{i + 1}. {r.nama}</span>
+          {keluar.map((r) => (
+            <li key={r.no} className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 truncate"><b>{r.no}.</b> {r.nama}</span>
               <span className="num shrink-0">{r.jumlah} {r.satuan} × {rupiah(r.harga)} = <b>{rupiah(r.jumlah * r.harga)}</b></span>
             </li>
           ))}
@@ -287,6 +287,9 @@ export function ItemEditor(props: {
     price.reset();
   }
 
+  const nomor = (n: number) => (lega ? <span className="num grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-[#0b2a66] px-1.5 text-sm font-extrabold text-white">{n}</span> : null);
+  const tepi = lega ? "border-2 border-slate-300 p-3" : "border border-line p-2";
+
   const labelCls = `mb-0.5 block ${lega ? "text-xs" : "text-[10px]"} font-bold uppercase text-muted`;
 
   const qtyInput = (value: number, label: string, onChange: (n: number) => void, disabled = false) => (
@@ -350,9 +353,10 @@ export function ItemEditor(props: {
   return (
     <div className={lega ? "[&_input]:text-base [&_select]:text-base" : ""}>
       <ul className={`mt-3 space-y-3 pr-1 ${withDiskon || lega ? "" : "max-h-[46vh] overflow-y-auto"}`}>
-        {rows.map((row) => (
-          <li key={row.id} className={`rounded-lg border border-line bg-white p-2 ${row.removed ? "opacity-50" : ""}`}>
-            <div className={row.removed ? "line-through" : ""}>
+        {rows.map((row, index) => (
+          <li key={row.id} className={`rounded-lg ${tepi} bg-white ${row.removed ? "opacity-50" : ""}`}>
+            <div className={`flex items-start gap-2 ${row.removed ? "line-through" : ""}`}>
+              {nomor(index + 1)}
               <ProductDetail nama={row.nama} info={row.info} q="" />
             </div>
             <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted">
@@ -410,9 +414,9 @@ export function ItemEditor(props: {
             ) : null}
           </li>
         ))}
-        {adds.map((row) => (
-          <li key={row.key} className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
-            <ProductDetail nama={row.nama} info={row.info} q="" />
+        {adds.map((row, index) => (
+          <li key={row.key} className={`rounded-lg ${lega ? "border-2 border-emerald-400 p-3" : "border border-emerald-200 p-2"} bg-emerald-50`}>
+            <div className="flex items-start gap-2">{nomor(rows.length + index + 1)}<ProductDetail nama={row.nama} info={row.info} q="" /></div>
             <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted">
               <span className="rounded-md bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800">Baru</span>
               {row.productId ? (row.info ? `Stok: ${stokText(row.info)}` : row.satuan) : `${row.satuan} · custom`}

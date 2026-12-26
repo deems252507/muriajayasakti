@@ -1,3 +1,4 @@
+import { BingkaiKepala } from "@/components/shop/bingkai";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { FilePlus2, ListPlus, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -138,10 +139,7 @@ function PenjualanPage() {
       </Panel>
       {buat ? (
         <div className="fixed inset-0 z-50 flex flex-col bg-panel">
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4">
-            <h3 className="text-xl font-extrabold">Faktur Penjualan Baru</h3>
-            <button type="button" className="h-11 rounded-lg border border-line bg-white px-4 text-sm font-bold" onClick={() => setBuat(false)}>Tutup</button>
-          </div>
+          <BingkaiKepala judul="Faktur Penjualan Baru" onClose={() => setBuat(false)} />
           <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
             <TransaksiForm me={me} faktur onSaved={(nomor) => { setBuat(false); setSource("Manual"); setStatus(""); setStart(""); setEnd(""); setQ(""); setPage(1); setVersi((v) => v + 1); void cetak(nomor); }} />
           </div>

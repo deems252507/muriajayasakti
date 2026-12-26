@@ -1,3 +1,4 @@
+import { BingkaiKepala } from "@/components/shop/bingkai";
 import { SearchInput } from "@/components/shop/search-input";
 import { AksiDraf, FilterStatus, labelDraf, useDraf } from "@/components/shop/draf";
 import { askDraft, confirmDialog } from "@/lib/confirm";
@@ -96,9 +97,10 @@ function ReturModal({ row, supplier, canEdit, onClose, onDelete }: { row: Suppli
   const tanggal = row.returnedAt ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Makassar", day: "2-digit", month: "long", year: "numeric" }).format(new Date(row.returnedAt)) : "-";
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3" onClick={onClose}>
-      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col rounded-2xl bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <h3 className="text-lg font-extrabold">Retur Pembelian</h3>
+      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <BingkaiKepala judul="Retur Pembelian" onClose={onClose} />
+        <div className="flex shrink-0 items-center justify-end gap-3 border-b border-line px-5 py-2">
+          
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className="h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white" onClick={() => { try { printSupplierReturn(row, supplier); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal mencetak"); } }}>Cetak</button>
             {canEdit ? <button type="button" className="h-10 rounded-lg border border-red-200 px-4 text-sm font-medium text-red-700" onClick={onDelete}>Hapus</button> : null}
@@ -563,14 +565,9 @@ function ReturPemasokPage() {
 
       {open ? (
         <div className="fixed inset-0 z-50 flex bg-ink/40 p-0 sm:p-4">
-          <div className="mx-auto flex h-full w-full max-w-[1200px] flex-col bg-panel shadow-2xl sm:max-h-[96vh] sm:rounded-2xl">
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5 sm:py-4">
-              <div className="min-w-0">
-                <h3 className="text-lg font-extrabold sm:text-xl">Retur Barang ke Pemasok</h3>
-                <p className="text-xs text-muted sm:text-sm">Pilih pemasok, pilih faktur pembeliannya, lalu isi jumlah barang yang diretur. Satu surat retur untuk satu faktur.</p>
-              </div>
-              <button className="h-11 shrink-0 rounded-lg border border-line px-4 text-sm font-medium" onClick={() => void tutupForm()}>Tutup</button>
-            </div>
+          <div className="mx-auto flex h-full w-full max-w-[1200px] flex-col bg-panel shadow-2xl overflow-hidden sm:max-h-[96vh] sm:rounded-2xl">
+            <BingkaiKepala judul="Retur Barang ke Pemasok" onClose={() => void tutupForm()} />
+            <p className="shrink-0 px-4 pt-2 text-xs text-muted sm:px-5 sm:text-sm">Pilih pemasok, pilih faktur pembeliannya, lalu isi jumlah barang yang diretur. Satu surat retur untuk satu faktur.</p>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

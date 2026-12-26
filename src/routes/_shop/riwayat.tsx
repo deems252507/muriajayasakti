@@ -452,7 +452,7 @@ function RiwayatPage() {
       {sale ? (() => {
         return (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
-          <form className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
+          <form className="flex max-h-[96dvh] lg:h-[96dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
             e.preventDefault();
             if (sale.rows.every((row) => row.removed) && sale.adds.length === 0) return toast.error("Nota tidak boleh kosong. Pakai Hapus Transaksi untuk membatalkan nota.");
             void editSale({
@@ -476,7 +476,8 @@ function RiwayatPage() {
             }).catch((error: Error) => toast.error(error.message));
           }}>
             <BingkaiKepala judul={`Perbaiki ${sale.nomor}`} onClose={() => tutupEditor("sale")} />
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-5 lg:overflow-hidden lg:p-5">
+            <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             
             <DraftBar className="mt-2" restoredAt={saleD.meta?.at} savedAt={saleD.savedAt} warning={saleD.meta?.stale ? "Nota ini sudah berubah di server sejak draf dibuat. Periksa ulang jumlah dan harga sebelum menyimpan." : undefined} onDiscard={() => void openEditor(sale.nomor, undefined, true)} />
             <p className="mt-1 text-xs text-muted">Ubah jumlah dan harga per barang, hapus barang, atau tambah barang. Stok, laci, dan pajak ikut menyesuaikan.</p>
@@ -488,7 +489,9 @@ function RiwayatPage() {
               <label htmlFor="riwayat-sale-tujuan">Pelanggan</label>
               <div className="mt-1"><PartnerPicker id="riwayat-sale-tujuan" partners={partners} tipe="Pelanggan" value={sale.tujuan} onChange={(tujuan) => setSale({ ...sale, tujuan })} placeholder="Ketik atau pilih pelanggan" /></div>
             </div>
-            <ItemEditor rows={sale.rows} adds={sale.adds} onRows={(rows) => setSale({ ...sale, rows })} onAdds={(adds) => setSale({ ...sale, adds })} lockKeluar />
+            </div>
+            <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+            <ItemEditor lega rows={sale.rows} adds={sale.adds} onRows={(rows) => setSale({ ...sale, rows })} onAdds={(adds) => setSale({ ...sale, adds })} lockKeluar />
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <label className="text-sm">Diskon
                 <input className={`${inputClass} num mt-1`} value={sale.diskon} onChange={(e) => setSale({ ...sale, diskon: grouped(digits(e.target.value)) })} />
@@ -517,7 +520,8 @@ function RiwayatPage() {
             </div>
             <EditorTotal rows={sale.rows} adds={sale.adds} diskon={digits(sale.diskon)} label="Total" />
             </div>
-            <BingkaiKaki>
+            </div>
+            <BingkaiKaki ramping>
               <span className="flex-1" />
               <button type="button" className="h-11 rounded-lg border border-line px-3 text-sm font-bold" onClick={() => tutupEditor("sale")}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan & Cetak</button>

@@ -1,3 +1,4 @@
+import { BingkaiKaki, BingkaiKepala } from "@/components/shop/bingkai";
 import { confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -459,8 +460,13 @@ function KasPage() {
       </Panel>
       {arsip ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
-          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-panel p-4">
-            <h3 className="font-extrabold">Detail Arsip Shift</h3>
+          <div className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel">
+            <BingkaiKepala judul="Detail Arsip Shift" onClose={() => setArsip(null)} />
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="rounded-xl bg-[#0b2a66] px-4 py-3 text-white">
+              <p className="text-sm">Kas akhir</p>
+              <p className="num text-3xl font-black">{rupiah(ledger?.shift?.id === arsip.id ? drawer : arsip.kasAkhir ?? 0)}</p>
+            </div>
             <p className="mt-1 text-sm">{arsip.shift} · {arsip.cashierName}</p>
             <p className="text-xs text-muted">Mulai {when(arsip.start)} · Selesai {when(arsip.end)} · {arsip.status}</p>
             <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -469,7 +475,6 @@ function KasPage() {
               <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4">Mulai<b className="mt-1 block text-xs">{when(arsip.start)}</b></div>
               <div className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4">Selesai<b className="mt-1 block text-xs">{when(arsip.end)}</b></div>
               <div className="rounded-2xl border border-slate-200/70 bg-blue-50 p-4">Kas awal<b className="mt-1 block">{rupiah(arsip.kasAwal)}</b></div>
-              <div className="rounded-2xl border border-slate-200/70 bg-emerald-50 p-4">Kas akhir<b className="mt-1 block">{rupiah(ledger?.shift?.id === arsip.id ? drawer : arsip.kasAkhir ?? 0)}</b></div>
             </div>
             <div className="mt-3 rounded-xl border border-line p-3 text-sm">
               <p className="font-bold">Ringkasan Keuangan Shift</p>
@@ -483,13 +488,15 @@ function KasPage() {
               ) : <p className="mt-2 text-xs text-muted">Memuat rincian...</p>}
               <p className="mt-2 text-[11px] text-muted">{invoices.length} nota · {moves.length} arus kas · {returs.length} retur</p>
             </div>
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
+            </div>
+            <BingkaiKaki ramping>
+              <span className="flex-1" />
               <button className="h-11 rounded-lg border border-line px-3 text-sm" onClick={() => setArsip(null)}>Tutup</button>
               <ExpandGroup align="end">
                 <ExpandButton variant="danger" size="md" icon={<Trash2 />} label="Hapus" onClick={() => hapusArsip(arsip)} />
                 <ExpandButton size="md" icon={<Printer />} label="Cetak Shift" onClick={() => void cetakShift(arsip.id).catch((err: Error) => toast.error(err.message))} />
               </ExpandGroup>
-            </div>
+            </BingkaiKaki>
           </div>
         </div>
       ) : null}

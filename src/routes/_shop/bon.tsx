@@ -1,3 +1,4 @@
+import { BingkaiKaki, BingkaiKepala } from "@/components/shop/bingkai";
 import { SearchInput } from "@/components/shop/search-input";
 import { askDraft, confirmDialog } from "@/lib/confirm";
 import { createFileRoute } from "@tanstack/react-router";
@@ -270,7 +271,7 @@ function BonPage() {
         const total = Math.max(0, subtotal - (edit.manual ? 0 : digits(edit.diskon)));
         return (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
-          <form className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-panel p-4" onSubmit={(event) => {
+          <form className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(event) => {
             event.preventDefault();
             if (edit.rows.every((row) => row.removed) && edit.adds.length === 0) return toast.error("Bon tidak boleh kosong. Pakai tombol Hapus di daftar bon untuk membatalkan bon.");
             const { lines, add } = editorPayload(edit.rows, edit.adds);
@@ -279,7 +280,8 @@ function BonPage() {
               : editSale({ data: { nomor: edit.nomor, tanggal: fromDateTimeInput(edit.tanggal), tujuan: edit.tujuan, diskon: digits(edit.diskon), lines, add } });
             void save.then(() => { toast.success(`Bon ${edit.nomor} berhasil diubah`, { description: "Cetak ulang nota untuk kertas yang baru." }); editD.done(); setEditing(""); load(); }).catch((error: Error) => toast.error(error.message));
           }}>
-            <h3 className="font-semibold">Edit Bon {edit.nomor}</h3>
+            <BingkaiKepala judul={`Edit Bon ${edit.nomor}`} onClose={() => void closeEdit()} />
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <DraftBar className="mt-2" restoredAt={editD.meta?.at} savedAt={editD.savedAt} warning={editD.meta?.stale ? "Bon ini sudah berubah di server sejak draf dibuat. Periksa ulang jumlah dan harga sebelum menyimpan." : undefined} onDiscard={() => void bukaEdit(edit.nomor, true)} />
             <p className="mt-1 text-xs text-muted">Ubah nama pelanggan, jumlah, satuan, harga{edit.manual ? "" : ", diskon"}, hapus barang, {edit.manual ? "ganti barang, " : ""}atau tambah barang. Stok dan piutang ikut berubah. Setelah simpan, cetak bon lagi.</p>
             <label className="mt-3 block text-sm">Tanggal & jam bon
@@ -289,17 +291,19 @@ function BonPage() {
               <label htmlFor="bon-tujuan">Nama pelanggan</label>
               <div className="mt-1"><PartnerPicker id="bon-tujuan" partners={partners} tipe="Pelanggan" value={edit.tujuan} onChange={(tujuan) => setEdit({ ...edit, tujuan })} placeholder="Ketik atau pilih pelanggan" /></div>
             </div>
-            <ItemEditor rows={edit.rows} adds={edit.adds} onRows={(rows) => setEdit({ ...edit, rows })} onAdds={(adds) => setEdit({ ...edit, adds })} withSwap={edit.manual} lockKeluar />
+            <ItemEditor lega rows={edit.rows} adds={edit.adds} onRows={(rows) => setEdit({ ...edit, rows })} onAdds={(adds) => setEdit({ ...edit, adds })} withSwap={edit.manual} lockKeluar />
             {edit.manual ? null : (
               <label className="mt-3 block text-sm">Diskon
                 <input className={`${inputClass} num mt-1`} value={edit.diskon} onChange={(e) => setEdit({ ...edit, diskon: grouped(digits(e.target.value)) })} />
               </label>
             )}
-            <p className="num mt-3 text-right text-sm font-bold">Total: {rupiah(total)}</p>
-            <div className="mt-4 flex justify-end gap-2">
+            <p className="num mt-3 rounded-xl bg-[#0b2a66] px-4 py-3 text-right text-lg font-extrabold text-white">Total: {rupiah(total)}</p>
+            </div>
+            <BingkaiKaki ramping>
+              <span className="flex-1" />
               <button type="button" className="h-11 px-3" onClick={() => void closeEdit()}>Batal</button>
               <PrimaryButton type="submit">Simpan</PrimaryButton>
-            </div>
+            </BingkaiKaki>
           </form>
         </div>
         );

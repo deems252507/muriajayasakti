@@ -1,3 +1,4 @@
+import { BingkaiKaki, BingkaiKepala } from "@/components/shop/bingkai";
 import { PembayaranFaktur } from "@/components/shop/pembayaran-faktur";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -109,9 +110,7 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-panel">
-      <div className="shrink-0 border-b border-line px-5 py-4">
-        <h3 className="text-xl font-extrabold">{baru ? "Jadikan Faktur" : "Ubah Faktur"} {nomor}</h3>
-      </div>
+      <BingkaiKepala judul={`${baru ? "Jadikan Faktur" : "Ubah Faktur"} ${nomor}`} onClose={onClose} />
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
         {!form ? <p className="py-6 text-center text-sm text-muted">Memuat...</p> : (
           <>
@@ -119,7 +118,7 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
               <label htmlFor="faktur-tujuan">Pelanggan (wajib)</label>
               <div className="mt-1"><PartnerPicker id="faktur-tujuan" partners={partners} tipe="Pelanggan" value={form.tujuan} onChange={(tujuan) => setForm({ ...form, tujuan })} /></div>
             </div>
-            <ItemEditor rows={form.rows} adds={form.adds} onRows={(rows) => setForm({ ...form, rows })} onAdds={(adds) => setForm({ ...form, adds })} withSwap lockKeluar withDiskon />
+            <ItemEditor lega rows={form.rows} adds={form.adds} onRows={(rows) => setForm({ ...form, rows })} onAdds={(adds) => setForm({ ...form, adds })} withSwap lockKeluar withDiskon />
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="text-sm">Diskon nota (Rp)
                 <input className={`${inputClass} num mt-1`} inputMode="numeric" value={form.diskon ? grouped(form.diskon) : ""} placeholder="0" onChange={(e) => setForm({ ...form, diskon: digits(e.target.value) })} />
@@ -144,10 +143,11 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
           </>
         )}
       </div>
-      <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
+      <BingkaiKaki ramping>
+          <span className="flex-1" />
           <button type="button" className="h-11 px-3" onClick={onClose}>Batal</button>
           <PrimaryButton disabled={!form || form.dikunci || busy} onClick={() => void simpan()}>{busy ? "Menyimpan..." : "Simpan"}</PrimaryButton>
-      </div>
+      </BingkaiKaki>
     </div>
   );
 }
