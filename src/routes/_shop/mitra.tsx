@@ -6,7 +6,8 @@ import { usePersistedState } from "@/lib/persist";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ExpandButton, ExpandGroup } from "@/components/ui/button-7";
-import { Field, inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
+import { BingkaiKaki, BingkaiKepala } from "@/components/shop/bingkai";
+import { inputClass, Panel, PrimaryButton } from "@/components/shop/shell";
 import { CommentButton, useCommentFinder, useComments } from "@/components/shop/comment-ui";
 import { deletePartner, listPartners, savePartner } from "@/lib/shop/api";
 import { PageBar, usePaged } from "@/components/shop/page-bar";
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/_shop/mitra")({
 });
 
 type Tipe = "Pelanggan" | "Supplier";
-const emptyForm = (tipe: Tipe) => ({ id: null as number | null, nama: "", tipe: tipe as string, telp: "", alamat: "" });
+const emptyForm = (tipe: Tipe) => ({ id: null as number | null, nama: "", tipe: tipe as string, telp: "", alamat: "", npwp: "", namaNpwp: "", alamatNpwp: "" });
 
 function MitraPage() {
   const me = Route.useRouteContext().me;
@@ -34,7 +35,7 @@ function MitraPage() {
   const [open, setOpen] = usePersistedState("mitra:form:open", false);
   // Draf: form yang ditutup tanpa Simpan tetap diingat; tombol Tambah/Edit tidak menimpanya diam-diam.
   const [baseJson, setBaseJson] = usePersistedState("mitra:form:base", JSON.stringify(emptyForm("Pelanggan")));
-  const hasDraft = JSON.stringify(form) !== baseJson && !!(form.nama.trim() || form.telp.trim() || form.alamat.trim());
+  const hasDraft = JSON.stringify(form) !== baseJson && !!(form.nama.trim() || form.telp.trim() || form.alamat.trim() || (form.npwp ?? "").trim() || (form.namaNpwp ?? "").trim() || (form.alamatNpwp ?? "").trim());
   const perubahan = (() => {
     let base: typeof form | null = null;
     try { base = JSON.parse(baseJson) as typeof form; } catch { /* abaikan */ }
@@ -157,12 +158,12 @@ function MitraPage() {
                 <tr key={row.id} {...comments.row(row.id, `${row.tipe}: ${row.nama}`)} className="border-t border-line hover:bg-slate-50">
                   <td className="px-3 py-2 text-muted">{paged.offset + index + 1}</td>
                   <td className="px-2 py-2 font-medium">{row.nama}</td>
-                  <td className="px-2 py-2">{row.telp || "-"}</td>
-                  <td className="px-2 py-2">{row.alamat || "-"}</td>
+                  <td className="px-2 py-2">{row.telp || <span className="text-xs font-semibold text-amber-700">belum diisi</span>}</td>
+                  <td className="px-2 py-2">{row.alamat || <span className="text-xs font-semibold text-amber-700">belum diisi</span>}</td>
                   {isAdmin ? (
                     <td className="px-2 py-2 text-right whitespace-nowrap">
                       <span className="mr-2 inline-block align-middle"><CommentButton kind="mitra" refId={row.id} label={`${row.tipe}: ${row.nama}`} mark={comments.marks[String(row.id)]} size="h-9 w-9" /></span>
-                      <ExpandGroup align="end"><ExpandButton label="Edit" icon={<Pencil />} onClick={() => void openForm(row)} /><ExpandButton variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => remove(row)} /></ExpandGroup>
+                      <ExpandGroup align="end"><ExpandButton label="Edit" icon={<Pencil />} onClick={() => void openForm({ ...row, npwp: row.npwp ?? "", namaNpwp: row.namaNpwp ?? "", alamatNpwp: row.alamatNpwp ?? "" })} /><ExpandButton variant="danger" label="Hapus" icon={<Trash2 />} onClick={() => remove(row)} /></ExpandGroup>
                     </td>
                   ) : null}
                 </tr>
@@ -181,26 +182,53 @@ function MitraPage() {
       </Panel>
 
       {open && isAdmin ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
-          <form className="w-full max-w-md space-y-3 rounded-2xl bg-panel p-4" onSubmit={(e) => {
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-3">
+          <form className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl" onSubmit={(e) => {
             e.preventDefault();
             if (!form.nama.trim()) return toast.error("Nama wajib diisi.");
             void savePartner({ data: form }).then(() => { toast.success(form.id ? `${form.tipe} berhasil diubah` : `${form.tipe} berhasil ditambahkan`, { description: form.nama }); setOpen(false); setForm(emptyForm(form.tipe as Tipe)); setTab(form.tipe as Tipe); load(); }).catch((err: Error) => toast.error(err.message));
           }}>
-            <h3 className="font-semibold">{form.id ? `Ubah ${form.tipe}` : `Tambah ${form.tipe}`}</h3>
-            <Field label="Nama"><input className={inputClass} autoFocus value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} /></Field>
-            <Field label="Tipe">
-              <select className={inputClass} value={form.tipe} onChange={(e) => setForm({ ...form, tipe: e.target.value })}>
-                <option>Pelanggan</option>
-                <option>Supplier</option>
-              </select>
-            </Field>
-            <Field label="No. HP"><input className={inputClass} value={form.telp} onChange={(e) => setForm({ ...form, telp: e.target.value })} /></Field>
-            <Field label="Alamat"><input className={inputClass} value={form.alamat} onChange={(e) => setForm({ ...form, alamat: e.target.value })} /></Field>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="h-11 px-3" onClick={() => void closeForm()}>Batal</button>
-              <PrimaryButton type="submit">Simpan</PrimaryButton>
+            <BingkaiKepala judul={form.id ? `Ubah ${form.tipe}` : `Tambah ${form.tipe}`} onClose={() => void closeForm()} />
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipe">
+                {(["Pelanggan", "Supplier"] as const).map((t) => (
+                  <button key={t} type="button" aria-pressed={form.tipe === t} onClick={() => setForm({ ...form, tipe: t })} className={`h-11 rounded-lg border-2 text-sm font-bold ${form.tipe === t ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-700"}`}>{t}</button>
+                ))}
+              </div>
+              <fieldset className="rounded-xl border border-slate-300 p-3">
+                <legend className="px-1 text-sm font-extrabold text-[#0b2a66]">Data utama</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm font-bold text-slate-800">Nama <span className="text-red-600">*</span>
+                    <input className={`${inputClass} mt-1 h-12 text-base font-normal`} placeholder="Contoh: HJ. Hendro" autoFocus value={form.nama ?? ""} onChange={(e) => setForm({ ...form, nama: e.target.value })} />
+                  </label>
+                  <label className="block text-sm font-bold text-slate-800">No. HP
+                    <input className={`${inputClass} mt-1 h-12 text-base font-normal`} placeholder="Contoh: 0812 3456 7890" inputMode="tel" value={form.telp ?? ""} onChange={(e) => setForm({ ...form, telp: e.target.value })} />
+                  </label>
+                  <label className="block text-sm font-bold text-slate-800 sm:col-span-2">Alamat
+                    <input className={`${inputClass} mt-1 h-12 text-base font-normal`} placeholder="Jalan, kelurahan, kota" value={form.alamat ?? ""} onChange={(e) => setForm({ ...form, alamat: e.target.value })} />
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset className="rounded-xl border border-slate-300 p-3">
+                <legend className="px-1 text-sm font-extrabold text-[#0b2a66]">Data pajak <span className="font-normal text-slate-600">(boleh dikosongkan)</span></legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm font-bold text-slate-800">NPWP / NIK
+                    <input className={`${inputClass} mt-1 h-12 text-base font-normal`} placeholder="16 digit" inputMode="numeric" value={form.npwp ?? ""} onChange={(e) => setForm({ ...form, npwp: e.target.value })} />
+                  </label>
+                  <label className="block text-sm font-bold text-slate-800">Nama sesuai NPWP
+                    <input className={`${inputClass} mt-1 h-12 text-base font-normal`} placeholder="Nama di kartu NPWP" value={form.namaNpwp ?? ""} onChange={(e) => setForm({ ...form, namaNpwp: e.target.value })} />
+                  </label>
+                  <label className="block text-sm font-bold text-slate-800 sm:col-span-2">Alamat sesuai NPWP
+                    <input className={`${inputClass} mt-1 h-12 text-base font-normal`} placeholder="Alamat di kartu NPWP" value={form.alamatNpwp ?? ""} onChange={(e) => setForm({ ...form, alamatNpwp: e.target.value })} />
+                  </label>
+                </div>
+              </fieldset>
             </div>
+            <BingkaiKaki ramping>
+              <span className="flex-1" />
+              <button type="button" className="inline-flex h-11 items-center rounded-lg border border-blue-200 bg-blue-100 px-5 text-sm font-bold text-[#0b2a66]" onClick={() => void closeForm()}>Batal</button>
+              <PrimaryButton type="submit">Simpan</PrimaryButton>
+            </BingkaiKaki>
           </form>
         </div>
       ) : null}

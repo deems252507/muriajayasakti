@@ -1,3 +1,4 @@
+import { InfoPembeli } from "@/components/shop/info-pembeli";
 import { BingkaiKaki, BingkaiKepala } from "@/components/shop/bingkai";
 import { PembayaranFaktur } from "@/components/shop/pembayaran-faktur";
 import { useEffect, useState } from "react";
@@ -53,12 +54,14 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
   const [form, setForm] = useState<Form | null>(null);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [busy, setBusy] = useState(false);
+  const [tersimpan, setTersimpan] = useState<unknown>(null);
 
   useEffect(() => {
     void listPartners().then(setPartners).catch(() => setPartners([]));
     void getInvoice({ data: { nomor } }).then((res) => {
       if (!res) return toast.error("Nota tidak ditemukan");
       const inv = res.invoice as Nota;
+      setTersimpan(inv.pembeli);
       const tujuan = String(inv.tujuan ?? "");
       setForm({
         tujuan: tujuan.toLowerCase() === "umum" ? "" : tujuan,
@@ -117,6 +120,7 @@ export function FakturEditor({ nomor, baru, onClose, onSaved }: { nomor: string;
             <div className="mt-3 text-sm">
               <label htmlFor="faktur-tujuan">Pelanggan (wajib)</label>
               <div className="mt-1"><PartnerPicker id="faktur-tujuan" partners={partners} tipe="Pelanggan" value={form.tujuan} onChange={(tujuan) => setForm({ ...form, tujuan })} /></div>
+              <InfoPembeli partners={partners} nama={form.tujuan} tersimpan={tersimpan} />
             </div>
             <ItemEditor lega rows={form.rows} adds={form.adds} onRows={(rows) => setForm({ ...form, rows })} onAdds={(adds) => setForm({ ...form, adds })} withSwap lockKeluar withDiskon />
             <div className="mt-3 grid gap-3 sm:grid-cols-2">

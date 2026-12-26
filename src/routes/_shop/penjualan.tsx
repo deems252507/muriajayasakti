@@ -12,6 +12,7 @@ import { SearchInput } from "@/components/shop/search-input";
 import { inputClass, Panel } from "@/components/shop/shell";
 import { AmbilTransaksi, FakturEditor } from "@/components/shop/faktur-editor";
 import { TransaksiForm } from "./manual";
+import { gabungPembeli } from "@/lib/shop/pembeli";
 import { getInvoice, listInvoices, listPartners, rekeningFaktur, hapusFaktur } from "@/lib/shop/api";
 import { rupiah, when } from "@/lib/shop/format";
 import { lihatDulu, printSalesInvoice, printSuratJalan } from "@/lib/shop/print";
@@ -55,10 +56,17 @@ function PenjualanPage() {
     if (me.role === "Admin") void rekeningFaktur().then(setBanks).catch(() => toast.error("Data rekening gagal dimuat"));
   }, [me.role]);
 
+  // Data pelanggan hanya pelengkap: kalau gagal diambil, cetakan tetap keluar.
+  async function pembeliNota(invoice: Nota) {
+    const nama = String(invoice.tujuan || "").trim().toLowerCase();
+    const partners = await listPartners().catch(() => []);
+    return gabungPembeli(invoice.pembeli, partners.find((p) => p.tipe === "Pelanggan" && p.nama.trim().toLowerCase() === nama));
+  }
+
   async function suratJalan(nomor: string) {
     try {
       const res = await getInvoice({ data: { nomor } });
-      if (res) printSuratJalan(res.invoice as Nota, res.lines as Nota[]);
+      if (res) printSuratJalan(res.invoice as Nota, res.lines as Nota[], await pembeliNota(res.invoice as Nota));
     } catch (error) {
       toast.error((error as Error).message);
     }
@@ -84,10 +92,7 @@ function PenjualanPage() {
       const res = await getInvoice({ data: { nomor } });
       if (!res) return toast.error("Nota tidak ditemukan");
       const invoice = res.invoice as Nota;
-      const nama = String(invoice.tujuan || "").trim().toLowerCase();
-      // Alamat pelanggan hanya pelengkap: kalau gagal diambil, faktur tetap dicetak.
-      const partners = await listPartners().catch(() => []);
-      const buyer = partners.find((p) => p.tipe === "Pelanggan" && p.nama.trim().toLowerCase() === nama);
+      const buyer = await pembeliNota(invoice);
       // Diambil ulang saat mencetak supaya rekening tidak tertinggal kalau daftar di layar belum termuat.
       const daftar = await rekeningFaktur();
       const bank = bankId === "0" ? undefined : (daftar.find((b) => String(b.id) === bankId) ?? daftar[0]);

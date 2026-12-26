@@ -1,3 +1,4 @@
+import { InfoPembeli } from "@/components/shop/info-pembeli";
 import { confirmDialog } from "@/lib/confirm";
 import { PembayaranFaktur } from "@/components/shop/pembayaran-faktur";
 import { SearchInput } from "@/components/shop/search-input";
@@ -284,6 +285,7 @@ export function TransaksiForm({ me, faktur = false, onSaved }: { me: { role: str
             <div className="mt-1">
               <PartnerPicker id="manual-tujuan" partners={partners} value={tujuan} onChange={setTujuan} first={jenis === "KELUAR" ? "Pelanggan" : "Supplier"} placeholder={faktur ? "Pilih dari daftar atau ketik nama pelanggan" : "Opsional — pilih dari daftar atau ketik sendiri"} />
             </div>
+              {faktur ? <InfoPembeli partners={partners} nama={tujuan} /> : null}
           </div>
           <label className="text-sm text-slate-600">Keterangan<input className={`${inputClass} mt-1 h-12`} placeholder="Opsional" value={ket} onChange={(e) => setKet(e.target.value)} /></label>
         </div>

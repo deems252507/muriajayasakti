@@ -57,6 +57,9 @@ export type Partner = {
   tipe: "Pelanggan" | "Supplier";
   telp: string;
   alamat: string;
+  npwp?: string;
+  namaNpwp?: string;
+  alamatNpwp?: string;
 };
 
 export type Shift = {

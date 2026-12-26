@@ -154,7 +154,7 @@ export const listPartners = createServerFn({ method: "GET" })
   });
 
 export const savePartner = createServerFn({ method: "POST" })
-  .validator((input: { id?: number | null; nama: string; tipe: string; telp: string; alamat: string }) => input)
+  .validator((input: { id?: number | null; nama: string; tipe: string; telp: string; alamat: string; npwp?: string; namaNpwp?: string; alamatNpwp?: string }) => input)
   .handler(async ({ data }) => {
     const { savePartner: run } = await import("./logic.server");
     return run(data);

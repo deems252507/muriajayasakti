@@ -1497,7 +1497,7 @@ export async function listPartners() {
   await requireStaff();
   const db = await sql();
   const rows = await db.query<Partner>(
-    `select id, nama, tipe, telp, alamat from partners order by nama`,
+    `select id, nama, tipe, telp, alamat, coalesce(npwp, '') as npwp, coalesce(nama_npwp, '') as "namaNpwp", coalesce(alamat_npwp, '') as "alamatNpwp" from partners order by nama`,
   );
   return rows.map((row) => ({
     id: Number(row.id),
@@ -1505,6 +1505,9 @@ export async function listPartners() {
     tipe: row.tipe,
     telp: row.telp,
     alamat: row.alamat,
+    npwp: row.npwp,
+    namaNpwp: row.namaNpwp,
+    alamatNpwp: row.alamatNpwp,
   }));
 }
 
@@ -1519,19 +1522,25 @@ export async function savePartner(data: any) {
     const db = await sql();
     const [lama] = data.id ? await db.query<Record<string, unknown>>(`select * from partners where id=$1`, [data.id]) : [];
     if (data.id) {
-      await db.query(`update partners set nama=$2, tipe=$3, telp=$4, alamat=$5 where id=$1`, [
+      await db.query(`update partners set nama=$2, tipe=$3, telp=$4, alamat=$5, npwp=coalesce($6, npwp), nama_npwp=coalesce($7, nama_npwp), alamat_npwp=coalesce($8, alamat_npwp) where id=$1`, [
         data.id,
         data.nama.trim(),
         tipe,
         data.telp ?? "",
         data.alamat ?? "",
+        data.npwp ?? null,
+        data.namaNpwp ?? null,
+        data.alamatNpwp ?? null,
       ]);
     } else {
-      await db.query(`insert into partners (nama, tipe, telp, alamat) values ($1,$2,$3,$4)`, [
+      await db.query(`insert into partners (nama, tipe, telp, alamat, npwp, nama_npwp, alamat_npwp) values ($1,$2,$3,$4,$5,$6,$7)`, [
         data.nama.trim(),
         tipe,
         data.telp ?? "",
         data.alamat ?? "",
+        data.npwp ?? "",
+        data.namaNpwp ?? "",
+        data.alamatNpwp ?? "",
       ]);
     }
     const changes: string[] = [];
@@ -1540,6 +1549,9 @@ export async function savePartner(data: any) {
       catatUbah(changes, "jenis", lama.tipe, tipe);
       catatUbah(changes, "telepon", lama.telp, data.telp);
       catatUbah(changes, "alamat", lama.alamat, data.alamat);
+      catatUbah(changes, "NPWP/NIK", lama.npwp ?? "", data.npwp ?? "");
+      catatUbah(changes, "nama NPWP", lama.nama_npwp ?? "", data.namaNpwp ?? "");
+      catatUbah(changes, "alamat NPWP", lama.alamat_npwp ?? "", data.alamatNpwp ?? "");
     }
     await audit(me, `${data.id ? "Ubah" : "Tambah"} ${tipe.toLowerCase()} ${data.nama.trim()}${rinci(changes)}`);
     return { ok: true };

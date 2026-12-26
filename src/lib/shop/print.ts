@@ -1518,7 +1518,7 @@ function terbilang(n: number): string {
 }
 
 /** Faktur Penjualan A4 untuk pelanggan: barang keluar dari satu nota Kasir / Transaksi Manual. */
-export function printSalesInvoice(invoice: Record<string, unknown>, lines: Array<Record<string, unknown>>, buyer?: { alamat?: string; telp?: string }, bank?: { nama: string; rekening: string; atas_nama: string }) {
+export function printSalesInvoice(invoice: Record<string, unknown>, lines: Array<Record<string, unknown>>, buyer?: { alamat?: string; telp?: string; npwp?: string; namaNpwp?: string; alamatNpwp?: string }, bank?: { nama: string; rekening: string; atas_nama: string }) {
   const keluar = lines.filter((line) => line.jenis !== "MASUK");
   if (!keluar.length) throw new Error("Nota ini tidak punya barang keluar, jadi tidak ada faktur penjualan.");
   const nomor = String(invoice.nomor || "");
@@ -1542,7 +1542,7 @@ export function printSalesInvoice(invoice: Record<string, unknown>, lines: Array
     `${GAYA_FAKTUR}
     <div class="judul-f"><div><h2>Faktur Penjualan</h2><i>Sales Invoice</i></div><dl><div><dt>No. Faktur</dt><dd>${esc(nomor)}</dd></div><div><dt>Tanggal</dt><dd>${esc(tanggal)}</dd></div></dl></div>
     <div class="cards">
-      <div class="card"><span class="kepala">Kepada (Pelanggan)</span><b class="big">${esc(invoice.tujuan || "Umum")}</b>${buyer?.alamat ? `<p>${esc(buyer.alamat)}</p>` : ""}${buyer?.telp ? `<p>Telp: ${esc(buyer.telp)}</p>` : ""}</div>
+      <div class="card"><span class="kepala">Kepada (Pelanggan)</span><b class="big">${esc(invoice.tujuan || "Umum")}</b>${buyer?.alamat ? `<p>${esc(buyer.alamat)}</p>` : ""}${buyer?.telp ? `<p>Telp: ${esc(buyer.telp)}</p>` : ""}${buyer?.npwp ? `<p>NPWP/NIK: ${esc(buyer.npwp)}</p>` : ""}${buyer?.namaNpwp ? `<p>Nama NPWP: ${esc(buyer.namaNpwp)}</p>` : ""}${buyer?.alamatNpwp ? `<p>Alamat NPWP: ${esc(buyer.alamatNpwp)}</p>` : ""}</div>
       <div class="card meta">
         <div><span>Status</span><b>${status}</b></div>
         <div><span>Petugas</span><b>${esc(invoice.kasir || "-")}</b></div>
@@ -1588,9 +1588,9 @@ function cetakLampiran(judul: string, nomor: string, pelanggan: string, catatan:
   );
 }
 
-export function printSuratJalan(invoice: Record<string, unknown>, lines: Array<Record<string, unknown>>) {
+export function printSuratJalan(invoice: Record<string, unknown>, lines: Array<Record<string, unknown>>, buyer?: { alamat?: string; telp?: string }) {
   const items = lines.filter((l) => l.jenis !== "MASUK").map((l) => ({ nama: String(l.custom_item || l.product_nama || "Barang"), qty: Number(l.jumlah), satuan: String(l.satuan || ""), pn: String(l.product_part || l.part_number || "") }));
-  cetakLampiran("Surat Jalan", String(invoice.nomor), String(invoice.tujuan || "-"), "", items, "Diterima oleh,", "Pengirim,", invoice.tanggal ? String(invoice.tanggal) : new Date(), [String(invoice.ttd_penerima || ""), String(invoice.ttd_hormat || "")]);
+  cetakLampiran("Surat Jalan", String(invoice.nomor), String(invoice.tujuan || "-"), [buyer?.alamat ? `Alamat: ${buyer.alamat}` : "", buyer?.telp ? `Telp: ${buyer.telp}` : ""].filter(Boolean).join(" · "), items, "Diterima oleh,", "Pengirim,", invoice.tanggal ? String(invoice.tanggal) : new Date(), [String(invoice.ttd_penerima || ""), String(invoice.ttd_hormat || "")]);
 }
 
 export function printReturFaktur(nomor: string, pelanggan: string, alasan: string, items: Array<{ nama: string; qty: number; satuan: string; harga: number }>, tanggal?: string) {
