@@ -1,4 +1,5 @@
 import { SearchInput } from "@/components/shop/search-input";
+import { BingkaiKaki, BingkaiKepala } from "@/components/shop/bingkai";
 import { DetailNota } from "@/components/shop/detail-nota";
 import { DrafRiwayat } from "@/components/shop/draf-riwayat";
 import { NumberPager } from "@/components/shop/page-ui";
@@ -451,7 +452,7 @@ function RiwayatPage() {
       {sale ? (() => {
         return (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
-          <form className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-panel p-4" onSubmit={(e) => {
+          <form className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
             e.preventDefault();
             if (sale.rows.every((row) => row.removed) && sale.adds.length === 0) return toast.error("Nota tidak boleh kosong. Pakai Hapus Transaksi untuk membatalkan nota.");
             void editSale({
@@ -474,7 +475,9 @@ function RiwayatPage() {
               load();
             }).catch((error: Error) => toast.error(error.message));
           }}>
-            <h3 className="font-semibold">Perbaiki {sale.nomor}</h3>
+            <BingkaiKepala judul={`Perbaiki ${sale.nomor}`} onClose={() => tutupEditor("sale")} />
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            
             <DraftBar className="mt-2" restoredAt={saleD.meta?.at} savedAt={saleD.savedAt} warning={saleD.meta?.stale ? "Nota ini sudah berubah di server sejak draf dibuat. Periksa ulang jumlah dan harga sebelum menyimpan." : undefined} onDiscard={() => void openEditor(sale.nomor, undefined, true)} />
             <p className="mt-1 text-xs text-muted">Ubah jumlah dan harga per barang, hapus barang, atau tambah barang. Stok, laci, dan pajak ikut menyesuaikan.</p>
             <label className="mt-3 block text-sm">Tanggal & jam nota
@@ -513,10 +516,12 @@ function RiwayatPage() {
               ) : null}
             </div>
             <EditorTotal rows={sale.rows} adds={sale.adds} diskon={digits(sale.diskon)} label="Total" />
-            <div className="mt-4 flex justify-end gap-2">
+            </div>
+            <BingkaiKaki>
+              <span className="flex-1" />
               <button type="button" className="h-11 px-3" onClick={() => tutupEditor("sale")}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan & Cetak</button>
-            </div>
+            </BingkaiKaki>
           </form>
         </div>
         );
@@ -524,7 +529,7 @@ function RiwayatPage() {
       {manual ? (() => {
         return (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4">
-          <form className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-panel p-4" onSubmit={(e) => {
+          <form className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-panel" onSubmit={(e) => {
             e.preventDefault();
             if (manual.rows.every((row) => row.removed) && manual.adds.length === 0) return toast.error("Nota tidak boleh kosong. Pakai Hapus Transaksi untuk membatalkan nota.");
             void editManual({
@@ -539,7 +544,9 @@ function RiwayatPage() {
               .then(() => { toast.success(`Nota manual ${manual.nomor} berhasil diubah`, { description: "Stok dan pajak ikut disesuaikan." }); selesaiEditor("manual"); setOpen(""); load(); })
               .catch((error: Error) => toast.error(error.message));
           }}>
-            <h3 className="font-semibold">Ubah {manual.nomor}{manual.bon ? " (Bon)" : ""}</h3>
+            <BingkaiKepala judul={`Ubah ${manual.nomor}${manual.bon ? " (Bon)" : ""}`} onClose={() => tutupEditor("manual")} />
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            
             <DraftBar className="mt-2" restoredAt={manualD.meta?.at} savedAt={manualD.savedAt} warning={manualD.meta?.stale ? "Nota ini sudah berubah di server sejak draf dibuat. Periksa ulang jumlah dan harga sebelum menyimpan." : undefined} onDiscard={() => void openEditor(manual.nomor, undefined, true)} />
             <p className="mt-1 text-xs text-muted">Hanya nota manual. Uang kasir tidak berubah. Ubah jumlah, harga, atau jenis per barang, hapus barang, ganti barang, atau tambah barang. Stok dan pajak ikut menyesuaikan.{manual.bon ? " Bon hanya untuk barang Keluar." : ""}</p>
             <label className="mt-3 block text-sm">Tanggal & jam nota
@@ -555,10 +562,12 @@ function RiwayatPage() {
             </label>
             <ItemEditor rows={manual.rows} adds={manual.adds} onRows={(rows) => setManual({ ...manual, rows })} onAdds={(adds) => setManual({ ...manual, adds })} withJenis withSwap lockKeluar={manual.bon} />
             <EditorTotal rows={manual.rows} adds={manual.adds} />
-            <div className="mt-4 flex justify-end gap-2">
+            </div>
+            <BingkaiKaki>
+              <span className="flex-1" />
               <button type="button" className="h-11 px-3" onClick={() => tutupEditor("manual")}>Batal</button>
               <button className="h-11 rounded-lg bg-accent px-4 text-sm font-bold text-white" type="submit">Simpan</button>
-            </div>
+            </BingkaiKaki>
           </form>
         </div>
         );

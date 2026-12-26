@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { BingkaiKaki, BingkaiKepala } from "@/components/shop/bingkai";
 import { GUDANG_HINT_CLASS, PindahMenungguTanda, PindahTombol, stockLevel } from "@/components/shop/stock-table";
 import { rupiah } from "@/lib/shop/format";
 import type { Product } from "@/lib/shop/types";
@@ -44,10 +44,10 @@ export function ProductDetailModal({ item, onClose, showHargaBeli = false, onAmb
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
-      <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-panel p-4 sm:max-w-lg sm:rounded-3xl sm:p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">Detail sparepart</p>
+      <div className="flex max-h-[94vh] w-full flex-col overflow-hidden rounded-t-3xl bg-panel sm:max-w-xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <BingkaiKepala judul="Detail Barang" onClose={onClose} />
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2">
             <h2 className="mt-0.5 text-lg leading-snug font-extrabold text-blue-950">{item.nama}</h2>
             {item.merek || item.kodePajak ? (
               <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-800 ring-1 ring-blue-100">
@@ -56,8 +56,6 @@ export function ProductDetailModal({ item, onClose, showHargaBeli = false, onAmb
                 {item.kodePajak ? <span className="font-mono">{item.kodePajak}</span> : null}
               </span>
             ) : null}
-          </div>
-          <button type="button" className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white" onClick={onClose} aria-label="Tutup"><X className="size-4" /></button>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -95,9 +93,10 @@ export function ProductDetailModal({ item, onClose, showHargaBeli = false, onAmb
             </div>
           ))}
         </dl>
-        <div className="mt-4">
-          <button type="button" className="h-12 w-full rounded-xl border border-line bg-white px-4 text-sm font-bold" onClick={onClose}>Tutup</button>
         </div>
+        <BingkaiKaki>
+          <button type="button" className="ml-auto h-11 rounded-lg border border-blue-200 bg-blue-100 px-8 text-sm font-bold text-[#0b2a66]" onClick={onClose}>Tutup</button>
+        </BingkaiKaki>
       </div>
     </div>
   );
