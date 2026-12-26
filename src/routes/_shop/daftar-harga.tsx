@@ -7,6 +7,7 @@ import { MultiFilter } from "@/components/shop/multi-filter";
 import { inputClass, Panel, Field, PrimaryButton } from "@/components/shop/shell";
 import { loadPriceList, savePriceList, searchSparepart, type PriceAction } from "@/lib/shop/pricelist";
 import { hitungHarga, pakaiPersen, type PriceCategory, type PriceItem, rincian } from "@/lib/shop/pricelist-calc";
+import { PricePrintDialog } from "@/components/shop/price-print-dialog";
 import { lihatDulu, openPrint } from "@/lib/shop/print";
 import { digits, grouped, rupiah } from "@/lib/shop/format";
 
@@ -43,17 +44,21 @@ const GAYA_CETAK = `
   .rinci { font-size: calc(10.5px * var(--s, 1)); font-weight: 600; color: #6b7280; }
 `;
 
-function cetak(cats: PriceCategory[], items: PriceItem[]) {
+function cetak(cats: PriceCategory[], items: PriceItem[], pilih: string[]) {
+  const ada = (k: string) => pilih.includes(k);
   const tanggal = new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", day: "numeric", month: "long", year: "numeric" });
   const inner = cats.map((cat) => {
     const isiKategori = items.filter((i) => i.categoryId === cat.id);
-    const { adaSatuan, adaDus } = kolom(isiKategori);
+    const isi = kolom(isiKategori);
+    const adaSatuan = isi.adaSatuan && ada("satuan");
+    const adaDus = isi.adaDus && ada("dus");
     const rows = isiKategori.map((i, n) => {
       const h = hitungHarga(i, cat);
-      return `<tr><td class="c">${n + 1}</td><td class="b">${esc(i.name)}${rincian(i) ? `<div class="rinci">${esc(rincian(i, true))}</div>` : ""}</td><td class="c">${esc(i.packaging)}</td>${adaSatuan ? `<td class="h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="h">${harga(h.pack)}</td>` : ""}</tr>`;
+      const ket = rincian(i, true, pilih);
+      return `<tr>${ada("no") ? `<td class="c">${n + 1}</td>` : ""}<td class="b">${esc(i.name)}${ket ? `<div class="rinci">${esc(ket)}</div>` : ""}</td>${ada("kemasan") ? `<td class="c">${esc(i.packaging)}</td>` : ""}${adaSatuan ? `<td class="h">${harga(h.unit)}</td>` : ""}${adaDus ? `<td class="h">${harga(h.pack)}</td>` : ""}</tr>`;
     });
     if (!rows.length) return "";
-    return `<div class="judul"><h2>DAFTAR HARGA ${esc(cat.name.toUpperCase())}</h2><span>Berlaku per ${tanggal}</span></div><table><thead><tr><th class="c">No</th><th>Nama item</th><th class="c">Kemasan</th>${adaSatuan ? `<th class="h">${adaDus ? "Harga satuan" : "Harga"}</th>` : ""}${adaDus ? `<th class="h">Harga per dus</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+    return `<div class="judul"><h2>DAFTAR HARGA ${esc(cat.name.toUpperCase())}</h2><span>Berlaku per ${tanggal}</span></div><table><thead><tr>${ada("no") ? `<th class="c">No</th>` : ""}<th>Nama item</th>${ada("kemasan") ? `<th class="c">Kemasan</th>` : ""}${adaSatuan ? `<th class="h">${isi.adaDus ? "Harga satuan" : "Harga"}</th>` : ""}${adaDus ? `<th class="h">Harga per dus</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
   }).join("");
   if (!inner) return void toast.error("Belum ada barang untuk dicetak.");
   openPrint(cats.length === 1 ? `Daftar Harga ${cats[0].name}` : "Daftar Harga", `<style>${GAYA_CETAK}${items.filter((i) => cats.some((c) => c.id === i.categoryId)).length >= 22 ? ".lembar > table { flex-grow: 1; margin-bottom: 8px; }" : ""}</style>${inner}`, false, true);
@@ -70,6 +75,7 @@ function DaftarHargaPage() {
   const [drag, setDrag] = useState(0);
   const [centang, setCentang] = useState<number[]>([]);
   const [ambil, setAmbil] = useState(false);
+  const [pilihCetak, setPilihCetak] = useState<PriceCategory[] | null>(null);
 
   const muat = () => loadPriceList().then((d) => { setData(d); setGagal(""); }).catch((e: Error) => setGagal(e.message));
   useEffect(() => { void muat(); }, []);
@@ -142,7 +148,7 @@ function DaftarHargaPage() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <p className="mr-auto text-sm text-muted">Persen dus (atau pcs): {teksPersen(c.markupPct)}%. Persen satuan: {teksPersen(c.unitPct)}%.</p>
               <button type="button" className={btn} onClick={() => { setItem(null); setCat(c); }}><Pencil className="size-4" /> Ubah persen</button>
-              <button type="button" className={btn} onClick={() => lihatDulu(() => cetak([c], data.items), true)}><Printer className="size-4" /> Cetak {c.name}</button>
+              <button type="button" className={btn} onClick={() => setPilihCetak([c])}><Printer className="size-4" /> Cetak {c.name}</button>
               <button type="button" className={`${btn} bg-slate-900 text-white`} onClick={() => { setAmbil(false); setCat(null); setItem({ id: 0, categoryId: c.id, name: "", packaging: "", perPack: 0, basePrice: 0, markupPct: null, unitPct: null, manualUnit: null, manualPack: null }); }}><Plus className="size-4" /> Tambah barang</button>
               <button type="button" className={btn} onClick={() => { setItem(null); setCat(null); setAmbil((v) => !v); }}>Ambil dari Daftar Sparepart</button>
             </div>
@@ -151,10 +157,18 @@ function DaftarHargaPage() {
           <div className="flex flex-wrap items-center gap-2">
             <input className={`${inputClass} sm:max-w-xs`} aria-label="Cari kategori" placeholder="Cari kategori..." value={cari} onChange={(e) => setCari(e.target.value)} />
             <button type="button" className={btn} onClick={() => setCat({ id: 0, name: "", markupPct: 1, unitPct: 3 })}><Plus className="size-4" /> Kategori</button>
-            <button type="button" className={btn} onClick={() => lihatDulu(() => cetak(data.categories, data.items), true)}><Printer className="size-4" /> Cetak semua</button>
+            <button type="button" className={btn} onClick={() => setPilihCetak(data.categories)}><Printer className="size-4" /> Cetak semua</button>
           </div>
         )}
       </Panel>
+
+      {pilihCetak ? <PricePrintDialog kategori={pilihCetak.map((k) => k.name)} dicentang={c ? terpilih.length : 0} onCancel={() => setPilihCetak(null)}
+        onConfirm={(pilih, namaKat, hanyaDicentang) => {
+          const cats = namaKat.length ? pilihCetak.filter((k) => namaKat.includes(k.name)) : pilihCetak;
+          const items = hanyaDicentang ? terpilih : data.items;
+          setPilihCetak(null);
+          lihatDulu(() => cetak(cats, items, pilih), true);
+        }} /> : null}
 
       {data.menunggu.length ? (
         <Panel className="border-amber-300">

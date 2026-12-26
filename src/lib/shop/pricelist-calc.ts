@@ -8,10 +8,11 @@ export type PriceItem = {
 };
 
 /** Keterangan sparepart yang tersambung: kode, part number, part number alt, merek. */
-export function rincian(i: PriceItem, pdf = false) {
+export function rincian(i: PriceItem, pdf = false, pilih?: string[]) {
   const [kode, alt, merek] = pdf ? ["KDP", "PNA", "MRK"] : ["Kode", "PN Alt", "Merek"];
   return [[kode, i.kodePajak], ["PN", i.partNumber], [alt, i.partNumbersAlt], [merek, i.merek]]
-    .filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ");
+    // Urutan baris di atas sama dengan kunci pilihan cetak.
+    .filter(([, v], n) => v && (!pilih || pilih.includes(["kode", "pn", "pna", "merek"][n]))).map(([k, v]) => `${k}: ${v}`).join(" · ");
 }
 
 /** num/den dibulatkan ke ribuan (500 ke atas naik). BigInt supaya pas di angka ,500. */
