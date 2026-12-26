@@ -1,8 +1,9 @@
-import { Calculator, CircleCheck, CreditCard, FileText, Package, Pencil, Printer, Trash2, User, CalendarDays, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { Calculator, CircleCheck, CreditCard, FileDown, FileText, Package, Pencil, Printer, Trash2, User, CalendarDays, X } from "lucide-react";
+import { useRef, type ReactNode } from "react";
 import { BingkaiKaki, BingkaiKepala } from "@/components/shop/bingkai";
 import { MarkWords } from "@/components/shop/shell";
 import { CatatanTeks } from "@/components/shop/line-note";
+import { cetakTampilan } from "@/lib/shop/cetak-tampilan";
 import { ketPengguna, rupiah, when } from "@/lib/shop/format";
 
 type Baris = Record<string, unknown>;
@@ -18,6 +19,7 @@ export function DetailNota({ inv, lines, q, onClose, onCetak, onUbah, onHapus }:
   onUbah?: () => void;
   onHapus?: () => void;
 }) {
+  const kotak = useRef<HTMLDivElement>(null);
   const source = String(inv.source);
   const nilai = (lines ?? []).filter((l) => String(l.jenis) !== "MASUK").reduce((s, l) => s + Number(l.harga_satuan || 0) * Number(l.jumlah || 0), 0);
   const diskon = Number(inv.diskon || 0);
@@ -28,7 +30,7 @@ export function DetailNota({ inv, lines, q, onClose, onCetak, onUbah, onHapus }:
 
   return (
     <div className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/40 p-3 sm:p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={`Detail transaksi ${String(inv.nomor)}`} className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white text-[#0b1533] shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div ref={kotak} role="dialog" aria-modal="true" aria-label={`Detail transaksi ${String(inv.nomor)}`} className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white text-[#0b1533] shadow-xl" onClick={(e) => e.stopPropagation()}>
         <BingkaiKepala judul="Detail Transaksi" ikon={<FileText className="size-8 shrink-0" />} onClose={onClose} />
 
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-sm">
@@ -106,6 +108,7 @@ export function DetailNota({ inv, lines, q, onClose, onCetak, onUbah, onHapus }:
           {onUbah ? <button type="button" onClick={onUbah} className={`${tombol} order-1 sm:order-none border-blue-300 bg-white text-[#0b2a66]`}><Pencil className="size-4" />Ubah Nota<span className="hidden sm:inline">(per barang)</span></button> : null}
           {onHapus ? <button type="button" onClick={onHapus} className={`${tombol} order-3 sm:order-none border-red-300 bg-red-50 text-red-700`}><Trash2 className="size-4" />Hapus Transaksi</button> : null}
           <span className="flex-1" />
+          <button type="button" disabled={!lines} onClick={() => { if (kotak.current) void cetakTampilan(kotak.current, `Detail Transaksi ${String(inv.nomor)}`); }} className={`${tombol} order-2 sm:order-none border-[#0b2a66] bg-white text-[#0b2a66]`}><FileDown className="size-4" />Cetak PDF</button>
           <button type="button" onClick={onCetak} className={`${tombol} order-2 sm:order-none border-[#0b2a66] bg-[#0b2a66] text-white`}><Printer className="size-4" />Cetak Nota</button>
           <button type="button" onClick={onClose} className={`${tombol} order-4 sm:order-none ${onHapus ? "" : "col-span-2"} border-blue-200 bg-blue-100 text-[#0b2a66]`}><X className="size-4" />Tutup</button>
         </BingkaiKaki>

@@ -38,7 +38,7 @@ export function ProductDetailModal({ item, onClose, showHargaBeli = false, onAmb
         ] as Array<[string, ReactNode]>)
       : []),
     ...(showHargaBeli ? ([["Harga beli", rupiah(item.hargaBeli)]] as Array<[string, ReactNode]>) : []),
-    ["Status pajak", item.pajakStatus === "Pajak" ? `Pajak${item.kodePajak ? ` · ${item.kodePajak}` : ""}` : "Non Pajak"],
+    ["Status KDP", item.pajakStatus === "Pajak" ? `KDP${item.kodePajak ? ` · ${item.kodePajak}` : ""}` : "Non KDP"],
     ["Keterangan", item.keterangan || "-"],
   ];
 

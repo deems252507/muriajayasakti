@@ -445,10 +445,10 @@ function BarangPage() {
               )}
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-x-5">
-              <Field label="Status pajak">
+              <Field label="Status KDP">
                 <select className={inputClass} value={form.pajakStatus} onChange={(e) => setForm({ ...form, pajakStatus: e.target.value })}>
-                  <option>Non Pajak</option>
-                  <option>Pajak</option>
+                  <option value="Non Pajak">Non KDP</option>
+                  <option value="Pajak">KDP</option>
                 </select>
               </Field>
               <Field label="Kode"><input className={inputClass} disabled={form.pajakStatus !== "Pajak"} value={form.kodePajak} onChange={(e) => setForm({ ...form, kodePajak: e.target.value })} /></Field>
