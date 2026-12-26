@@ -107,7 +107,9 @@ export function AccessBlockedOverlay({ note, estimate, name, photo = "" }: { not
   if (full) {
     return (
       <div role="alertdialog" aria-modal="true" aria-labelledby="akses-judul" aria-describedby="akses-isi" className="ab-full fixed inset-0 z-[9999] overflow-y-auto">
-        <img src={background} alt="" className="fixed inset-0 size-full object-cover" />
+        {/* Foto sendiri ditampilkan utuh (sesuai yang diatur); sisa layar diisi versi buramnya. Latar bawaan tetap memenuhi layar. */}
+        <img src={background} alt="" className={`fixed inset-0 size-full object-cover ${image ? "scale-110 opacity-50 blur-2xl" : ""}`} />
+        {image ? <img src={image} alt="" className="fixed inset-0 size-full object-contain" /> : null}
         <CodeRain />
         <div className="relative flex min-h-full flex-col items-center justify-end gap-3 p-6 pb-10 text-center">
           <h2 id="akses-judul" className="ab-big"><Scramble text={note || "Sistem sedang dijeda"} /></h2>
