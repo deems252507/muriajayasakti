@@ -1118,7 +1118,7 @@ html[data-bye] body::after { content: ""; position: fixed; inset: 0; z-index: 99
    dan jalur gulir diwarnai sama dengan tirai (lebarnya tetap, jadi halaman tidak bergeser). */
 html[data-curtain] :is(.dash-line, .dash-line-slow, .dash-fade, .dash-pop, .dash-bar, .dash-card, .dash-grow) { animation-play-state: paused; }
 html[data-curtain] [data-sonner-toaster] { visibility: hidden; }
-html[data-curtain] { scrollbar-color: #050b1f #050b1f; }
+html[data-curtain], html[data-bye] { scrollbar-color: #050b1f #050b1f; }
 
 /* Kelompok tombol (ExpandGroup): di toolbar boleh turun baris bila sempit (flex-wrap), tetapi di dalam sel tabel tombol aksi
    harus tetap satu baris. Kalau ikut turun baris, tombol menumpuk dan baris tabel jadi sangat tinggi saat layar di-zoom. */

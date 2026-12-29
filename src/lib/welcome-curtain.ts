@@ -80,13 +80,31 @@ function byeElement(logo: string, name: string) {
 export async function byeCurtain(logo: string, name: string) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   byeElement(logo, name);
-  await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+  await new Promise<void>((resolve) => setTimeout(resolve, 850)); // tirai selesai naik
+  holdPage(); // jalur gulir ikut digelapkan
+  await new Promise<void>((resolve) => setTimeout(resolve, 1150));
 }
 
 /** Dipanggil sesaat sebelum halaman dimuat ulang, supaya halaman login melanjutkan tirainya. */
+/** Gambar yang sudah tampil disalin menjadi data URL, supaya halaman baru tidak perlu mengunduh logo lagi. */
+function inlineImage(img: HTMLImageElement | null, fallback: string) {
+  if (!img?.complete || !img.naturalWidth) return fallback;
+  try {
+    const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png");
+  } catch {
+    return fallback;
+  }
+}
+
 export function keepByeCurtain(logo: string, name: string) {
   try {
-    if (document.querySelector(".wc-bye")) sessionStorage.setItem(BYE_KEY, JSON.stringify({ logo, name }));
+    const curtain = document.querySelector(".wc-bye");
+    if (curtain) sessionStorage.setItem(BYE_KEY, JSON.stringify({ logo: inlineImage(curtain.querySelector("img"), logo), name }));
   } catch {
     /* abaikan: logo terlalu besar atau penyimpanan diblokir, tirai lanjutan dilewati */
   }
@@ -94,6 +112,7 @@ export function keepByeCurtain(logo: string, name: string) {
 
 export function removeByeCurtain() {
   document.querySelector(".wc-bye")?.remove();
+  releasePage();
 }
 
 /**
