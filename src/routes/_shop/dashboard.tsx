@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { afterCurtain } from "@/lib/welcome-curtain";
 import { ArrowLeftRight, ArrowRight, Banknote, CalendarDays, Download, Package, PackageCheck, PackagePlus, PackageX, Receipt, ShoppingCart, Store, TrendingDown, TrendingUp, TriangleAlert, Trophy, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { iconAnim } from "@/components/shop/nav-icon";
@@ -23,7 +24,7 @@ function DashboardPage() {
     const notice = sessionStorage.getItem("mjs-notice");
     if (notice) {
       sessionStorage.removeItem("mjs-notice");
-      toast.success(notice);
+      afterCurtain(() => toast.success(notice));
     }
     const timer = window.setTimeout(() => {
       if (!cancelled) setError((prev) => prev || "Ringkasan terlalu lama dimuat. Periksa koneksi, lalu muat ulang.");

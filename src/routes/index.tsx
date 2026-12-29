@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { toast } from "sonner";
-import { liftByeCurtain, welcomeCurtain } from "@/lib/welcome-curtain";
+import { afterCurtain, liftByeCurtain, welcomeCurtain } from "@/lib/welcome-curtain";
 import { getLoginBg, getMe, login, publicShop } from "@/lib/shop/api";
 import { parseBlocked, type BlockInfo } from "@/components/shop/access-blocked";
 
@@ -68,7 +68,7 @@ function LoginPage() {
       const msg = sessionStorage.getItem("mjs-logout-notice");
       if (msg) {
         sessionStorage.removeItem("mjs-logout-notice");
-        toast.success(msg, { duration: 3000 });
+        afterCurtain(() => toast.success(msg, { duration: 3000 }));
       }
     } catch {
       /* abaikan */

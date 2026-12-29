@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { rupiah } from "@/lib/shop/format";
+import { afterCurtain } from "@/lib/welcome-curtain";
 
 /* ==========================================================================
    Widget Dashboard: count-up, sparkline, mini bar, grafik tren (garis lengkung + area gradient,
@@ -21,14 +22,20 @@ export function useCountUp(target: number, ms = 1000) {
       return;
     }
     let raf = 0;
-    const start = performance.now();
+    let start = 0;
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / ms);
+      const p = Math.max(0, Math.min(1, (now - start) / ms));
       setValue(target * (1 - Math.pow(1 - p, 3)));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const cancel = afterCurtain(() => {
+      start = performance.now();
+      raf = requestAnimationFrame(tick);
+    });
+    return () => {
+      cancel();
+      cancelAnimationFrame(raf);
+    };
   }, [target, ms]);
   return value;
 }
@@ -200,8 +207,14 @@ export function pctText(value: number, total: number) {
 export function Donut({ slices, total, centerLabel, active, onActive }: { slices: DonutSlice[]; total: number; centerLabel: string; active: number | null; onActive: (index: number | null) => void }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(raf);
+    let raf = 0;
+    const cancel = afterCurtain(() => {
+      raf = requestAnimationFrame(() => setReady(true));
+    });
+    return () => {
+      cancel();
+      cancelAnimationFrame(raf);
+    };
   }, []);
   const r = 70;
   const c = 2 * Math.PI * r;

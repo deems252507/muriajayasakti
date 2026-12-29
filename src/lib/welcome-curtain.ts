@@ -1,3 +1,25 @@
+const UP_EVENT = "mjs-curtain-up";
+
+function holdPage() {
+  document.documentElement.dataset.curtain = "1";
+}
+
+function releasePage() {
+  if (!document.documentElement.dataset.curtain) return;
+  delete document.documentElement.dataset.curtain;
+  window.dispatchEvent(new Event(UP_EVENT));
+}
+
+/** Jalankan setelah tirai mulai terbuka (langsung bila tidak ada tirai). Mengembalikan fungsi pembatal. */
+export function afterCurtain(run: () => void) {
+  if (typeof document === "undefined" || !document.documentElement.dataset.curtain) {
+    run();
+    return () => {};
+  }
+  window.addEventListener(UP_EVENT, run, { once: true });
+  return () => window.removeEventListener(UP_EVENT, run);
+}
+
 /**
  * Tirai "Selamat datang" setelah login. Ditempel langsung ke body supaya tetap ada
  * saat halaman login diganti dashboard di belakangnya.
@@ -21,12 +43,16 @@ export async function welcomeCurtain(logo: string, name: string, openPage: () =>
   const line = document.createElement("span");
   el.append(img, hello, who, line);
   document.body.append(el);
+  holdPage();
   try {
     await wait(850); // tirai selesai turun
     await Promise.all([openPage(), wait(1550)]); // tulisan tampil sampai selesai, lalu jeda sebentar
     el.dataset.up = "true";
-    await wait(1000);
+    await wait(300); // bagian bawah layar sudah terlihat: animasi dashboard baru dimulai
+    releasePage();
+    await wait(700);
   } finally {
+    releasePage();
     el.remove();
   }
 }
@@ -93,6 +119,8 @@ export function liftByeCurtain() {
   const curtain = el;
   curtain.dataset.hold = "true";
   delete document.documentElement.dataset.bye;
+  holdPage();
   setTimeout(() => { curtain.dataset.up = "true"; }, 400);
+  setTimeout(releasePage, 700);
   setTimeout(() => curtain.remove(), 1450);
 }

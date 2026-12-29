@@ -1,4 +1,5 @@
 import { askDraft, confirmDialog } from "@/lib/confirm";
+import { afterCurtain } from "@/lib/welcome-curtain";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { StockTable } from "@/components/shop/stock-table";
 import { AmbilProdukDialog } from "@/components/shop/gudang-dialogs";
@@ -59,7 +60,7 @@ function BarangPage() {
       const notice = sessionStorage.getItem("mjs-notice");
       if (notice) {
         sessionStorage.removeItem("mjs-notice");
-        toast.success(notice);
+        afterCurtain(() => toast.success(notice));
       }
     } catch {
       /* abaikan */
